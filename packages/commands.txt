@@ -1,0 +1,40 @@
+# The programs Wille calls, and the package that gives each of them.
+# After the packages are installed, install.sh checks every line: a missing program is
+# installed from its package, and a "required" one that is still missing stops the install.
+# Format:  program | package | required or optional
+Hyprland | hyprland | required
+hyprctl | hyprland | required
+qs | quickshell | required
+waybar | waybar | required
+hyprlock | hyprlock | required
+hypridle | hypridle | required
+awww | awww | required
+awww-daemon | awww | required
+kitty | kitty | required
+yazi | yazi | required
+python3 | python | required
+notify-send | libnotify | required
+wl-copy | wl-clipboard | required
+wl-paste | wl-clipboard | required
+grim | grim | required
+slurp | slurp | required
+brightnessctl | brightnessctl | required
+nmcli | networkmanager | required
+bluetoothctl | bluez-utils | required
+pactl | libpulse | required
+wpctl | wireplumber | required
+mpv | mpv | required
+ffmpeg | ffmpeg | required
+fc-cache | fontconfig | required
+gsettings | glib2 | required
+xdg-open | xdg-utils | required
+xdg-user-dirs-update | xdg-user-dirs | required
+udiskie | udiskie | required
+sddm | sddm | required
+fastfetch | fastfetch | optional
+btop | btop | optional
+lspci | pciutils | optional
+cloudflared | cloudflared | optional
+powerprofilesctl | power-profiles-daemon | optional
+kdeconnect-cli | kdeconnect | optional
+pw-play | pipewire | optional

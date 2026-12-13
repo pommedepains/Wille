@@ -38,6 +38,9 @@ readonly PRESERVED_FILES=(
 
 # Add support for flags
 PINNED_MODE=false
+UPGRADE_SYSTEM=false        # pacman -Syu before the packages (latest mode, asked)
+OPEN_PHONE_PORTS=false      # KDE Connect ports in an active firewall (asked)
+FIREWALL_KIND=""
 VM_GL_TWEAKS=false          # Mesa llvmpipe + software libgl for Quickshell/Kitty (VirtualBox and similar).
 BOOT_WALLPAPER_VM=false     # Lua start callback applies the first wallpaper in VM mode
 
@@ -186,6 +189,14 @@ collect_choices() {
     INSTALL_BASHRC=true;      ask_yn "Install Wille .bashrc (welcome banner + Wille prompt)?" y || INSTALL_BASHRC=false
     INSTALL_NAUTILUS=true;    ask_yn "Install Nautilus and its matching file-dialog theme (builds a small GTK module)?" y || INSTALL_NAUTILUS=false
     ENABLE_SERVICES=true;     ask_yn "Enable system services (NetworkManager, pipewire)?" y || ENABLE_SERVICES=false
+    if ! $PINNED_MODE; then
+        UPGRADE_SYSTEM=true
+        ask_yn "Update the system first (pacman -Syu)? Recommended: installing on an old package database fails with 404 errors." y || UPGRADE_SYSTEM=false
+    fi
+    if detect_firewall; then
+        OPEN_PHONE_PORTS=true
+        ask_yn "A firewall ($FIREWALL_KIND) is active. Open the KDE Connect ports (1714-1764, local network) for the phone link?" y || OPEN_PHONE_PORTS=false
+    fi
     INSTALL_SDDM_THEME=true
     ask_yn "Make SDDM (Wille theme) the only login screen, starting Hyprland and nothing else (needs sudo)?" y || INSTALL_SDDM_THEME=false
 
@@ -283,6 +294,83 @@ validate_pinned_manifest() {
     [[ "$expected" == "$actual" ]] || fatal "$label pinned manifest does not exactly match its package manifest; use a reviewed manifest matching packages/pacman.txt."
 }
 
+# Installs the given packages from the official repositories. When the whole list fails,
+# each package is tried alone to name the culprit, and an AUR helper that is already on the
+# machine (paru or yay) is used for a package the repositories do not have. No AUR helper
+# is ever installed or built by this script.
+install_repo_packages() {
+    (( $# > 0 )) || return 0
+    sudo pacman -S --needed --noconfirm "$@" && return 0
+    warn "The whole list failed; trying the packages one by one to find which one."
+    local package helper failed=()
+    for package in "$@"; do
+        sudo pacman -S --needed --noconfirm "$package" && continue
+        helper=$(command -v paru || command -v yay || true)
+        if [[ -n "$helper" ]] && "$helper" -S --needed --noconfirm "$package"; then
+            ok "$package came from the AUR (through $(basename "$helper"))."
+            continue
+        fi
+        failed+=("$package")
+    done
+    (( ${#failed[@]} == 0 )) || fatal "Could not install: ${failed[*]}. Run 'sudo pacman -Syu' and try again; if the name is wrong or the package left the repositories, tell the maintainer."
+}
+
+# Every program Wille calls is listed in packages/commands.txt with its package. A program
+# that is missing after the install is installed from that package; one marked required
+# that is still missing stops the install before anything is deployed.
+verify_dependencies() {
+    local list="$CLONE_DIR/packages/commands.txt"
+    [[ -r "$list" ]] || { warn "No packages/commands.txt; skipping the dependency check."; return 0; }
+    local program package need missing_packages=()
+    while IFS='|' read -r program package need; do
+        program=${program//[[:space:]]/}; package=${package//[[:space:]]/}
+        [[ -z "$program" || "$program" == \#* ]] && continue
+        command -v "$program" >/dev/null 2>&1 && continue
+        warn "Missing: $program (package $package)."
+        [[ " ${missing_packages[*]} " == *" $package "* ]] || missing_packages+=("$package")
+    done < <(grep -vE '^\s*(#|$)' "$list")
+    if (( ${#missing_packages[@]} > 0 )); then
+        log "Installing what is missing: ${missing_packages[*]}"
+        install_repo_packages "${missing_packages[@]}" || true
+        hash -r
+    fi
+    local still_required=() still_optional=()
+    while IFS='|' read -r program package need; do
+        program=${program//[[:space:]]/}; need=${need//[[:space:]]/}
+        [[ -z "$program" ]] && continue
+        command -v "$program" >/dev/null 2>&1 && continue
+        if [[ "$need" == required ]]; then still_required+=("$program"); else still_optional+=("$program"); fi
+    done < <(grep -vE '^\s*(#|$)' "$list")
+    (( ${#still_optional[@]} == 0 )) || warn "Optional programs still missing (a panel says so when you use it): ${still_optional[*]}"
+    (( ${#still_required[@]} == 0 )) || fatal "Required programs are still missing after the install: ${still_required[*]}. Nothing was deployed."
+    ok "Every program Wille calls is installed."
+}
+
+# A firewall that would hide the phone from the computer (KDE Connect talks on ports 1714-1764).
+detect_firewall() {
+    FIREWALL_KIND=""
+    if command -v ufw >/dev/null 2>&1 && sudo -n ufw status 2>/dev/null | grep -q "^Status: active"; then
+        FIREWALL_KIND=ufw
+    elif command -v firewall-cmd >/dev/null 2>&1 && [[ "$(sudo -n firewall-cmd --state 2>/dev/null)" == running ]]; then
+        FIREWALL_KIND=firewalld
+    fi
+    [[ -n "$FIREWALL_KIND" ]]
+}
+
+open_phone_ports() {
+    ${OPEN_PHONE_PORTS:-false} || return 0
+    case "$FIREWALL_KIND" in
+        ufw)
+            sudo ufw allow 1714:1764/tcp >/dev/null && sudo ufw allow 1714:1764/udp >/dev/null \
+                && ok "ufw: ports 1714-1764 open for the phone link (undo: sudo ufw delete allow 1714:1764/tcp, and /udp)." \
+                || warn "ufw: could not open the KDE Connect ports." ;;
+        firewalld)
+            sudo firewall-cmd --permanent --add-service=kdeconnect >/dev/null && sudo firewall-cmd --reload >/dev/null \
+                && ok "firewalld: kdeconnect service allowed (undo: sudo firewall-cmd --permanent --remove-service=kdeconnect)." \
+                || warn "firewalld: could not allow the kdeconnect service." ;;
+    esac
+}
+
 install_packages() {
     local pacman_list="$CLONE_DIR/packages/pacman.txt"
 
@@ -325,9 +413,13 @@ install_packages() {
             ok "An installed package already provides Quickshell; keeping it."
         fi
 
+        if ${UPGRADE_SYSTEM:-false}; then
+            log "Updating the system first (pacman -Syu)…"
+            sudo pacman -Syu --noconfirm || fatal "The system update failed; fix it first (an old database makes every install fail)."
+        fi
         if (( ${#pacman_pkgs[@]} > 0 )); then
             log "Installing ${#pacman_pkgs[@]} pacman packages (latest)…"
-            sudo pacman -S --needed --noconfirm "${pacman_pkgs[@]}"
+            install_repo_packages "${pacman_pkgs[@]}"
         fi
     fi
 }
@@ -852,7 +944,7 @@ prepare_nautilus_theme() {
     ${INSTALL_NAUTILUS:-false} || return 0
     log "Installing optional Nautilus theme dependencies from the Arch repositories..."
     $PINNED_MODE && warn "Optional Nautilus packages use current Arch versions, not the pinned desktop manifest."
-    sudo pacman -S --needed --noconfirm nautilus nautilus-python gtk3 fontconfig gcc pkgconf
+    install_repo_packages nautilus nautilus-python gtk3 fontconfig gcc pkgconf
     build_nautilus_theme
 }
 
@@ -1621,6 +1713,7 @@ main() {
     install_base
     clone_repo
     install_packages
+    verify_dependencies
     validate_font_assets
     validate_wallpaper_runtime
     write_wille_options "$CLONE_DIR/config/hypr/wille_options.lua"
@@ -1644,6 +1737,7 @@ main() {
     deploy_qshare_symlink
     deploy_cli_links
     enable_services
+    open_phone_ports
     record_installed_version
     write_install_record
     log_event ROUTINE INSTALLER "installed $(sed -n 's/^commit=//p' "$STATE_DIR/installed-version" 2>/dev/null | cut -c1-7)"

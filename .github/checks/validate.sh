@@ -238,8 +238,8 @@ package_set = set(packages)
 duplicates = sorted({package for package in packages if packages.count(package) > 1})
 if duplicates:
     raise SystemExit(f"{manifest}: duplicate packages: {', '.join(duplicates)}")
-if len(packages) != 42:
-    raise SystemExit(f"{manifest}: expected 42 direct packages, found {len(packages)}")
+if len(packages) != 55:
+    raise SystemExit(f"{manifest}: expected 55 direct packages, found {len(packages)}")
 obsolete_manifests = [Path("packages/" "aur.txt"), Path("packages/pinned-" "aur.txt")]
 present_obsolete = [str(path) for path in obsolete_manifests if path.exists()]
 if present_obsolete:
@@ -249,6 +249,15 @@ required_pacman = {
     "awww", "quickshell", "hyprlock", "hypridle",
     "ttf-jetbrains-mono-nerd", "fastfetch", "btop",
 }
+commands = Path("packages/commands.txt")
+for number, raw in enumerate(commands.read_text(encoding="utf-8").splitlines(), 1):
+    if not raw.strip() or raw.lstrip().startswith("#"):
+        continue
+    fields = [part.strip() for part in raw.split("|")]
+    if len(fields) != 3 or fields[2] not in ("required", "optional"):
+        raise SystemExit(f"{commands}:{number}: expected 'program | package | required or optional'")
+    if fields[1] not in package_set:
+        raise SystemExit(f"{commands}:{number}: {fields[1]} is not in packages/pacman.txt")
 missing = sorted(required_pacman - package_set)
 if missing:
     raise SystemExit(f"packages/pacman.txt: missing required runtime: {', '.join(missing)}")

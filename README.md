@@ -39,6 +39,16 @@ bash <(curl -fsSL https://raw.githubusercontent.com/pommedepains/Wille/main/inst
 Wille uses official Arch packages. IBM Plex Mono and Share Tech Mono ship
 with their licenses, so the installer does not need an AUR helper.
 
+The installer fetches everything the desktop needs, in this order: it offers to update the
+system first (`pacman -Syu`, because an old package database makes installs fail), installs
+[`packages/pacman.txt`](packages/pacman.txt), then checks every program Wille calls against
+[`packages/commands.txt`](packages/commands.txt). A missing program is installed from its
+package; a required one that stays missing stops the install before anything is deployed. If
+the whole list fails, each package is tried alone to name the culprit, and an AUR helper
+that is already on the machine (`paru` or `yay`) is used for a package the repositories lack.
+When `ufw` or `firewalld` is active it also offers to open the KDE Connect ports for the
+phone link.
+
 ## What you get
 
 - Hyprland with a native Lua configuration, custom keybindings, and chamfered window corners

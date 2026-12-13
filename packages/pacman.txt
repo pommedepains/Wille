@@ -1,7 +1,19 @@
+# ─── Base the scripts rely on ──────────────────────────
+# Wille's helpers are Python 3 scripts; the others are the programs they call
+# (lspci for the GPU panel, pactl for the volume, fc-cache for the bundled fonts,
+# gsettings for the dark mode).
+python
+pciutils
+libpulse
+fontconfig
+glib2
+
 # ─── Window manager + lockscreen + idle ────────────────
 hyprland
+xorg-xwayland
 hyprlock
 hypridle
+xdg-desktop-portal
 xdg-desktop-portal-hyprland
 # The Settings portal: how applications learn that the desktop wants a dark theme.
 xdg-desktop-portal-gtk
@@ -10,6 +22,9 @@ gnome-themes-extra
 # ─── Login screen ──────────────────────────────────────
 # The only way into the desktop: SDDM with the Wille theme starts Hyprland.
 sddm
+# The Wille login theme is QML: it needs these two Qt modules.
+qt6-declarative
+qt6-svg
 
 # ─── Bar (Waybar) ──────────────────────────────────────
 waybar

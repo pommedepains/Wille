@@ -1317,5 +1317,125 @@ exit 0
         self.assertEqual(present.returncode, 0, present.stderr)
 
 
+    def fake_sudo(self) -> None:
+        self.write_executable("sudo", '#!/bin/sh\n[ "$1" = "-n" ] && shift\nexec "$@"\n')
+
+    def shell_env(self) -> dict[str, str]:
+        self.fake_sudo()
+        return {"PATH": f"{self.fake_bin}{os.pathsep}{self.env['PATH']}"}
+
+    @staticmethod
+    def commands_file(content: str) -> str:
+        """Shell that writes packages/commands.txt into the installer's own clone folder and checks it."""
+        return f'mkdir -p "$CLONE_DIR/packages"\ncat > "$CLONE_DIR/packages/commands.txt" <<\'EOF\'\n{content}EOF\nverify_dependencies\n'
+
+    def manifest_packages(self, name: str = "pacman.txt") -> set[str]:
+        lines = (REPO_ROOT / "packages" / name).read_text(encoding="utf-8").splitlines()
+        return {line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")}
+
+    def test_every_listed_program_comes_from_a_listed_package(self) -> None:
+        packages = self.manifest_packages()
+        rows = [l for l in (REPO_ROOT / "packages/commands.txt").read_text(encoding="utf-8").splitlines()
+                if l.strip() and not l.lstrip().startswith("#")]
+        self.assertGreater(len(rows), 20)
+        for row in rows:
+            program, package, need = [part.strip() for part in row.split("|")]
+            self.assertIn(package, packages, f"{program}: {package} is not in packages/pacman.txt")
+            self.assertIn(need, ("required", "optional"), row)
+
+    def test_the_helpers_base_programs_are_in_the_manifest(self) -> None:
+        packages = self.manifest_packages()
+        for package in ("python", "pciutils", "libpulse", "fontconfig", "glib2", "xdg-desktop-portal",
+                        "qt6-declarative", "qt6-svg", "xorg-xwayland", "kdeconnect", "power-profiles-daemon"):
+            self.assertIn(package, packages)
+
+    def test_a_missing_program_is_installed_from_its_package(self) -> None:
+        env = self.shell_env()
+        log = self.root / "pacman.log"
+        # pacman "installs" by creating the program it is asked for.
+        self.write_executable("pacman", f'''#!/bin/sh
+echo "$*" >> "{log}"
+for p in "$@"; do case "$p" in -*) ;; *) touch "{self.fake_bin}/prog-of-$p"; chmod +x "{self.fake_bin}/prog-of-$p" ;; esac; done
+exit 0
+''')
+        result = self.run_installer_shell(
+            self.commands_file("# comment\nprog-of-alpha | alpha | required\nprog-of-beta | beta | optional\n"),
+            extra_env=env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        text = log.read_text(encoding="utf-8")
+        self.assertIn("alpha", text)
+        self.assertIn("beta", text)
+        self.assertIn("Every program Wille calls is installed", result.stdout)
+
+    def test_a_required_program_that_stays_missing_stops_the_install(self) -> None:
+        env = self.shell_env()
+        self.write_executable("pacman", "#!/bin/sh\nexit 0\n")      # installs nothing
+        result = self.run_installer_shell(
+            self.commands_file("prog-never-there | ghost | required\nprog-also-absent | ghost2 | optional\n"),
+            extra_env=env)
+        self.assertNotEqual(result.returncode, 0)
+        output = result.stdout + result.stderr
+        self.assertIn("prog-never-there", output)
+        self.assertIn("Nothing was deployed", output)
+
+    def test_an_optional_program_that_stays_missing_only_warns(self) -> None:
+        env = self.shell_env()
+        self.write_executable("pacman", "#!/bin/sh\nexit 0\n")
+        result = self.run_installer_shell(self.commands_file("prog-absent | ghost | optional\n"), extra_env=env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Optional programs still missing", result.stdout)
+
+    def test_a_failed_bulk_install_finds_the_package_and_uses_an_aur_helper(self) -> None:
+        env = self.shell_env()
+        log = self.root / "calls.log"
+        # pacman refuses the list and the package "aurpkg"; the others pass one by one.
+        self.write_executable("pacman", f'''#!/bin/sh
+echo "pacman $*" >> "{log}"
+case "$*" in *aurpkg*) exit 1 ;; esac
+exit 0
+''')
+        self.write_executable("paru", f'#!/bin/sh\necho "paru $*" >> "{log}"\nexit 0\n')
+        result = self.run_installer_shell("install_repo_packages good aurpkg also-good", extra_env=env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        text = log.read_text(encoding="utf-8")
+        self.assertIn("paru -S --needed --noconfirm aurpkg", text)
+        self.assertIn("came from the AUR", result.stdout)
+
+    def test_a_package_nobody_has_is_named_in_the_error(self) -> None:
+        env = self.shell_env()
+        self.write_executable("pacman", '#!/bin/sh\ncase "$*" in *ghostpkg*) exit 1 ;; esac\nexit 0\n')
+        result = self.run_installer_shell("install_repo_packages good ghostpkg", extra_env=env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ghostpkg", result.stdout + result.stderr)
+
+    def test_the_system_update_is_asked_in_latest_mode_only_and_runs_before_the_packages(self) -> None:
+        text = INSTALLER.read_text(encoding="utf-8")
+        self.assertIn("pacman -Syu", text)
+        ask = text.index('ask_yn "Update the system first')
+        self.assertIn("if ! $PINNED_MODE; then", text[ask - 80:ask])
+        self.assertLess(text.index('log "Updating the system first'), text.index('log "Installing ${#pacman_pkgs[@]} pacman packages'))
+
+    def test_the_phone_ports_are_opened_only_when_a_firewall_is_active_and_asked(self) -> None:
+        env = self.shell_env()
+        log = self.root / "fw.log"
+        self.write_executable("ufw", f'#!/bin/sh\necho "ufw $*" >> "{log}"\n[ "$1" = status ] && echo "Status: active"\nexit 0\n')
+        result = self.run_installer_shell("detect_firewall && echo KIND=$FIREWALL_KIND", extra_env=env)
+        self.assertIn("KIND=ufw", result.stdout)
+        result = self.run_installer_shell("OPEN_PHONE_PORTS=false\nopen_phone_ports", extra_env=env)
+        self.assertFalse(log.exists() and "allow" in log.read_text(encoding="utf-8"))
+        result = self.run_installer_shell("OPEN_PHONE_PORTS=true\nFIREWALL_KIND=ufw\nopen_phone_ports", extra_env=env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        text = log.read_text(encoding="utf-8")
+        self.assertIn("ufw allow 1714:1764/tcp", text)
+        self.assertIn("ufw allow 1714:1764/udp", text)
+
+    def test_main_checks_the_programs_right_after_the_packages(self) -> None:
+        text = INSTALLER.read_text(encoding="utf-8")
+        main = text[text.index("main() {"):]
+        self.assertLess(main.index("install_packages"), main.index("verify_dependencies"))
+        self.assertLess(main.index("verify_dependencies"), main.index("deploy_configs"))
+        self.assertIn("open_phone_ports", main)
+
+
 if __name__ == "__main__":
     unittest.main()
