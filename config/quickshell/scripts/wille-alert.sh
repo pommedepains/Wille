@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Readiness state for the status bar.
+#   nominal   nothing is printed, so Waybar hides the module
+#   advisory  something is degrading
+#   alert     something needs action now
+# Output is one Waybar JSON object. The inputs can be redirected for tests:
+#   WILLE_ALERT_POWER_DIR, WILLE_ALERT_SYSTEMCTL, WILLE_ALERT_DF,
+#   WILLE_HEALTH_FILE, WILLE_BOOT_ID_FILE
+set -u
+
+power_dir=${WILLE_ALERT_POWER_DIR:-/sys/class/power_supply}
+systemctl_bin=${WILLE_ALERT_SYSTEMCTL:-systemctl}
+df_bin=${WILLE_ALERT_DF:-df}
+
+alerts=()
+advisories=()
+
+# Failed units, system and user.
+for scope in "" "--user"; do
+    # shellcheck disable=SC2086
+    while read -r unit _; do
+        [[ -n $unit ]] && alerts+=("FAILED UNIT ${unit}")
+    done < <("$systemctl_bin" $scope --failed --no-legend --plain 2>/dev/null)
+done
+
+# Batteries that are discharging.
+for battery in "$power_dir"/BAT*; do
+    [[ -r $battery/capacity && -r $battery/status ]] || continue
+    read -r capacity <"$battery/capacity"
+    read -r status <"$battery/status"
+    [[ $capacity =~ ^[0-9]+$ && $status == Discharging ]] || continue
+    if (( capacity <= 10 )); then
+        alerts+=("BATTERY ${capacity}%")
+    elif (( capacity <= 20 )); then
+        advisories+=("BATTERY ${capacity}%")
+    fi
+done
+
+# Root filesystem.
+used=$("$df_bin" -P / 2>/dev/null | awk 'NR == 2 { gsub("%", "", $5); print $5 }')
+if [[ ${used:-} =~ ^[0-9]+$ ]]; then
+    if (( used >= 95 )); then
+        alerts+=("ROOT DISK ${used}%")
+    elif (( used >= 90 )); then
+        advisories+=("ROOT DISK ${used}%")
+    fi
+fi
+
+# Findings of the start-up health check (wille-health.sh). They belong to the boot
+# that wrote them: after a restart the old ones are ignored until the next check.
+health_file=${WILLE_HEALTH_FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/wille/health}
+boot_id_file=${WILLE_BOOT_ID_FILE:-/proc/sys/kernel/random/boot_id}
+if [[ -r $health_file ]]; then
+    current_boot=""
+    [[ -r $boot_id_file ]] && IFS= read -r current_boot <"$boot_id_file"
+    recorded_boot=""
+    kind=""
+    while IFS=$'\t' read -r kind text; do
+        case $kind in
+            boot=*) recorded_boot=${kind#boot=} ;;
+            alert) [[ $recorded_boot == "$current_boot" ]] && alerts+=("HEALTH ${text}") ;;
+            advisory) [[ $recorded_boot == "$current_boot" ]] && advisories+=("HEALTH ${text}") ;;
+        esac
+    done <"$health_file"
+fi
+
+json_escape() {
+    local s=$1
+    s=${s//\\/\\\\}
+    s=${s//\"/\\\"}
+    printf '%s' "$s"
+}
+
+total=$(( ${#alerts[@]} + ${#advisories[@]} ))
+if (( total == 0 )); then
+    printf '{"text":"","class":"nominal","tooltip":""}\n'
+    exit 0
+fi
+
+if (( ${#alerts[@]} > 0 )); then
+    class=alert
+    text="ALERT // ${total}"
+else
+    class=advisory
+    text="ADVISORY // ${total}"
+fi
+
+tooltip=""
+for item in "${alerts[@]}"; do
+    tooltip+="ALERT: $(json_escape "$item")\n"
+done
+for item in "${advisories[@]}"; do
+    tooltip+="ADVISORY: $(json_escape "$item")\n"
+done
+tooltip=${tooltip%\\n}
+
+printf '{"text":"%s","class":"%s","tooltip":"%s"}\n' "$text" "$class" "$tooltip"

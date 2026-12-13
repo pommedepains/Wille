@@ -1,0 +1,196 @@
+"""The start-up health check: it looks, records, tells, and never changes anything."""
+from __future__ import annotations
+
+import shutil
+import stat
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+class HealthTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="wille-health-")
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        self.scripts = self.root / "config/quickshell"
+        self.scripts.mkdir(parents=True)
+        for name in ("wille-health.sh", "wille-log.sh", "wille-degrade.sh", "polkit-agent.sh"):
+            shutil.copy(REPO_ROOT / "config/quickshell" / name, self.scripts / name)
+        self.write(self.scripts / "wave-check.sh", "#!/bin/sh\nexit ${FAKE_WAVE_STATUS:-0}\n")
+        (self.scripts / "shell.qml").write_text("// shell", encoding="utf-8")
+        self.pam = self.root / "pam.d"
+        self.pam.mkdir()
+        (self.pam / "hyprlock").write_text("auth include system-auth\n", encoding="utf-8")
+        self.notes = self.root / "notifications.log"
+        self.write(self.bin / "notify-send", f'#!/bin/sh\necho "$*" >> "{self.notes}"\n')
+        self.write(self.bin / "id", "#!/bin/sh\necho 1000\n")
+        # pgrep answers from the environment: COUNT_<name>, default 1.
+        self.write(self.bin / "pgrep", """#!/bin/sh
+case "$*" in
+  *olkit-\\(kde*) [ "${COUNT_polkit:-1}" -gt 0 ] && exit 0 || exit 1 ;;
+esac
+for last; do name=$last; done
+eval "n=\\${COUNT_$(printf %s "$name" | tr -c 'A-Za-z0-9\\n' _):-1}"
+echo "$n"
+""")
+        self.write(self.bin / "qs", """#!/bin/sh
+n=${COUNT_qs:-1}; i=0
+while [ "$i" -lt "$n" ]; do echo '  "pid": 100'; i=$((i+1)); done
+""")
+        self.write(self.bin / "systemctl", """#!/bin/sh
+case "$1" in
+  is-enabled) echo "${SDDM_STATE:-enabled}" ;;
+  get-default) echo "${BOOT_TARGET:-graphical.target}" ;;
+esac
+""")
+        (self.root / "boot_id").write_text("boot-A\n", encoding="utf-8")
+
+    @staticmethod
+    def write(path: Path, text: str) -> None:
+        path.write_text(text, encoding="utf-8")
+        path.chmod(path.stat().st_mode | stat.S_IXUSR)
+
+    def run_health(self, *args: str, **env_extra: str) -> subprocess.CompletedProcess:
+        env = {
+            "PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root),
+            "XDG_CONFIG_HOME": str(self.root / "config"), "XDG_STATE_HOME": str(self.root / "state"),
+            "WILLE_PAM_DIR": str(self.pam), "WILLE_BOOT_ID_FILE": str(self.root / "boot_id"),
+        }
+        env.update(env_extra)
+        return subprocess.run(["bash", str(self.scripts / "wille-health.sh"), *(args or ("--run",))],
+                              env=env, text=True, capture_output=True, check=False)
+
+    @property
+    def state(self) -> Path:
+        return self.root / "state"
+
+    def run_polkit(self, *args: str, **env_extra: str) -> subprocess.CompletedProcess:
+        env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root),
+               "XDG_STATE_HOME": str(self.state)}
+        env.update(env_extra)
+        return subprocess.run(["bash", str(self.scripts / "polkit-agent.sh"), *args],
+                              env=env, text=True, capture_output=True, check=False)
+
+    def findings(self) -> list[str]:
+        f = self.root / "state/wille/health"
+        return [l for l in f.read_text(encoding="utf-8").splitlines() if not l.startswith("boot=")]
+
+    def log_lines(self) -> list[str]:
+        f = self.root / "state/wille/logbook.log"
+        return f.read_text(encoding="utf-8").splitlines() if f.exists() else []
+
+    def test_a_healthy_desktop_is_one_quiet_logbook_line(self) -> None:
+        self.assertEqual(self.run_health().returncode, 0)
+        self.assertEqual(self.findings(), [])
+        self.assertFalse(self.notes.exists())
+        self.assertEqual(len(self.log_lines()), 1)
+        self.assertIn("checks nominal", self.log_lines()[0])
+        self.assertIn("boot=boot-A", (self.root / "state/wille/health").read_text(encoding="utf-8"))
+
+    def test_a_missing_bar_is_an_alert_with_a_flash_notification(self) -> None:
+        self.run_health(COUNT_waybar="0")
+        self.assertEqual(self.findings(), ["alert\tWAYBAR NOT RUNNING"])
+        self.assertTrue(self.notes.read_text(encoding="utf-8").startswith("-u critical"))
+        self.assertIn("FLASH", self.log_lines()[-1])
+
+    def test_a_missing_shell_and_idle_daemon_are_alerts(self) -> None:
+        self.run_health(COUNT_qs="0", COUNT_hypridle="0")
+        self.assertEqual(self.findings(), ["alert\tDESKTOP SHELL NOT RUNNING", "alert\tIDLE DAEMON NOT RUNNING"])
+
+    def test_two_copies_are_an_advisory_with_a_priority_notification(self) -> None:
+        self.run_health(COUNT_waybar="2", COUNT_qs="2")
+        self.assertEqual(self.findings(), ["advisory\tDESKTOP SHELL x2", "advisory\tWAYBAR x2"])
+        self.assertTrue(self.notes.read_text(encoding="utf-8").startswith("-u normal"))
+        self.assertIn("PRIORITY", self.log_lines()[-1])
+
+    def test_optional_programs_missing_are_only_advisories(self) -> None:
+        self.run_health(COUNT_udiskie="0", COUNT_awww_daemon="0", COUNT_polkit="0")
+        self.assertEqual(sorted(self.findings()), sorted([
+            "advisory\tAUTOMOUNT NOT RUNNING", "advisory\tWALLPAPER DAEMON NOT RUNNING",
+            "advisory\tPOLKIT AGENT NOT RUNNING"]))
+
+    def test_the_polkit_pattern_does_not_match_its_own_shell(self) -> None:
+        # `pgrep -f NAME` run inside `sh -c "... NAME ..."` finds that very shell, so
+        # the agent was never started. The [p] keeps the pattern from matching itself.
+        text = (REPO_ROOT / "config/quickshell/polkit-agent.sh").read_text(encoding="utf-8")
+        self.assertIn("[p]olkit-(kde|gnome|mate)-authentication-agent-1", text)
+        lua = (REPO_ROOT / "config/hypr/hyprland.lua").read_text(encoding="utf-8")
+        self.assertIn('quickshell_script("polkit-agent.sh")', lua)
+        self.assertNotIn("-f polkit-kde-authentication-agent-1", lua)
+
+    def test_polkit_agent_starts_the_first_installed_program(self) -> None:
+        marker = self.root / "started"
+        fake = self.root / "fake-agent"
+        self.write(fake, f'#!/bin/sh\necho up > "{marker}"\nsleep 5\n')
+        result = self.run_polkit("--start", COUNT_polkit="0", WILLE_POLKIT_CANDIDATES=f"/nonexistent:{fake}")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(marker.exists())
+        self.assertIn("agent started: fake-agent", "\n".join(self.log_lines()))
+
+    def test_polkit_agent_leaves_a_running_agent_alone(self) -> None:
+        marker = self.root / "started"
+        fake = self.root / "fake-agent"
+        self.write(fake, f'#!/bin/sh\necho up > "{marker}"\n')
+        result = self.run_polkit("--start", COUNT_polkit="1", WILLE_POLKIT_CANDIDATES=str(fake))
+        self.assertEqual(result.returncode, 0)
+        self.assertFalse(marker.exists())
+
+    def test_polkit_agent_says_why_it_could_not_start(self) -> None:
+        none = self.run_polkit("--start", COUNT_polkit="0", WILLE_POLKIT_CANDIDATES="/nonexistent")
+        self.assertEqual(none.returncode, 0)
+        self.assertIn("no polkit agent is installed", "\n".join(self.log_lines()))
+        crash = self.root / "crash-agent"
+        self.write(crash, "#!/bin/sh\necho boom >&2\nexit 1\n")
+        result = self.run_polkit("--start", COUNT_polkit="0", WILLE_POLKIT_CANDIDATES=str(crash))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("crash-agent stopped at once", "\n".join(self.log_lines()))
+        self.assertIn("boom", (self.state / "wille/polkit-agent.log").read_text(encoding="utf-8"))
+
+    def test_the_way_in_is_checked(self) -> None:
+        self.run_health(SDDM_STATE="disabled", BOOT_TARGET="multi-user.target")
+        self.assertEqual(self.findings(), ["advisory\tSDDM NOT ENABLED", "advisory\tBOOT TARGET multi-user"])
+
+    def test_broken_lock_files_or_pam_are_alerts(self) -> None:
+        (self.pam / "hyprlock").unlink()
+        self.run_health(FAKE_WAVE_STATUS="1")
+        self.assertEqual(self.findings(), ["alert\tLOCK ASSETS MISSING", "alert\tLOCK PAM SERVICE MISSING"])
+
+    def test_keyboard_mismatch_is_reported(self) -> None:
+        state = self.root / "state/wille"
+        state.mkdir(parents=True)
+        (state / "keyboard-layout").write_text("fr\n", encoding="utf-8")
+        self.write(self.bin / "hyprctl", '#!/bin/sh\necho \'{"option":"input:kb_layout","str": "us"}\'\n')
+        self.run_health(HYPRLAND_INSTANCE_SIGNATURE="x")
+        self.assertEqual(self.findings(), ["advisory\tKEYBOARD us NOT fr"])
+
+    def test_a_degraded_feature_is_an_advisory(self) -> None:
+        self.run_script_degrade = subprocess.run(
+            ["bash", str(self.scripts / "wille-degrade.sh"), "--set", "shaders", "link failed"],
+            env={"PATH": "/usr/bin:/bin", "HOME": str(self.root), "XDG_STATE_HOME": str(self.root / "state")},
+            check=True, capture_output=True)
+        self.run_health()
+        self.assertEqual(self.findings(), ["advisory\tDEGRADED MODE shaders"])
+
+    def test_a_second_check_replaces_the_first(self) -> None:
+        self.run_health(COUNT_waybar="0")
+        self.run_health()
+        self.assertEqual(self.findings(), [])
+
+    def test_status_prints_the_findings(self) -> None:
+        self.run_health(COUNT_waybar="0")
+        self.assertIn("WAYBAR NOT RUNNING", self.run_health("--status").stdout)
+
+    def test_the_check_never_starts_or_stops_anything(self) -> None:
+        text = (REPO_ROOT / "config/quickshell/wille-health.sh").read_text(encoding="utf-8")
+        for forbidden in ("pkill", "kill ", "systemctl start", "systemctl restart", "systemctl enable", "exec_cmd"):
+            self.assertNotIn(forbidden, text)
+
+
+if __name__ == "__main__":
+    unittest.main()

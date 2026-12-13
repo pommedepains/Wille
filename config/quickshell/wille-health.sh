@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# Wille health check: one test, 30 seconds after the desktop starts.
+#
+#   wille-health.sh --run      check now, record the findings, tell the person
+#   wille-health.sh --status   print the findings of the last check
+#
+# Hyprland runs `sleep 30; wille-health.sh --run` at start, so everything that
+# should be up has had time to come up. Nothing is restarted and nothing is
+# changed here: the check only looks.
+#
+# Findings go to $XDG_STATE_HOME/wille/health, which the status-bar readiness
+# indicator reads (wille-alert.sh), to the logbook (wille-log.sh), and, when
+# something is wrong, to a notification: PRIORITY for an advisory, FLASH for an
+# alert. A clean check is one quiet logbook line.
+#
+#   ALERT     the desktop or the lock cannot do its job
+#   ADVISORY  something is off, but the desktop works
+#
+# Inputs that tests redirect: WILLE_HEALTH_FILE, WILLE_BOOT_ID_FILE, WILLE_PAM_DIR.
+set -u
+
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 0
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+state_home="${XDG_STATE_HOME:-$HOME/.local/state}"
+health_file="${WILLE_HEALTH_FILE:-$state_home/wille/health}"
+boot_id_file="${WILLE_BOOT_ID_FILE:-/proc/sys/kernel/random/boot_id}"
+pam_dir="${WILLE_PAM_DIR:-/etc/pam.d}"
+shell_qml="$config_home/quickshell/shell.qml"
+
+alerts=()
+advisories=()
+checks=0
+
+alert()    { alerts+=("$1"); }
+advisory() { advisories+=("$1"); }
+
+running() {
+    # Number of processes of this user with exactly this name.
+    local n
+    n=$(pgrep -u "$(id -u)" -x -c -- "$1" 2>/dev/null) || n=0
+    printf '%s' "${n:-0}"
+}
+
+# `required` is how bad a missing program is: alert or advisory. Two copies are
+# always an advisory: they fight over the same screen, tray or socket.
+check_program() {
+    local label="$1" name="$2" required="$3" n
+    checks=$((checks + 1))
+    n=$(running "$name")
+    if (( n == 0 )); then
+        "$required" "${label} NOT RUNNING"
+    elif (( n > 1 )); then
+        advisory "${label} x${n}"
+    fi
+}
+
+check_shell() {
+    local n=0 list
+    checks=$((checks + 1))
+    if command -v qs >/dev/null 2>&1 && [[ -r "$shell_qml" ]]; then
+        list=$(qs list --json --path "$shell_qml" 2>/dev/null) || list=""
+        n=$(printf '%s\n' "$list" | grep -c '"pid"')
+    else
+        alert "QUICKSHELL NOT AVAILABLE"
+        return
+    fi
+    if (( n == 0 )); then
+        alert "DESKTOP SHELL NOT RUNNING"
+    elif (( n > 1 )); then
+        advisory "DESKTOP SHELL x${n}"
+    fi
+}
+
+check_polkit() {
+    checks=$((checks + 1))
+    "$script_dir/polkit-agent.sh" --status || advisory "POLKIT AGENT NOT RUNNING"
+}
+
+# The way in: SDDM enabled and a graphical boot target.
+check_login() {
+    command -v systemctl >/dev/null 2>&1 || return 0
+    checks=$((checks + 1))
+    local state target
+    state=$(systemctl is-enabled sddm.service 2>/dev/null || true)
+    [[ "$state" == enabled* ]] || advisory "SDDM NOT ENABLED"
+    target=$(systemctl get-default 2>/dev/null || true)
+    [[ -z "$target" || "$target" == graphical.target ]] || advisory "BOOT TARGET ${target%.target}"
+}
+
+# The stored keyboard layout against the one Hyprland is really using.
+check_keyboard() {
+    local stored="" live=""
+    [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v hyprctl >/dev/null 2>&1 || return 0
+    [[ -r "$state_home/wille/keyboard-layout" ]] && IFS= read -r stored <"$state_home/wille/keyboard-layout"
+    [[ "$stored" == us || "$stored" == fr ]] || return 0
+    live=$(hyprctl getoption input:kb_layout -j 2>/dev/null | sed -n 's/.*"str": *"\([^"]*\)".*/\1/p' | head -n 1)
+    [[ -n "$live" ]] || return 0
+    checks=$((checks + 1))
+    [[ "$live" == "$stored" ]] || advisory "KEYBOARD ${live} NOT ${stored}"
+}
+
+# The lock must be able to start: its files and the PAM service it logs in with.
+check_lock() {
+    checks=$((checks + 1))
+    if [[ -x "$script_dir/wave-check.sh" ]]; then
+        "$script_dir/wave-check.sh" >/dev/null 2>&1 || alert "LOCK ASSETS MISSING"
+    fi
+    checks=$((checks + 1))
+    [[ -r "$pam_dir/hyprlock" ]] || alert "LOCK PAM SERVICE MISSING"
+}
+
+# Features that fell back to a simpler version of themselves (wille-degrade.sh).
+check_degraded() {
+    local name
+    [[ -x "$script_dir/wille-degrade.sh" ]] || return 0
+    checks=$((checks + 1))
+    while IFS= read -r name; do
+        [[ -n "$name" ]] && advisory "DEGRADED MODE ${name}"
+    done < <("$script_dir/wille-degrade.sh" --list 2>/dev/null)
+}
+
+record() {
+    local boot_id="" item
+    [[ -r "$boot_id_file" ]] && IFS= read -r boot_id <"$boot_id_file"
+    mkdir -p -- "$(dirname -- "$health_file")" 2>/dev/null || return 0
+    {
+        printf 'boot=%s\n' "$boot_id"
+        for item in "${alerts[@]}"; do printf 'alert\t%s\n' "$item"; done
+        for item in "${advisories[@]}"; do printf 'advisory\t%s\n' "$item"; done
+    } >"$health_file.tmp" 2>/dev/null && mv -f -- "$health_file.tmp" "$health_file" 2>/dev/null
+}
+
+say() {
+    # Level, title, body. The notification precedence is the one the shell uses.
+    local urgency="$1" body="$2"
+    command -v notify-send >/dev/null 2>&1 || return 0
+    notify-send -u "$urgency" -a Wille "HEALTH CHECK" "$body" >/dev/null 2>&1 || true
+}
+
+run() {
+    check_shell
+    check_program "WAYBAR" waybar alert
+    check_program "IDLE DAEMON" hypridle alert
+    check_program "AUTOMOUNT" udiskie advisory
+    check_program "WALLPAPER DAEMON" awww-daemon advisory
+    check_polkit
+    check_login
+    check_keyboard
+    check_lock
+    check_degraded
+    record
+
+    local log="$script_dir/wille-log.sh" item summary=""
+    if (( ${#alerts[@]} + ${#advisories[@]} == 0 )); then
+        "$log" ROUTINE HEALTH "${checks} checks nominal" 2>/dev/null || true
+        return 0
+    fi
+    for item in "${alerts[@]}"; do
+        "$log" FLASH HEALTH "ALERT ${item}" 2>/dev/null || true
+        summary+="${item}; "
+    done
+    for item in "${advisories[@]}"; do
+        "$log" PRIORITY HEALTH "ADVISORY ${item}" 2>/dev/null || true
+        summary+="${item}; "
+    done
+    summary=${summary%; }
+    if (( ${#alerts[@]} > 0 )); then say critical "$summary"; else say normal "$summary"; fi
+}
+
+case "${1:---run}" in
+    --run) run ;;
+    --status)
+        if [[ -r "$health_file" ]]; then grep -v '^boot=' "$health_file" || echo "nominal"; else echo "no check yet"; fi
+        ;;
+    *) printf 'usage: wille-health.sh [--run | --status]\n' >&2; exit 2 ;;
+esac
+exit 0

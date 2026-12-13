@@ -1,0 +1,14 @@
+Menu 1.0 Menu.qml
+Player 1.0 Player.qml
+Lockscreen 1.0 lockscreen.qml
+Notifications 1.0 Notifications.qml
+ControlCenter 1.0 ControlCenter.qml
+QuickNotes 1.0 QuickNotes.qml
+Clipboard 1.0 Clipboard.qml
+WallpaperPicker 1.0 WallpaperPicker.qml
+PowerMenu 1.0 PowerMenu.qml
+SettingsMenu 1.0 SettingsMenu.qml
+DockBar 1.0 DockBar.qml
+Dock 1.0 Dock.qml
+ShotPanel 1.0 ShotPanel.qml
+PhonePanel 1.0 PhonePanel.qml

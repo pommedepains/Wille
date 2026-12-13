@@ -1,0 +1,793 @@
+# Controls and keybindings
+
+## Desktop shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `SUPER` | Open the application menu |
+| `SUPER + Tab` | Open the Control Center |
+| `SUPER + N` | Open or close quick notes on the focused monitor |
+| `SUPER + C` | Open or close clipboard history on the focused monitor |
+| `SUPER + L` | Lock the session |
+| `SUPER + T` | Open Kitty |
+| `SUPER + Return` | Show or hide the player |
+| `SUPER + R` | Restart only the desktop shell |
+| `SUPER + P` | Open the wallpaper picker |
+| `SUPER + H` | Minimize the active window to the taskbar |
+| `SUPER + SHIFT + H` | Bring back the window minimized last |
+| `SUPER + CTRL + H` | Open or close the taskbar by hand |
+| `SUPER + Q` | Close the active window |
+| `SUPER + F` | Toggle fullscreen |
+| `ALT + Tab` | Cycle through windows |
+| `ALT + 1`, `2`, `3`... | Switch workspace |
+| `Print`, `ALT + SHIFT + S` | Screenshot of an area you draw (see "Screenshots") |
+| `SHIFT + Print` | Screenshot of the whole screen |
+
+## Control Center
+
+Open the Control Center with `SUPER + Tab`. Its four areas provide:
+
+- **Connection:** Wi-Fi and Bluetooth
+- **Audio and display:** output selection, volume, mute, per-monitor brightness, the power profile and the GPU
+- **Quickshare:** send or receive files using HTTP and QR codes
+- **Notifications:** history, actions, Do Not Disturb, and Clear All
+
+See the [Quickshare guide](quickshare.md) for transfer steps, limits, and
+network-safety information.
+
+Use `W`, `A`, `S`, `D` or the arrow keys to move. Press `Enter` or `Space` to
+open the selected item, and press `Esc` to go back or close the menu.
+
+From the center, press a direction to open that side. Inside a panel, use the
+same keys to move through its controls.
+
+Choose Brightness to adjust the monitor where the Control Center opened. Drag
+or scroll over the slider, or use the left and right keys. Each monitor keeps
+its own level for the current login session.
+
+### Power profile
+
+In the audio and display area, `Power` lists the profiles of power-profiles-daemon: power
+saver, balanced and performance. Choose one and it applies at once; the active one is marked
+ACTIVE, and the performance profile says LIMITED when the daemon reports that the machine
+holds it back (a hot laptop, for instance). The installer enables
+`power-profiles-daemon.service`. Without the daemon the panel says "Not available" instead of
+offering buttons that do nothing. From a terminal: `scripts/power_ctl.py status` and
+`scripts/power_ctl.py set balanced`.
+
+## Phone link
+
+`SUPER + K` (changeable in the KEYBOARD family), or the PHONE button at the bottom of the SUPER
+menu, opens Wille's own panel for [KDE Connect](https://kdeconnect.kde.org/). KDE Connect only
+works in the background; none of its windows is opened. The phones on the network are listed
+on the left with their link state and battery, and for the one you select:
+
+| Key | Action |
+|---|---|
+| `1` PING | a notification on the phone |
+| `2` FIND | the phone rings, to be found |
+| `3` SEND FILE | pick a file in a terminal file manager (yazi); it is sent and a notification says how it went |
+| `4` SEND CLIPBOARD | sends the text you copied last |
+| `5` UNPAIR | forgets the phone |
+
+A phone seen for the first time shows PAIR instead; accept the request on the phone. `↑↓`
+choose a phone, `Esc` closes. The list refreshes every few seconds while the panel is open.
+
+To use it, install the KDE Connect app on the phone (Android or iOS) and join the same Wi-Fi.
+The installer lists the `kdeconnect` package; the daemon starts on demand. If the phone is
+never found, the firewall must let ports 1714 to 1764 (TCP and UDP) through on the local
+network. From a terminal: `scripts/phone_ctl.py status|ping|ring|share|clipboard|pair|unpair`.
+
+## Quick notes
+
+`SUPER + N` opens the standalone drawer on the focused monitor. Pressing it
+again closes it. From another monitor it moves the same drawer
+there without changing your note. Escape, the top-right × button, or clicking outside
+the drawer closes it.
+
+Opening and closing use the shared cyan illustrated curtain.
+The cyan hover and selection animations inside the note list are independent.
+
+Choose `+ NEW NOTE`, then type a title and body. Rows use `01// title`
+numbering. The selected row stays cyan; choosing another row lets the previous
+row's fill retract. Use the separate X to delete a note and `UNDO` to restore
+the last deletion. Undo survives closing the drawer, but ends when the shell
+restarts.
+
+Edits save automatically. `SAVING` means a write is pending; `SAVED` means the
+latest edit has been acknowledged by storage. `SAVE FAILED` keeps your draft
+in memory and offers Retry. Wait for `SAVED` before restarting the shell.
+
+The COPY button beside the save status copies only the note body, not its title.
+
+Notes are stored as private, unencrypted text at
+`$XDG_DATA_HOME/wille/notes.json`, or
+`~/.local/share/wille/notes.json` when that variable is unset. Notes do not
+belong to the installed config or the Git repository.
+
+The drawer uses the existing `Settings.scale`. Set
+`WILLE_REDUCED_MOTION=1` in the desktop shell's launch environment to make
+the drawer and row/button fill changes immediate. No new Settings fields are
+required.
+
+## Clipboard history
+
+`SUPER + C` opens the clipboard drawer on the focused monitor. Press it again
+to close, or use it on another monitor to move the drawer there. Escape and
+the top-right × button also close it.
+
+Search copied text and links, preview images, or filter to pinned entries.
+Use the arrow keys to select an entry and `Ctrl + F` to focus search. Press
+`Enter` from the search field or history list, or choose `USE`, to restore
+the entry to the clipboard and close the drawer. Paste it in your application
+as usual.
+
+Pin entries to keep them out of automatic history cleanup. Delete removes one
+entry; Clear removes unpinned history after confirmation. `UNDO` restores
+the latest deletion for 30 seconds.
+
+History is stored locally in an unencrypted database at
+`$XDG_DATA_HOME/wille/clipboard/history.sqlite3`, or
+`~/.local/share/wille/clipboard/history.sqlite3` when that variable is
+unset. This data is not part of the configuration or repository.
+
+The clipboard panel is solid black with a light-on-dark palette. The old
+`clipboardDark` option is gone; a leftover line in your `Settings.qml` is
+ignored.
+
+## Lock screen power controls
+
+The bottom-right RESTART and SHUT DOWN buttons require a second press to
+confirm. Choose CANCEL or press Escape to cancel. A failed power request leaves
+the session locked and allows another password attempt. System permissions
+determine whether shutdown or restart is available.
+
+## Clocks and dates
+
+All clocks use 24-hour time with seconds: the Waybar clock, the lock screen,
+the notification timestamp, and the btop header. Click the Waybar clock to
+switch to the date in military format, `01 Oct 2026`. Month and weekday names
+are always English, whatever the session language. The lock screen and the
+standby screen also show a date-time group: day, hour, minute, a time-zone
+letter, month, and year, so 1 October 2026 at 19:35 in UTC+2 reads
+`011935BOCT26`. Zulu (`Z`) is UTC, `A` to `I` are UTC+1 to +9, `K` to `M` are
++10 to +12, and `N` to `Y` are -1 to -12. Half-hour zones are rounded to the
+nearest hour.
+
+## Standby screen
+
+A locked session rests on the standby screen: solid black, the time with
+seconds, the date-time group, and the date, inside a chamfered frame. It has no
+password field. Press any key (modifier keys alone do not count), click, or move
+the pointer to wake it, and the password prompt appears with the usual
+animation. The standby time block shifts a few pixels every five minutes so an
+OLED panel never keeps the same cells lit.
+
+The session stays locked at the compositor level the whole time. Standby only
+changes what is shown, so there is nothing to unlock without the password, and
+neither authentication nor the reboot and power-off buttons can be used from the
+standby screen. A prompt left untouched returns to standby after 20 seconds, and
+the typed text is cleared. It does not return while a password is being checked,
+after a failed attempt, or while a power request runs.
+
+Set `WILLE_STANDBY_TIMEOUT` to change the delay in seconds. `0` keeps the prompt
+on screen once woken. The lock launcher inherits the variable from Hyprland, so
+put it in `~/.config/hypr/user.lua`:
+
+```lua
+hl.env("WILLE_STANDBY_TIMEOUT", "45")
+```
+
+Input is ignored until the lock is fully shown, so the key release that started
+it (`SUPER + L`) cannot wake it at once. Hypridle starts the lock after five
+idle minutes, as before.
+
+## One password at login (SDDM)
+
+Logging in through SDDM already asks for the password, so locking the session
+right afterwards would ask for it again. Wille avoids that in two parts.
+
+**The lock at login is skipped after a password login.** Hyprland starts
+`lock-on-start.sh`, which asks logind which PAM service opened the session.
+A password or fingerprint login (`sddm`, `login`, `greetd`, `lightdm`,
+`gdm-password` and a few more) skips the lock. An autologin (`sddm-autologin`
+and the like), an unknown service, or an answer it cannot read locks the
+session, because nothing proved who started the machine. Override the choice in
+`~/.config/hypr/user.lua`:
+
+```lua
+hl.env("WILLE_LOCK_ON_START", "always")   -- or "never"; the default is "auto"
+```
+
+**SDDM looks like the lock screen.** The installer offers SDDM as the login screen, with a theme of its own: black, the chamfered frame, the clock with seconds, the
+date-time group, a user and session picker, and confirmed reboot and power-off.
+It lives in `config/sddm/wille/` and installs to
+`/usr/share/sddm/themes/wille` with a drop-in, `/etc/sddm.conf.d/10-wille.conf`.
+Nothing else under `/etc/sddm*` is edited; if another file also sets
+`Current=`, the installer lists it, because it may win. To try it without
+logging out: `sddm-greeter-qt6 --test-mode --theme /usr/share/sddm/themes/wille`.
+After a theme update, copy `Dtg.js` between the lock screen and the theme; a test
+fails if the two copies differ.
+
+SDDM cannot lock a session that is already running. `SUPER + L` and the idle
+lock still use the Wille lock and its standby screen, and you type the password
+there once. Only the login is shared.
+
+If you log in with autologin and want to type the password only at the lock
+screen, that is the `auto` behaviour: the lock starts at login and the standby
+screen waits for you.
+
+## Keyboard layout (AZERTY or QWERTY)
+
+The first time Hyprland starts, before the lock, a black screen says
+`PRESS THE KEY LABELLED A`. The answer settles the layout, because the key
+labelled A sits in a different place on each keyboard: where QWERTY has A, or
+where QWERTY has Q (AZERTY). Wille reads the key's position, not the letter, so
+it works whatever layout is loaded. Escape keeps QWERTY.
+
+The installer can answer for you. If `/etc/vconsole.conf` has a French keymap
+(`fr`, `fr-latin9`...) or a US one (`us`, `us-acentos`...), that becomes the answer
+and the question is skipped, so the first SDDM password is typed on the right
+layout. A missing file or any other keymap (`be-latin1`, `de`, `uk`...) is not
+guessed: the question is asked at the first start.
+
+The answer is one word, `us` (QWERTY) or `fr` (AZERTY), in
+`~/.local/state/wille/keyboard-layout`. `hyprland.lua` reads it at every start
+and the lock screen follows Hyprland. The installed system layout (SDDM and the
+text console) is set at the same time with `localectl`, which may show a polkit
+password prompt; if it is refused, the desktop layout is still right.
+
+```sh
+~/.config/quickshell/wille-keyboard.sh --retest   # ask again
+~/.config/quickshell/wille-keyboard.sh --print    # us, fr or unset
+```
+
+A `kb_layout` set in `~/.config/hypr/user.lua` is your own choice: the question
+is not asked and nothing is changed while that line is there. Only AZERTY (`fr`)
+and QWERTY (`us`) are detected. For another variant (Belgian, Swiss, QWERTZ),
+set it in `user.lua`.
+
+## One way in: SDDM, then Hyprland
+
+The desktop starts by one path only. When you accept the SDDM question, the
+installer:
+
+- sets the boot target to `graphical.target`, so the machine never rests at a
+  text console;
+- turns off any other display manager (gdm, lightdm, lxdm, ly, greetd,
+  plasmalogin, cosmic-greeter, slim, xdm, lemurs) and enables SDDM;
+- comments out, in `~/.bash_profile`, `~/.zprofile`, `~/.zlogin` and
+  `~/.profile`, any line that starts Hyprland from a console login, keeping a
+  copy in the backup folder;
+- reports, without removing it, a console autologin it finds under
+  `/etc/systemd/system/getty@tty*.service.d/`.
+
+The login theme lists Hyprland sessions only (all sessions if none is named
+Hyprland, so a login always exists). Inside Hyprland each background program
+starts only if it is not already running (`hypridle`, `udiskie`, `waybar`,
+`awww-daemon`, the polkit agent), the desktop shell is started with
+`--no-duplicate`, and the lock keeps its own single-instance guard.
+
+## Health check
+
+Thirty seconds after Hyprland starts, `wille-health.sh --run` looks once at the
+desktop. It checks that exactly one copy of the desktop shell, Waybar and the idle
+daemon are running, that automount, the wallpaper daemon and the polkit agent are
+up, that SDDM is enabled with a graphical boot target, that the stored keyboard
+layout is the one Hyprland uses, that the lock's files and its PAM service exist,
+and that no feature is in degraded mode.
+
+Findings are either an ALERT (the desktop or the lock cannot do its job: a missing
+shell, bar, idle daemon or lock file) or an ADVISORY (something is off, but the
+desktop works: a copy running twice, a missing automount). They show in the
+readiness indicator in the bar, in the logbook, and as a notification: FLASH for an
+alert, PRIORITY for an advisory. A clean check is one quiet logbook line. Findings
+belong to the boot that wrote them. The check only looks; it never restarts
+anything. Run it again with `~/.config/quickshell/wille-health.sh --run`, or read
+the last result with `--status`.
+
+## Logbook
+
+`wille-log.sh` keeps one line per event, stamped with a date-time group:
+
+```
+161130BOCT26 FLASH    LOCK      5 wrong passwords in a row, locked out for 30 s
+```
+
+Events come from the lock (locked, each wrong password, lockouts, unlock), the
+health check, degraded mode, the keyboard question, added wallpapers, the update
+check, and the installer. Read it with `SUPER + SHIFT + J` (a terminal that follows
+new lines), or `wille-log --show 100`. The file is
+`~/.local/state/wille/logbook.log`, rotated at 512 KiB. Removable-drive events are
+not logged yet.
+
+## Lock lockout
+
+Five wrong passwords in a row close the password field with an orange countdown:
+30 seconds, then 60, 120, and so on up to 5 minutes. The power buttons keep
+working. A correct password starts over. Each wrong password and each lockout is in
+the logbook, and a lockout plays the FLASH tone. Change it in `user.lua`:
+
+```lua
+hl.env("WILLE_LOCKOUT_ATTEMPTS", "5")   -- 0 turns the lockout off
+hl.env("WILLE_LOCKOUT_SECONDS", "30")   -- the first lockout, up to 300
+```
+
+## Adding wallpapers
+
+In the wallpaper picker (`SUPER + P`), press `A` or click `+ ADD WALLPAPER`. The
+picker closes, a Yazi window opens (or kdialog or zenity if Yazi is not installed),
+you choose one or more pictures, and the picker opens again on the first new one.
+Only JPEG, PNG and WebP are accepted, judged by the file's content as well as its
+name, up to 200 MB. Pictures are copied to `~/Pictures/wallpapers`; nothing is
+overwritten (a different picture with the same name becomes `name-1.png`). From a
+terminal: `~/.config/quickshell/add-wallpaper.sh file1.png file2.jpg`.
+
+## Degraded mode
+
+If the picker's line-art shaders fail to compile (a driver or a virtual GPU), the
+picker draws its static artwork instead and `wille-degrade.sh` remembers the failure
+for 14 days, so the next pickers go straight to it. The failure is in the logbook
+and the readiness indicator. `wille-degrade.sh --clear` tries the shaders again.
+
+## Update check
+
+`wille-update --check` compares the commit the installer recorded with the head of
+the repository and lists the commits in between. It installs nothing. Exit status
+0 means up to date, 10 an update (or a version that differs), 3 the repository
+cannot be reached, 4 the installed version is unknown (installed from an archive).
+To update, run the installer again; your `user.lua` and settings are kept.
+
+## Rollback and restore test
+
+```sh
+./install.sh --rollback          # undo the last installation (asks first, --yes skips)
+./install.sh --test-restore      # check that the last backup could be restored
+```
+
+The installer writes a record of what it changed
+(`~/.local/state/wille/last-install`). `--rollback` puts the backed-up configs and
+login profiles back, removes the SDDM theme, and restores the boot target and the
+login manager that were on before. Whatever is in the way is moved aside with a
+`.wille-rolled-back-<time>` suffix, never deleted, and packages stay installed.
+Without a config backup (you answered no to it), the system side is still undone and
+the Wille configs are moved aside. `--test-restore` verifies the backup's hashes,
+does a trial restore into a scratch folder, and checks that the Lua and shell files
+in it still parse. It changes nothing; run it before a big update.
+
+## Message precedence
+
+Notifications use military message precedence instead of generic levels:
+
+| Level | Meaning | Accent | Tone |
+| --- | --- | --- | --- |
+| ROUTINE | Low urgency | Grey | None |
+| PRIORITY | Normal urgency | Cyan | Short blip |
+| FLASH | Critical | Orange | Three pulses |
+
+Orange is the only colour outside black, white, and cyan. It marks a state
+that needs attention, and appears on FLASH notifications, low batteries, and
+the readiness indicator below.
+
+## Readiness indicator
+
+A module at the right end of the status bar stays hidden while everything is
+nominal. It appears as `ADVISORY // n` (orange outline) or `ALERT // n` (solid
+orange) when:
+
+| Condition | Advisory | Alert |
+| --- | --- | --- |
+| Failed systemd units, system or user | | any |
+| Discharging battery | 20% or less | 10% or less |
+| Root filesystem usage | 90% or more | 95% or more |
+
+Hover it for the list. It refreshes every 10 seconds.
+`config/quickshell/scripts/wille-alert.sh` prints the Waybar JSON, so you can
+run it by hand.
+
+## Interface tones
+
+PRIORITY and FLASH notifications play a short tone through `pw-play`, falling
+back to `paplay` and then `aplay`. Routine notifications are silent. Set
+`readonly property bool uiSounds: false` in `Settings.qml` to mute them, or
+export `WILLE_UI_SOUNDS=0`. A Settings file from an older install has no such
+line and counts as enabled. `tools/generate_sounds.py` rebuilds the two files in
+`config/quickshell/sounds/`.
+
+## Password prompts (polkit) and terminals
+
+`polkit-agent.sh` starts whichever polkit agent is installed (the KDE one by default,
+`polkit-kde-agent`) unless one already runs. If none can start, the reason is in the
+logbook (`wille-log --show`, source `POLKIT`) and in `~/.local/state/wille/polkit-agent.log`.
+
+Terminals (kitty) open tiled like any other window. Alone on a workspace, a tiled window
+fills the space left by the bar and the gaps; with a second window they share it.
+`SUPER + F` makes a window fullscreen, `SUPER + D` maximizes it.
+
+## Screenshots
+
+`Print` (or `ALT + SHIFT + S`) lets you draw a rectangle; `SHIFT + Print` takes the whole
+screen. A small panel then appears in the bottom right corner with the picture and four
+choices: COPY (to the clipboard, nothing is kept on disk), SAVE (to `~/Screenshots`, named by
+date and time), OPEN (saves it, then opens it in your image viewer) and DISCARD. The panel
+does not take the keyboard; click a button. If you ignore it, the picture is saved after 12
+seconds, so a screenshot is never lost. A second screenshot before the first was chosen saves
+the first. Without the shell running, the picture is saved at once and a notification says
+where. From a terminal: `scripts/wille-shot.sh region|screen`.
+
+## Power menu
+
+The power button at the right end of the bar opens a menu: SHUT DOWN, RESTART, SLEEP,
+HYBRID SLEEP, HIBERNATE (extended sleep), LOG OUT and LOCK. Use the mouse, or the arrow
+keys and Enter, or the keys 1 to 7; Escape closes it. SHUT DOWN, RESTART and LOG OUT ask
+for a second Enter or click. A sleep mode the machine cannot do (hibernation needs a swap
+area set up for it) is greyed out. From a terminal: `qs ipc call power toggle`.
+
+Every panel of the shell, the Control Center included, opens and closes with the same
+curtain as the SUPER menu instead of a fade.
+
+## Settings menu
+
+The gear at the right end of the bar, or `SUPER + I`, opens the settings menu. It has two
+columns, as in the settings of a phone or of Windows: the families on the left, the
+settings of the selected family on the right.
+
+| Family | What is in it |
+| --- | --- |
+| APPEARANCE | color scheme, motion, cursor |
+| DESKTOP | bar title, taskbar, panel loading |
+| KEYBOARD | layout and the eleven shortcuts |
+| DEVICES | interface sounds, Bluetooth reconnection |
+| LOCK | idle delay and lockout |
+| TOOLS | health check, backups, updates, logbook, wallpapers, restart |
+
+Up and down choose a family; the right arrow, Enter or Tab go to its settings (or just move
+the mouse over them), where up and down select, left and right change a value and Enter
+types text or starts a tool. Tab (or Escape) goes back to the families; Escape on the
+families closes the menu. Choices are saved at once in `~/.config/wille/wille.conf`, the
+file that updates never replace (see "Your settings file" below).
+
+| Setting | Values | Applies |
+| --- | --- | --- |
+| Keyboard layout | AZERTY, QWERTY | at once (also the lock and the login screen) |
+| Color scheme | system, dark, light | at once (see "Dark mode") |
+| Interface sounds | on, off | at once |
+| Reconnect Bluetooth | on, off | at once (see "Reconnecting") |
+| Panel loading | background, on demand, at start | after the shell restarts |
+| Motion | full, reduced (no curtain sweep) | after the shell restarts |
+| Lock after idle | 1, 2, 5 (default), 10, 15, 30 minutes, 1 hour, never | at once |
+| Cursor | angular (Wille), system | at once (system: next login) |
+| Custom cursor theme | name of an installed theme, shown when Cursor is CUSTOM | at once |
+| Cursor size | 24, 32, 48 | at once |
+| Bar title | WILLE, hostname, username, custom, none | at once |
+| Bar text | your words (24 characters at most), shown when the title is CUSTOM | at once |
+| Taskbar edge | bottom, top, left, right | at once |
+| Taskbar | retracts, always open | at once |
+| Wrong passwords before lockout | 3, 5, 10, never | at the next lock |
+| First lockout | 15, 30, 60, 120 seconds | at the next lock |
+| Shortcuts (KEYBOARD family) | browser, file manager, terminal, settings, lock, notes, clipboard, phone, minimize, restore, taskbar: type the keys, for example `SUPER + SHIFT + H` | at once (Hyprland reloads) |
+
+### Search
+
+Press `/` (or `Ctrl + F`) to search: type a few words and the left column keeps only the
+families that have a match (with the number of rows), and the right column the rows that
+match all the words, looking at the name, the note, the setting's key, the family name and
+the current value. Enter keeps the filter and returns to the list; Escape clears it (a
+further Escape goes back, then closes the menu). Closing the menu always clears the search.
+
+The TOOLS family: run the health check, check for updates, open the logbook, add a
+wallpaper, test the keyboard again, and restart the shell (the menu turns that line orange
+when a setting you changed needs it).
+
+From a terminal: `wille-settings --list`, `--get KEY`, `--set KEY VALUE`, `--reset [KEY]`.
+A value that is not on the list is refused, and a hand-edited bad value is ignored.
+
+
+### Dark mode
+
+`Color scheme` in APPEARANCE tells the applications whether you want a dark or a light
+theme. DARK sets `org.gnome.desktop.interface color-scheme` to `prefer-dark`, which the
+xdg-desktop-portal-gtk portal passes on as the freedesktop setting
+`org.freedesktop.appearance color-scheme`: GTK 4 and libadwaita programs, Firefox,
+Chromium and Electron programs and Qt 6.5 or newer read it, and most follow it at once,
+without a restart. It also switches the GTK 3 theme from Adwaita to Adwaita-dark (a theme
+you chose yourself is left alone) and writes `gtk-application-prefer-dark-theme` in the GTK
+3 and 4 `settings.ini`, for programs that read the file. LIGHT does the opposite and SYSTEM
+puts the neutral value back and touches nothing afterwards. The choice is applied again at
+each login by `scripts/wille-appearance.sh`. The installer lists `xdg-desktop-portal-gtk`
+and `gnome-themes-extra` for this. A program that does its own theming (some Qt and KDE
+applications without the portal) can ignore it; in that case set its own theme once.
+The Wille panels are dark in every case.
+
+## Application menu (SUPER)
+
+Type to search; the best match comes first and Enter starts it. The search ignores case
+and accents and looks at the name, the generic name ("Web Browser"), the keywords, the
+desktop id and the description of every application. Each word you type must match, so
+`libre writer` finds LibreOffice Writer. Initials work too (`vsc` for Visual Studio Code),
+and so do a few letters in order (`ffx` for Firefox). A name that starts with what you
+typed beats a word that merely contains it.
+
+The menu is opaque, with no grid behind it. The left column lists ALL, then two lists of
+yours, then the categories:
+
+| List | What it shows |
+|---|---|
+| PINNED | The applications you pinned, in the order you pinned them |
+| RECENT | The last twelve you started, newest first |
+| HIDDEN | The applications you hid. It only appears once you hid one, and it is the only place they show |
+
+Pin with a right click on a row, the PIN button that appears on the highlighted row, or
+`Ctrl + P`. Hide with the HIDE button or `Ctrl + H` (SHOW brings it back). A hidden
+application leaves every list and every search; pinning a hidden one shows it again, and
+hiding a pinned one unpins it. In PINNED, `Ctrl + ↑` and `Ctrl + ↓` move the highlighted
+application. Pinned applications also come first in ALL and in the categories, marked by a
+small diamond. Your choices are kept in `~/.local/state/wille/app-menu.json`. The PHONE
+button at the bottom opens the phone panel (see "Phone link").
+
+With nothing typed, the applications you start most, and most recently, come first. The
+count fades with a half-life of 14 days, so a program you stopped using drifts down. It is
+kept in `~/.local/state/wille/app-usage.json`; delete the file to start over.
+
+The list comes from `apps.py`, which reads the `.desktop` files as the freedesktop
+specification says: your own applications override the system ones, Flatpak and Snap
+applications are included, entries marked Hidden or NoDisplay stay out, as do those meant
+for another desktop, and a program whose TryExec is not installed. Names appear in your
+language. It reads again each time the menu opens, and keeps a cache in
+`~/.cache/wille/apps-index.json` that is rebuilt whenever a `.desktop` file changes.
+
+Starting an application goes through the same script: the Exec line is split properly
+(quotes, `%f`/`%u` and similar codes), `Path=` is used, and programs marked Terminal=true
+open in your terminal (`$TERMINAL`, then kitty, foot, alacritty, wezterm, xterm). A program
+that cannot start, or stops at once, leaves a PRIORITY line in the logbook (source APPS).
+
+From a terminal: `python3 ~/.config/quickshell/apps.py --list`, `--exec ID` (shows the
+command without running it), `--launch ID`, `--pin ID`, `--unpin ID`, `--move ID up|down`,
+`--hide ID` and `--unhide ID`.
+
+## Taskbar for minimized windows
+
+Hyprland has no minimize, so Wille adds one. `SUPER + H` puts the active window away; it
+disappears from the workspace and appears as a tile in the taskbar. The taskbar stays
+retracted to a thin handle on a screen edge (one small tick per minimized window) and
+shows itself for a moment each time you minimize something.
+
+- Put the pointer on the handle to open the strip. Click a tile to bring the window back
+  to the workspace you are on and focus it; middle-click, or the `×` that appears on the
+  tile, closes it; RESTORE ALL brings everything back.
+- Rest the pointer on a tile for a preview card beside the strip: the application, the
+  full window title and, when Hyprland provides one, a live picture of the window. If it
+  does not (it depends on the compositor), the card shows the text only.
+- `SUPER + SHIFT + H` brings back the window minimized last, without the mouse.
+- `SUPER + CTRL + H` opens the strip by hand, even when nothing is minimized, and closes
+  it again.
+- Settings (gear, or `SUPER + I`), group TASKBAR: the edge (bottom, top, left or right)
+  and whether it retracts or stays open while a window is minimized. They apply at once.
+- Only the handle and the open strip react to the pointer; the rest of the edge lets
+  clicks through. With reduced motion the strip opens without the slide.
+
+### Kept applications and the order of the tiles
+
+Right-click a tile and it turns into a small menu: ◂ ▸ (▴ ▾ on a side edge) move the tile
+one place along the strip, and PIN keeps the application of a minimized window in the
+taskbar; on a kept application the same cell reads UNPIN. On a narrow tile the cell shows
+`+` and `−` instead of the words. Right-click again, or leave the strip, to close the menu.
+
+A kept application has a tile of its own whether or not a window is minimized, marked
+with small corner brackets. What a click does depends on where the application is:
+
+| Tile reads | The application is | A click |
+|---|---|---|
+| a tick on the edge, the window title | minimized | brings the window back |
+| the window title, no tick | open on a workspace | goes to it and focuses it |
+| greyed, NOT RUNNING | closed | starts it |
+
+A second window of a kept application folds into the same tile (×2). Middle-click and `×`
+close a minimized window only; they do nothing on a tile with nothing minimized. Since a
+kept application stays in the strip, the handle is always on the edge once you keep one,
+and with ALWAYS OPEN the strip stays open. Kept applications are matched to windows by
+window class, and started from their `.desktop` file (the same ones the SUPER menu shows);
+if an application has none, the command line of the running window is kept instead.
+
+To keep an application without the mouse: `dock.py pin` (the active window),
+`dock.py pin ADDRESS`, or `dock.py pin-app DESKTOP_ID`, for example from a key binding in
+`~/.config/hypr/user.lua`. `dock.py unpin pin:ID` drops it, `dock.py pins` lists them.
+The list is `~/.config/wille/dock-pinned.json`, plain JSON you can edit or keep in your
+dotfiles (`classes` are lowercase window classes). It is not part of "BACK UP SETTINGS",
+which saves `wille.conf` only. The order of the tiles is in
+`~/.local/state/wille/dock-layout.json`; a new tile goes last, and a tile that goes away
+takes its place with it.
+
+Under the hood a minimized window sits on the hidden workspace `special:minimized`, and
+`dock.py` does the moving: `dock.py list`, `minimize [ADDRESS]`, `restore ADDRESS`,
+`restore-last`, `restore-all`, `close ADDRESS`, plus `pin`, `pin-app`, `unpin`, `pins`,
+`activate KEY` and `move KEY STEP` for the kept applications. The order in which windows
+were minimized (what SUPER + SHIFT + H brings back) is kept in
+`~/.local/state/wille/dock-order.json` and is not changed by moving tiles. Moves and
+failures are logged in the logbook (source DOCK). The list is read when the strip opens
+and whenever Hyprland reports a window opening, closing or moving (a burst counts once),
+so a window that closes on its own leaves the strip at once. Nothing is polled while idle,
+and nothing is read at all while there is no tile on the strip. Only if no Hyprland event
+ever arrives does the strip look every four seconds while it is open.
+
+## Your settings file
+
+Everything the settings menu changes is written to `~/.config/wille/wille.conf`. It lives
+outside every folder the installer manages, so a reinstall or an update never replaces,
+backs up away or rolls back it: your choices stay the same from one version to the next.
+Keep it in your dotfiles if you like; it is plain text.
+
+The installer creates it the first time, as a commented template listing every choice
+with its default. Nothing is active until a line loses its `#`. Edit it by hand or use the
+menu, they work on the same file:
+
+```
+# Format: key = value, one per line. Comments on their own line.
+sounds = off
+dock-edge = left
+lock-seconds = 60
+browser = firefox --private-window
+file-manager = thunar
+```
+
+- A value that is not allowed is ignored (the default applies), so a typo cannot break
+  the shell. If a key appears twice, the last one wins.
+- When the menu changes a value, your comments, blank lines and any keys this version
+  does not know are kept.
+- `browser` and `file-manager` are the programs started by `SUPER + B` and `SUPER + E`;
+  they are not in the menu. Hyprland reads them when it loads its configuration, so run
+  `hyprctl reload` (or log in again) after changing them.
+- The keyboard layout is not in the file: the lock screen and the login screen also use
+  it, so `wille-keyboard.sh` keeps it separately (in `~/.local/state/wille`, which updates
+  also leave alone).
+- Versions before this one kept the choices in `~/.local/state/wille/settings`. The first
+  run copies the valid ones into the new file and renames the old one `settings.migrated`.
+
+From a terminal: `wille-settings.sh --path` (where the file is), `--get KEY`,
+`--set KEY VALUE`, `--reset [KEY]`, `--init`.
+
+## Bar title
+
+The word in the middle of the top bar is WILLE by default. The settings menu has "Bar
+title" (BAR group): WILLE, the host name, your user name, CUSTOM, or NONE. With CUSTOM,
+a "Bar text" line appears under it: press Enter on it, type the words (24 characters at
+most), Enter saves and Escape gives up. They are kept as `bar-text` in
+`~/.config/wille/wille.conf`, which you can also edit by hand (markup characters are shown
+as plain text):
+
+    bar-title = custom
+    bar-text = GARDE-VOIR
+
+The bar refreshes at once (`wille-title.sh --refresh` sends Waybar signal 9).
+
+## Shortcuts
+
+The KEYBOARD family of the settings menu lists eleven keys you can change: browser, file
+manager, terminal, settings menu, lock, quick notes, clipboard history, phone link, minimize,
+restore and taskbar. Press Enter on a line, then press the new keys together (SUPER + SHIFT + H);
+the line shows what you hold, and the shortcut is saved as soon as you press the last key.
+Escape cancels. A combination already used by another action is refused with its name, and
+a bare letter (no SUPER, CTRL or ALT) is refused too. While the keys are awaited, Hyprland's
+shortcuts are switched off (so SUPER + L does not lock the screen); they come back when the
+choice ends, and a safety timer brings them back after 20 s if the menu is closed in some
+other way (`scripts/wille-capture.sh --stop` does it by hand; the self check reports it if
+they stay off). Hyprland reloads its configuration at once. Hand-edited values in
+`wille.conf` may only use letters, digits, `_`, `:` and ` + `; anything else is refused,
+and a bad value leaves the default key in place. The line is
+`bind-lock = SUPER + SHIFT + L` in the file; `wille-settings.sh --reset bind-lock` brings
+the default back. Wille does not check that a key is free: if two actions share one,
+Hyprland keeps both and the first one wins.
+
+## Cursor
+
+The cursor is the angular Wille theme (`Wille-Angular`): straight edges, bevelled corners,
+near-black with a white outline and one cyan face; nothing is rounded. `install.sh` puts it
+in `~/.local/share/icons/Wille-Angular`. The settings menu has "Cursor" (angular, custom or
+system) and "Cursor size" (24, 32, 48). A change applies at once to Hyprland and GTK;
+programs that are already open keep their old cursor until they restart, and going back to
+"system" takes effect at the next login. Shapes: arrow, hand, text, crosshair, busy,
+working, help, forbidden, move, grab, closed grab and the resize arrows, with the usual
+names (`hand2`, `xterm`, `sb_h_double_arrow`, ...) linked to them. `assets/cursors/Wille-Angular/preview.png`
+shows them; `python3 tools/make-cursors.py` redraws the theme (it needs Pillow).
+
+CUSTOM uses any cursor theme installed on the computer: choose CUSTOM, then press Enter on
+"Custom cursor theme" and type its folder name (`NieR-Cursors`, `Bibata-Modern-Classic`,
+...; letters, digits, dots, dashes, underscores and spaces). It is looked for in `~/.icons`,
+`~/.local/share/icons` and the system `icons` folders; if it is not found, the angular
+theme is used. `scripts/wille-cursor.sh --list` shows the installed themes. In
+`wille.conf`: `cursor = custom` and `cursor-name = NieR-Cursors`.
+
+To base the cursor on another theme with a licence that allows changes, such as
+[NieR-Cursors](https://github.com/Beinsezii/NieR-Cursors) (MIT), unpack its release (or find
+it in `~/.icons` or `/usr/share/icons`) and run:
+
+    python3 tools/restyle-cursors.py PATH/TO/NieR-Cursors --notice PATH/TO/LICENSE
+
+(needs `python-pillow`, `python-numpy`, `python-opencv`). Every cursor and animation frame
+is recoloured to black, white and cyan and redrawn with straight sides and bevels, then
+written to `assets/cursors/Wille-Angular`, the licence copied beside it as `NOTICE-...`.
+Run `./install.sh` again to install the result.
+
+## Lock after idle
+
+The settings menu has "Lock after idle" in the LOCK group: how long without keyboard or
+mouse before the session locks (1, 2, 5, 10, 15 or 30 minutes, 1 hour, or never; five by
+default). The screen turns off 30 seconds after the lock. With "never" the session is not
+locked and the screen is not turned off by idle time; it is still locked when the computer
+goes to sleep.
+
+The choice applies at once: `wille-idle.sh --apply` rewrites the timeouts and restarts
+hypridle, which starts counting from zero. At login, `wille-idle.sh --start` runs hypridle
+with the same timeouts. They are written into `$XDG_RUNTIME_DIR/wille/hypridle.conf` from
+`~/.config/hypr/hypridle.conf`, which stays the base. `wille-idle.sh --print` shows the
+result. The line in `wille.conf` is `idle-lock = 10` (minutes, 0 for never).
+
+## Memory
+
+Quickshell and Waybar start with `MALLOC_ARENA_MAX=2`. Without it glibc gives every thread
+of these multi-threaded programs its own memory arena, and each keeps freed memory it does
+not give back; two arenas hold less. To see what they use now:
+`ps -o pid,rss,cmd -C quickshell,waybar,Hyprland` (RSS is in kilobytes).
+
+### Panel loading
+
+The Control Center, the power menu and the notes drawer are the large panels. By default
+(BACKGROUND) the shell builds each one a few seconds after it starts, one at a time, while
+you are not asking for anything, so the first opening is as quick as the next ones and the
+start of the session is not slowed down. The setting `Panel loading` in the DESKTOP family
+changes this:
+
+| Value | What happens | First opening |
+| --- | --- | --- |
+| BACKGROUND (default) | each panel is built about 4 to 6 seconds after the shell starts | immediate |
+| ON DEMAND | a panel is built the first time you open it, and not before | slower, once per session |
+| AT START | everything is built at once, as before | immediate |
+
+ON DEMAND keeps the shell lighter in memory; the price is paid once, at the first opening.
+`RUN SELF CHECK` (settings menu) times one opening of each panel, "speed", and reports more
+than one second as a failure, so you can see what your machine does with each value. The notification area, the settings menu, the taskbar and the clipboard
+are never delayed: a notification can arrive at any moment, the settings menu is the way
+back if a panel misbehaves, and the clipboard records what you copy from the start. A
+panel that is closed does nothing: its checks (audio, Bluetooth, notifications) run only
+while it is open. The line in `wille.conf` is `panels = demand` (or `eager`).
+
+## No dimming behind menus
+
+The Control Center, the SUPER menu, the power menu and the settings menu no longer darken
+the screen behind them; the windows underneath stay as they are. A click beside the menu
+still closes it. (The brightness slider's own dimming of the screen is unrelated and stays.)
+
+## Bluetooth list
+
+The Control Center asks BlueZ for its devices with one D-Bus call (`bluetooth.py list`)
+every three seconds while it is open; `bluetoothctl` is only a fallback. If the list could
+not be read properly, the logbook gets one PRIORITY line, "device list: ...", which says
+which way was used. Run `python3 ~/.config/quickshell/bluetooth.py list` in a terminal to
+see exactly what the panel sees: the first line is `yes` or `no` (powered), then one line
+per device (`MAC|name|connected|paired|trusted|battery`).
+
+BlueZ sometimes lists one device several times (a classic and a low-energy address, an old
+pairing beside a new one, a copy found while scanning). The Bluetooth list merges entries
+with the same name into one line: LINKED if one of them is linked, PAIRED if one is paired.
+Connect and disconnect act on the right address, and "Remove" deletes the pairing of all of
+them. Devices known only by their address are never merged.
+
+### Battery level
+
+A linked device that reports its battery shows it beside LINKED, as "LINKED · 80%". The
+level comes from BlueZ (`org.bluez.Battery1`), so it appears only when the device tells:
+most Bluetooth Low Energy keyboards, mice and earbuds do; some headsets only report it
+over a profile BlueZ may need its experimental mode for (`bluetoothd -E`). A device that
+does not tell shows plain LINKED. A device that is not linked has no level to show.
+
+### Reconnecting
+
+The BLUETOOTH group of the settings menu has **Reconnect devices** (ON by default). While
+it is on, `bluetooth.py reconnect` connects the devices that are paired and trusted but not
+linked, when the session starts (it waits up to twenty seconds for BlueZ) and right after
+you switch Bluetooth on in the Control Center. It tries the devices linked most recently
+first, at most three, and gives each fifteen seconds. A device that is out of range is
+skipped quietly; each try is one ROUTINE line in the logbook. It never switches the adapter
+on by itself, never pairs, and never touches a device that is not trusted: connecting a
+device from the Control Center trusts it. With the setting OFF nothing is connected for you.
+Run `python3 ~/.config/quickshell/bluetooth.py reconnect` in a terminal to see what it does.

@@ -1,0 +1,100 @@
+"""The color scheme setting: dark mode that applications can detect."""
+from __future__ import annotations
+
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+SETTINGS = REPO_ROOT / "config/quickshell/wille-settings.sh"
+APPEARANCE = REPO_ROOT / "config/quickshell/scripts/wille-appearance.sh"
+
+
+class AppearanceTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="wille-appearance-")
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        self.calls = self.root / "calls"
+        self.theme = self.root / "theme"
+        self.theme.write_text("'Adwaita'\n")
+        fake = self.bin / "gsettings"
+        fake.write_text(
+            "#!/bin/sh\n"
+            f'echo "$@" >> {self.calls}\n'
+            f'[ "$1" = get ] && cat {self.theme}\n'
+            f'[ "$1" = set ] && [ "$3" = gtk-theme ] && echo "\'$4\'" > {self.theme}\n'
+            "exit 0\n")
+        fake.chmod(0o755)
+        self.gtk = self.root / "gtk"
+        self.env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root),
+                    "WILLE_SETTINGS_FILE": str(self.root / "wille.conf"),
+                    "WILLE_GTK_DIR": str(self.gtk), "XDG_CONFIG_HOME": str(self.root / "config")}
+
+    def run_script(self, *args: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([str(a) for a in args], env=self.env, capture_output=True,
+                              text=True, timeout=30)
+
+    def log(self) -> str:
+        return self.calls.read_text() if self.calls.exists() else ""
+
+    def test_the_default_leaves_the_system_alone(self) -> None:
+        self.assertEqual(self.run_script(APPEARANCE, "--print").stdout.strip(), "system")
+        self.assertEqual(self.run_script(SETTINGS, "--get", "color-scheme").stdout.strip(), "system")
+
+    def test_dark_tells_the_portal_gtk3_and_gtk4(self) -> None:
+        done = self.run_script(SETTINGS, "--set", "color-scheme", "dark")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("set org.gnome.desktop.interface color-scheme prefer-dark", self.log())
+        self.assertIn("gtk-theme Adwaita-dark", self.log())
+        for version in ("gtk-3.0", "gtk-4.0"):
+            ini = (self.gtk / version / "settings.ini").read_text()
+            self.assertIn("[Settings]", ini)
+            self.assertIn("gtk-application-prefer-dark-theme=1", ini)
+
+    def test_light_and_back_to_system(self) -> None:
+        self.run_script(SETTINGS, "--set", "color-scheme", "dark")
+        self.run_script(SETTINGS, "--set", "color-scheme", "light")
+        self.assertIn("color-scheme prefer-light", self.log())
+        self.assertIn("gtk-theme Adwaita\n", self.log())
+        self.assertIn("gtk-application-prefer-dark-theme=0", (self.gtk / "gtk-3.0/settings.ini").read_text())
+        self.run_script(SETTINGS, "--set", "color-scheme", "system")
+        self.assertIn("color-scheme default", self.log())
+        self.assertNotIn("prefer-dark-theme", (self.gtk / "gtk-3.0/settings.ini").read_text())
+
+    def test_a_theme_you_chose_yourself_is_not_replaced(self) -> None:
+        self.theme.write_text("'Nordic'\n")
+        self.run_script(SETTINGS, "--set", "color-scheme", "dark")
+        self.assertNotIn("set org.gnome.desktop.interface gtk-theme", self.log())
+        self.assertIn("color-scheme prefer-dark", self.log())
+
+    def test_other_lines_of_settings_ini_survive(self) -> None:
+        ini = self.gtk / "gtk-3.0/settings.ini"
+        ini.parent.mkdir(parents=True)
+        ini.write_text("[Settings]\ngtk-font-name=Sans 11\ngtk-application-prefer-dark-theme=0\n")
+        self.run_script(SETTINGS, "--set", "color-scheme", "dark")
+        text = ini.read_text()
+        self.assertIn("gtk-font-name=Sans 11", text)
+        self.assertEqual(text.count("prefer-dark-theme"), 1)
+        self.assertIn("prefer-dark-theme=1", text)
+
+    def test_it_works_without_gsettings_and_refuses_unknown_values(self) -> None:
+        (self.bin / "gsettings").unlink()
+        self.env["PATH"] = "/usr/bin:/bin"
+        self.assertEqual(self.run_script(SETTINGS, "--set", "color-scheme", "dark").returncode, 0)
+        self.assertTrue((self.gtk / "gtk-4.0/settings.ini").exists())
+        self.assertEqual(self.run_script(SETTINGS, "--set", "color-scheme", "purple").returncode, 2)
+        self.assertEqual(self.run_script(APPEARANCE, "--frobnicate").returncode, 2)
+
+    def test_it_is_applied_at_login_and_the_packages_are_listed(self) -> None:
+        self.assertIn("wille-appearance.sh", (REPO_ROOT / "config/hypr/hyprland.lua").read_text())
+        packages = (REPO_ROOT / "packages/pacman.txt").read_text().split()
+        self.assertIn("xdg-desktop-portal-gtk", packages)
+        self.assertIn("gnome-themes-extra", packages)
+
+
+if __name__ == "__main__":
+    unittest.main()

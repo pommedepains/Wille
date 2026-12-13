@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A W of straight strokes with mitred joints, inside four registration marks. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M31,36 L41,74 L54,48 L67,74 L77,36"
+        android:strokeColor="#1EC8F0"
+        android:strokeWidth="6"
+        android:strokeLineJoin="miter"
+        android:strokeLineCap="butt"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M30,32 L30,28 L34,28 M78,28 L82,28 L82,32 M30,80 L30,84 L34,84 M78,84 L82,84 L82,80"
+        android:strokeColor="#E8E8E8"
+        android:strokeWidth="1.5"
+        android:fillColor="#00000000" />
+</vector>

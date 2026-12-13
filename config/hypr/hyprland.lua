@@ -1,0 +1,390 @@
+-- Wille's authoritative Hyprland configuration.
+-- Requires Hyprland 0.55.2 or newer.
+--
+-- Window corners are cut, not rounded. A superellipse power of 1 turns
+-- Hyprland's corner mask into a straight diagonal (a chamfer), and the border
+-- follows it. The global decoration:rounding_power option is clamped to >= 2
+-- on 0.55.x, but the per-window rule accepts 1, so the bevel is a window rule.
+-- The cut is rounding * power / 2 pixels per leg; the rule caps rounding at 20.
+
+local home = os.getenv("HOME")
+assert(home and home ~= "", "HOME must be set")
+local config_home = os.getenv("XDG_CONFIG_HOME")
+if not config_home or config_home == "" then
+    config_home = home .. "/.config"
+end
+local quickshell_dir = config_home .. "/quickshell"
+local options = require("wille_options")
+
+local function shell_quote(value)
+    return "'" .. value:gsub("'", [['"'"']]) .. "'"
+end
+
+local function quickshell_script(name)
+    return shell_quote(quickshell_dir .. "/" .. name)
+end
+
+local function exec(command)
+    return hl.dsp.exec_cmd(command)
+end
+
+-- Keyboard layout chosen at the first start (wille-keyboard.sh): "us" is QWERTY,
+-- "fr" is AZERTY. Anything else, or no answer yet, is "us". user.lua loads last
+-- and can still set its own kb_layout.
+local function saved_keyboard_layout()
+    local state_home = os.getenv("XDG_STATE_HOME")
+    if not state_home or state_home == "" then
+        state_home = home .. "/.local/state"
+    end
+    local file = io.open(state_home .. "/wille/keyboard-layout", "r")
+    if not file then
+        return "us"
+    end
+    local value = file:read("l")
+    file:close()
+    if value == "us" or value == "fr" then
+        return value
+    end
+    return "us"
+end
+
+-- A value from the user's own settings file, ~/.config/wille/wille.conf (see
+-- wille-settings.sh): "key = value" lines, "#" starts a comment. The installer never
+-- replaces that file, so these choices survive updates. nil when the key is not set.
+local function wille_conf(key)
+    local file = io.open(config_home .. "/wille/wille.conf", "r")
+    if not file then
+        return nil
+    end
+    local found
+    for line in file:lines() do
+        if not line:match("^%s*#") then
+            local name, value = line:match("^%s*([^=]-)%s*=%s*(.-)%s*$")
+            if name == key and value ~= "" then
+                found = value
+            end
+        end
+    end
+    file:close()
+    return found
+end
+
+-- A key combination chosen in the settings menu (SHORTCUTS), as "SUPER + SHIFT + H".
+-- Anything that is not plain keys joined by " + " is ignored, so the default stays.
+local function shortcut(name, default)
+    local value = wille_conf("bind-" .. name)
+    if value and not value:find("[^%w_:%s%+]") and value:match("^[%w_:]") then
+        return value
+    end
+    return default
+end
+
+-- Start a background program only if this user is not already running it, so a
+-- reload, a second login script or an old autostart can never double it up.
+-- `name` is the exact process name that pgrep -x matches.
+local function once(name, command)
+    hl.exec_cmd("pgrep -u \"$(id -u)\" -x " .. name .. " >/dev/null || exec " .. command)
+end
+
+------------------
+---- MONITORS ----
+------------------
+
+-- See https://wiki.hypr.land/Configuring/Basics/Monitors/
+hl.monitor({
+    output   = "DP-1",
+    mode     = "highres,highrr",
+    position = "0x0",
+    scale    = "1",
+})
+
+hl.monitor({
+    output   = "HDMI-A-1",
+    mode     = "1920x1080@100Hz",
+    position = "auto",
+    scale    = "1",
+})
+
+hl.workspace_rule({ 
+    workspace = "1", 
+    monitor = "DP-1", 
+    default = true,
+    persistent = true 
+})
+
+hl.workspace_rule({ 
+    workspace = "2", 
+    monitor = "HDMI-A-1", 
+    persistent = true 
+})
+
+hl.env("PATH", "/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin")
+-- The cursor chosen in the settings menu: the angular Wille theme unless "system" is set.
+local cursor_size = wille_conf("cursor-size")
+if not (cursor_size and cursor_size:match("^%d+$")) then
+    cursor_size = "24"
+end
+hl.env("XCURSOR_SIZE", cursor_size)
+-- "custom" names an installed theme (cursor-name); if it is not found, the angular one.
+local function cursor_theme_exists(name)
+    local home = os.getenv("HOME") or ""
+    local data = os.getenv("XDG_DATA_HOME") or (home .. "/.local/share")
+    for _, dir in ipairs({ home .. "/.icons", data .. "/icons", "/usr/share/icons", "/usr/local/share/icons" }) do
+        local file = io.open(dir .. "/" .. name .. "/cursors/left_ptr", "rb")
+        if file then
+            file:close()
+            return true
+        end
+    end
+    return false
+end
+
+local cursor_choice = wille_conf("cursor")
+if cursor_choice ~= "system" then
+    local theme = "Wille-Angular"
+    local custom = wille_conf("cursor-name")
+    if cursor_choice == "custom" and custom and custom:match("^[%w%._ %-]+$") and cursor_theme_exists(custom) then
+        theme = custom
+    end
+    hl.env("XCURSOR_THEME", theme)
+end
+hl.env("QT_QPA_PLATFORM", "wayland")
+hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
+
+hl.config({
+    input = {
+        kb_layout = saved_keyboard_layout(),
+        follow_mouse = 1,
+        sensitivity = 0,
+        touchpad = {
+            natural_scroll = true,
+        },
+    },
+    general = {
+        gaps_in = 4,
+        gaps_out = 8,
+        border_size = 1,
+        col = {
+            active_border = "rgba(1ec8f0ff)",
+            inactive_border = "rgba(161718aa)",
+        },
+        layout = "dwindle",
+    },
+    decoration = {
+        rounding = 0,
+        blur = {
+            enabled = false,
+        },
+        shadow = {
+            enabled = false,
+        },
+    },
+    animations = {
+        enabled = true,
+    },
+    dwindle = {
+        preserve_split = true,
+    },
+    master = {
+        new_status = "master",
+        mfact = 0.55,
+    },
+    misc = {
+        -- Lets the supervised launcher replace a crashed session-lock client
+        -- with Hyprlock instead of leaving the compositor on its lockdead UI.
+        allow_session_lock_restore = true,
+    },
+})
+
+hl.curve("wille", {
+    type = "bezier",
+    points = { { 0.4, 0 }, { 0.2, 1 } },
+})
+
+hl.animation({ leaf = "windows", enabled = true, speed = 4, bezier = "wille", style = "slide" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 3, bezier = "wille", style = "slide" })
+hl.animation({ leaf = "fade", enabled = true, speed = 4, bezier = "wille" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 5, bezier = "wille", style = "slidevert" })
+
+-- A program may ask to be maximized when it opens (kitty does, from its saved
+-- window state). Ignore the request: windows open at their tiled size, and
+-- SUPER + D / SUPER + F still maximize or fullscreen on demand.
+hl.window_rule({
+    name = "wille-suppress-maximize",
+    match = { class = ".*" },
+    suppress_event = "maximize",
+})
+
+hl.window_rule({
+    name = "wille-bevel",
+    match = { class = ".*" },
+    rounding = 20,
+    rounding_power = 1.0,
+})
+
+hl.window_rule({
+    name = "wille-quickshell",
+    match = { class = "^(quickshell)$" },
+    float = true,
+    pin = true,
+    no_blur = true,
+    no_shadow = true,
+    -- HUD panels draw their own square frames; keep them uncut.
+    rounding = 0,
+})
+
+hl.window_rule({
+    name = "wille-spotify",
+    match = { class = "^(Spotify)$" },
+    workspace = "special:spotify",
+    fullscreen = true,
+})
+
+hl.window_rule({
+    name = "wille-yazi-picker",
+    match = { class = "^(qs-yazi-picker)$" },
+    float = true,
+    size = { 900, 600 },
+    center = true,
+})
+
+-- Applications.
+local browser = wille_conf("browser") or "vivaldi"
+local fileManager = wille_conf("file-manager") or "dolphin"
+-- MALLOC_ARENA_MAX=2: glibc otherwise gives each thread its own memory arena, which
+-- keeps a multi-threaded Qt program holding on to freed memory; two arenas use less RAM.
+local quickshell_command = "env MALLOC_ARENA_MAX=2 "
+if options.vm_software_gl then
+    quickshell_command = quickshell_command .. "LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe "
+end
+quickshell_command = quickshell_command
+    .. "QT_QPA_PLATFORM=wayland "
+    .. "QT_WAYLAND_DISABLE_WINDOWDECORATION=1 /usr/bin/qs"
+
+hl.on("hyprland.start", function()
+    -- --no-duplicate: a second desktop shell is refused, not stacked.
+    -- wille-settings.sh --exec adds the choices made in the settings menu to the
+    -- environment, then runs the command as it is.
+    hl.exec_cmd(quickshell_script("wille-settings.sh") .. " --exec " .. quickshell_command .. " --no-duplicate")
+    hl.exec_cmd(quickshell_script("scripts/wille-cursor.sh") .. " --apply")
+    hl.exec_cmd(quickshell_script("scripts/wille-appearance.sh") .. " --apply")
+    -- The keyboard question comes first, so a password at the lock is typed on the
+    -- right layout. Then lock at login only when no password was typed to get in
+    -- (autologin). After an SDDM login the password was just entered. See
+    -- lock-on-start.sh.
+    hl.exec_cmd(quickshell_script("wille-keyboard.sh") .. " --first-run; " .. quickshell_script("lock-on-start.sh"))
+    -- wille-idle.sh runs hypridle with the delay chosen in the settings menu.
+    once("hypridle", quickshell_script("wille-idle.sh") .. " --start")
+    once("udiskie", "udiskie")
+    once("waybar", "env MALLOC_ARENA_MAX=2 /usr/bin/waybar")
+    -- Starts whichever polkit agent is installed, unless one already runs; if none
+    -- can start, the reason goes to the logbook (wille-log.sh --show).
+    hl.exec_cmd(quickshell_script("polkit-agent.sh") .. " --start")
+    -- The Bluetooth devices used last come back (setting bt-reconnect; waits for BlueZ).
+    hl.exec_cmd("python3 -S " .. quickshell_script("bluetooth.py") .. " reconnect --wait")
+    hl.exec_cmd(quickshell_script("wave-check.sh"))
+    -- One health check, 30 seconds in, when everything has had time to come up.
+    hl.exec_cmd("sleep 30; " .. quickshell_script("wille-health.sh") .. " --run")
+    once("awww-daemon", "awww-daemon")
+
+    if options.boot_wallpaper then
+        hl.exec_cmd([=[sleep 4; find "$HOME/Pictures/wallpapers" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) -print0 | sort -z | head -z -n 1 | xargs -0 -r awww img --]=])
+    end
+end)
+
+-- Launcher and Quickshell panels.
+hl.bind(shortcut("browser", "SUPER + B"), exec(browser))
+hl.bind(shortcut("files", "SUPER + E"), exec(fileManager))
+hl.bind(shortcut("phone", "SUPER + K"), exec("qs ipc call phone toggle"))
+hl.bind("SUPER + Super_L", exec("qs ipc call willeShell toggleMenu"), { release = true })
+hl.bind("SUPER + Tab", exec(quickshell_script("ctrl.sh")))
+hl.bind(shortcut("notes", "SUPER + N"), exec("qs ipc --path " .. shell_quote(quickshell_dir .. "/shell.qml")
+    .. " call willeShell toggleNotes"))
+hl.bind(shortcut("clipboard", "SUPER + C"), exec("qs ipc --path " .. shell_quote(quickshell_dir .. "/shell.qml")
+    .. " call willeShell toggleClipboard"))
+hl.bind(shortcut("lock", "SUPER + L"), exec(quickshell_script("lock.sh")), { release = true })
+hl.bind("SUPER + Return", exec("qs ipc call willeShell togglePlayer"))
+hl.bind("SUPER + SHIFT + Return", exec("qs ipc call willeShell toggleFront"))
+
+-- Applications.
+local kitty_command = "/usr/bin/kitty"
+if options.vm_software_gl then
+    kitty_command = "env LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe KITTY_GPU_DISABLED=1 /usr/bin/kitty"
+end
+
+hl.bind(shortcut("terminal", "SUPER + T"), exec(kitty_command))
+hl.bind("SUPER + M", function()
+    if #hl.get_windows({ class = "Spotify" }) > 0 then
+        hl.dispatch(hl.dsp.workspace.toggle_special("spotify"))
+    else
+        hl.exec_cmd("spotify")
+    end
+end)
+hl.bind("SUPER + R", exec(quickshell_script("restart.sh")))
+hl.bind("SUPER + P", exec(quickshell_script("wallpaper.sh")))
+hl.bind(shortcut("settings", "SUPER + I"), exec("qs ipc call settings toggle"))
+-- Minimize: Hyprland has none, so the window is kept on a hidden workspace and listed in
+-- the taskbar (dock.py, widgets/Dock.qml).
+hl.bind(shortcut("minimize", "SUPER + H"), exec(quickshell_script("dock.py") .. " minimize"))
+hl.bind(shortcut("restore", "SUPER + SHIFT + H"), exec(quickshell_script("dock.py") .. " restore-last"))
+hl.bind(shortcut("taskbar", "SUPER + CTRL + H"), exec("qs ipc call dock toggle"))
+hl.bind("SUPER + SHIFT + J", exec(quickshell_script("wille-log.sh") .. " --view"))
+
+-- Window management.
+hl.bind("SUPER + Q", hl.dsp.window.close())
+hl.bind("SUPER + F", hl.dsp.window.fullscreen())
+hl.bind("SUPER + V", hl.dsp.window.float({ action = "toggle" }))
+hl.bind("SUPER + Escape", hl.dsp.exit())
+hl.bind("SUPER + D", hl.dsp.window.fullscreen({ mode = "maximized" }))
+hl.bind("SUPER + W", function()
+    hl.config({ general = { layout = "master" } })
+end)
+hl.bind("SUPER + SHIFT + W", function()
+    hl.config({ general = { layout = "dwindle" } })
+end)
+
+-- Focus and directional movement.
+hl.bind("ALT + Tab", hl.dsp.window.cycle_next())
+hl.bind("ALT + SHIFT + Tab", hl.dsp.window.cycle_next({ next = false }))
+
+local directions = {
+    left = "left",
+    right = "right",
+    up = "up",
+    down = "down",
+}
+
+for key, direction in pairs(directions) do
+    hl.bind("SUPER + " .. key, hl.dsp.focus({ direction = direction }))
+    hl.bind("SUPER + SHIFT + " .. key, hl.dsp.window.move({ direction = direction }))
+end
+
+-- Workspaces.
+hl.bind("SUPER + S", hl.dsp.workspace.toggle_special("magic"))
+hl.bind("SUPER + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
+
+for workspace = 1, 10 do
+    local key = workspace % 10
+    hl.bind("ALT + " .. key, hl.dsp.focus({ workspace = workspace }))
+    hl.bind("SUPER + SHIFT + " .. key, hl.dsp.window.move({ workspace = workspace }))
+end
+
+hl.bind("SUPER + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
+hl.bind("SUPER + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+-- Audio, brightness, and screenshots.
+hl.bind("XF86AudioRaiseVolume", exec("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"))
+hl.bind("XF86AudioLowerVolume", exec("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"))
+hl.bind("XF86AudioMute", exec("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
+hl.bind("XF86MonBrightnessUp", exec("brightnessctl set 5%+"))
+hl.bind("XF86MonBrightnessDown", exec("brightnessctl set 5%-"))
+-- A screenshot, then a small panel to copy it, save it or open it (scripts/wille-shot.sh).
+hl.bind("ALT + SHIFT + S", exec(quickshell_script("scripts/wille-shot.sh") .. " region"))
+hl.bind("Print", exec(quickshell_script("scripts/wille-shot.sh") .. " region"))
+hl.bind("SHIFT + Print", exec(quickshell_script("scripts/wille-shot.sh") .. " screen"))
+
+-- Loaded last so machine-specific settings can override Wille defaults.
+-- The installer always creates and preserves this module.
+require("user")

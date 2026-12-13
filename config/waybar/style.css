@@ -1,0 +1,170 @@
+/* Wille A: menu-matched rail, with a plain background. */
+@define-color wille_bg #0a0a0a;
+@define-color wille_accent #1ec8f0;
+@define-color wille_text #e8e8e8;
+@define-color wille_muted #969ca2;
+@define-color wille_line rgba(30, 200, 240, 0.27);
+@define-color wille_stat_line rgba(30, 200, 240, 0.65);
+@define-color wille_alert #ff8a1f;
+
+* {
+  font-family: "IBM Plex Mono", "JetBrainsMono Nerd Font", monospace;
+  font-size: 12px;
+  font-weight: 400;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  text-shadow: none;
+  box-shadow: none;
+}
+
+window#waybar {
+  background-color: @wille_bg;
+  background-image: none;
+  border-bottom: 1px solid alpha(@wille_accent, 0.4);
+  color: @wille_text;
+}
+
+#workspaces button {
+  min-width: 46px;
+  background-color: transparent;
+  background-image: none;
+  color: @wille_muted;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+#workspaces button:hover {
+  background-color: rgba(30, 200, 240, 0.13);
+  color: @wille_text;
+}
+
+#workspaces button.active,
+#workspaces button.active:hover {
+  min-width: 30px;
+  padding-left: 16px;
+  background-color: @wille_accent;
+  background-image: url("assets/workspace-marker.svg");
+  background-repeat: no-repeat;
+  background-size: 9px 9px;
+  background-position: 7px center;
+  color: @wille_bg;
+}
+
+#workspaces button.urgent:not(.active) {
+  color: @wille_accent;
+}
+
+#window {
+  color: @wille_text;
+  padding: 0 13px;
+}
+
+#custom-wille {
+  font-size: 11px;
+  padding: 0 18px;
+}
+
+/* Two opposing L corners per reading, not a background grid. */
+#cpu,
+#memory,
+#network,
+#pulseaudio,
+#battery {
+  color: @wille_text;
+  font-weight: 500;
+  padding: 0 12px;
+  margin: 6px 4px;
+  background-image:
+    linear-gradient(@wille_stat_line, @wille_stat_line),
+    linear-gradient(@wille_stat_line, @wille_stat_line),
+    linear-gradient(@wille_stat_line, @wille_stat_line),
+    linear-gradient(@wille_stat_line, @wille_stat_line);
+  background-size: 5px 1px, 1px 5px, 5px 1px, 1px 5px;
+  background-position: left top, left top, right bottom, right bottom;
+  background-repeat: no-repeat;
+}
+
+#pulseaudio,
+#custom-settings,
+#custom-power {
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+#pulseaudio:hover {
+  color: @wille_bg;
+  background-color: @wille_accent;
+}
+
+#pulseaudio.muted,
+#network.disconnected {
+  color: @wille_accent;
+}
+
+#pulseaudio.muted:hover {
+  color: @wille_bg;
+}
+
+#battery.warning:not(.charging) {
+  color: @wille_alert;
+}
+
+#battery.critical:not(.charging) {
+  color: @wille_bg;
+  background-color: @wille_alert;
+}
+
+#clock {
+  min-width: 84px;
+  padding: 0 12px;
+  margin: 6px 4px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: @wille_bg;
+  background-color: @wille_accent;
+  background-image: none;
+}
+
+#custom-settings,
+#custom-power {
+  border-left: 1px solid @wille_line;
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 14px;
+  min-width: 38px;
+  color: @wille_accent;
+}
+
+#custom-settings:hover,
+#custom-power:hover {
+  color: @wille_bg;
+  background-color: @wille_accent;
+}
+
+tooltip {
+  background: @wille_bg;
+  border: 1px solid @wille_line;
+}
+
+tooltip label {
+  color: @wille_text;
+  padding: 6px 8px;
+}
+
+/* Readiness state: hidden while nominal, orange when something needs attention. */
+#custom-alert {
+  padding: 0 12px;
+  margin: 6px 4px;
+  font-weight: 500;
+  letter-spacing: 1px;
+}
+
+#custom-alert.advisory {
+  color: @wille_alert;
+  border: 1px solid @wille_alert;
+}
+
+#custom-alert.alert {
+  color: @wille_bg;
+  background-color: @wille_alert;
+}

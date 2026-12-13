@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=Wille
+Description=Black, white and cyan login screen that matches the Wille lock screen
+Author=Wille
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=wille
+Theme-API=2.0
+QtVersion=6

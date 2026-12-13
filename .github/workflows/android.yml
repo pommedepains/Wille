@@ -1,0 +1,50 @@
+name: android
+
+# Builds the Wille Home launcher (android/) into a debug APK against the real Android SDK.
+# Run it by hand from the Actions tab, or let a change under android/ start it. The APK is the
+# "wille-home-debug" artifact of the run. Nothing here needs a secret.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "android/**"
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # The logic that needs no Android classes is tested first: date-time group, search, pins.
+      - name: Logic tests
+        run: |
+          mkdir -p /tmp/wille-logic
+          javac -d /tmp/wille-logic android/app/src/main/java/app/wille/launcher/logic/*.java android/tests/*.java
+          java -cp /tmp/wille-logic LogicTests
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the debug APK
+        working-directory: android
+        run: |
+          # A zip, a Windows checkout or some upload tools drop the executable bit of gradlew.
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wille-home-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
