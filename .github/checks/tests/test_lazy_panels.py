@@ -13,7 +13,7 @@ SHELL = REPO_ROOT / "config/quickshell"
 SHELL_QML = (SHELL / "shell.qml").read_text()
 SETTINGS = SHELL / "wille-settings.sh"
 
-LAZY = {"controlCenter": "ControlCenter", "powerMenu": "PowerMenu", "phonePanel": "PhonePanel", "quickNotes": "QuickNotes"}
+LAZY = {"controlCenter": "ControlCenter", "powerMenu": "PowerMenu", "quickNotes": "QuickNotes"}
 ALWAYS = ["Notifications", "SettingsMenu", "Dock", "Clipboard"]
 
 

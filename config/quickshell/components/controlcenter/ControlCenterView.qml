@@ -112,6 +112,10 @@ Item {
         function onPowerStatusChanged() { view.refresh() }
         function onPowerBusyChanged() { view.refresh() }
         function onPowerFailedChanged() { view.refresh() }
+        function onPhoneStatusChanged() { view.refresh() }
+        function onPhoneBusyChanged() { view.refresh() }
+        function onPhoneSelectedIdChanged() { view.refresh() }
+        function onPhoneNoteChanged() { view.refresh() }
         function onGpuStatusChanged() { view.refresh() }
         function onGpuActiveIdChanged() { view.refresh() }
         function onGpuSelectionChanged() { view.refresh() }

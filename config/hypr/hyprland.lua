@@ -295,7 +295,6 @@ end)
 -- Launcher and Quickshell panels.
 hl.bind(shortcut("browser", "SUPER + B"), exec(browser))
 hl.bind(shortcut("files", "SUPER + E"), exec(fileManager))
-hl.bind(shortcut("phone", "SUPER + K"), exec("qs ipc call phone toggle"))
 hl.bind("SUPER + Super_L", exec("qs ipc call willeShell toggleMenu"), { release = true })
 hl.bind("SUPER + Tab", exec(quickshell_script("ctrl.sh")))
 hl.bind(shortcut("notes", "SUPER + N"), exec("qs ipc --path " .. shell_quote(quickshell_dir .. "/shell.qml")

@@ -164,7 +164,7 @@ class CursorSettingTests(unittest.TestCase):
 
 
 class ShortcutTests(unittest.TestCase):
-    BINDS = ("browser", "files", "terminal", "settings", "lock", "notes", "clipboard", "phone",
+    BINDS = ("browser", "files", "terminal", "settings", "lock", "notes", "clipboard",
              "minimize", "restore", "taskbar")
 
     def setUp(self) -> None:

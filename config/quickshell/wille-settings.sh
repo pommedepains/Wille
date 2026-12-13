@@ -61,7 +61,6 @@ bind-settings|KEYBOARD|Settings menu|Opens this menu|SUPER + I|@bind|now
 bind-lock|KEYBOARD|Lock the session|Locks the screen|SUPER + L|@bind|now
 bind-notes|KEYBOARD|Quick notes|Opens the notes panel|SUPER + N|@bind|now
 bind-clipboard|KEYBOARD|Clipboard history|Opens the clipboard panel|SUPER + C|@bind|now
-bind-phone|KEYBOARD|Phone link|Opens the phone panel (KDE Connect)|SUPER + K|@bind|now
 bind-minimize|KEYBOARD|Minimize window|Puts the active window in the taskbar|SUPER + H|@bind|now
 bind-restore|KEYBOARD|Restore window|Brings back the last minimized window|SUPER + SHIFT + H|@bind|now
 bind-taskbar|KEYBOARD|Show taskbar|Opens or closes the taskbar by hand|SUPER + CTRL + H|@bind|now

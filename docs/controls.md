@@ -29,7 +29,7 @@ Open the Control Center with `SUPER + Tab`. Its four areas provide:
 
 - **Connection:** Wi-Fi and Bluetooth
 - **Audio and display:** output selection, volume, mute, per-monitor brightness, the power profile and the GPU
-- **Quickshare:** send or receive files using HTTP and QR codes
+- **Quickshare and phone:** send or receive files using HTTP and QR codes, and the phone link (KDE Connect: ping, find, send a file or the clipboard)
 - **Notifications:** history, actions, Do Not Disturb, and Clear All
 
 See the [Quickshare guide](quickshare.md) for transfer steps, limits, and
@@ -57,26 +57,27 @@ offering buttons that do nothing. From a terminal: `scripts/power_ctl.py status`
 
 ## Phone link
 
-`SUPER + K` (changeable in the KEYBOARD family), or the PHONE button at the bottom of the SUPER
-menu, opens Wille's own panel for [KDE Connect](https://kdeconnect.kde.org/). KDE Connect only
-works in the background; none of its windows is opened. The phones on the network are listed
-on the left with their link state and battery, and for the one you select:
+The phone link lives in the Control Center (`SUPER + Tab`), on the left, next to Quickshare:
+Send, Receive, **Phone**. It uses [KDE Connect](https://kdeconnect.kde.org/) in the
+background; none of its windows is opened. The phones on the network are listed with their
+link state and battery; choose one, then:
 
-| Key | Action |
+| Action | What it does |
 |---|---|
-| `1` PING | a notification on the phone |
-| `2` FIND | the phone rings, to be found |
-| `3` SEND FILE | pick a file in a terminal file manager (yazi); it is sent and a notification says how it went |
-| `4` SEND CLIPBOARD | sends the text you copied last |
-| `5` UNPAIR | forgets the phone |
+| Ping the phone | a notification on the phone |
+| Make it ring | the phone rings, to be found |
+| Send a file | pick a file in a terminal file manager (yazi); it is sent and a notification says how it went |
+| Send the clipboard | sends the text you copied last |
+| Unpair | forgets the phone |
 
-A phone seen for the first time shows PAIR instead; accept the request on the phone. `↑↓`
-choose a phone, `Esc` closes. The list refreshes every few seconds while the panel is open.
+A phone seen for the first time shows Pair instead; accept the request on the phone. The list
+refreshes every few seconds while the sub-menu is shown.
 
 To use it, install the KDE Connect app on the phone (Android or iOS) and join the same Wi-Fi.
 The installer lists the `kdeconnect` package; the daemon starts on demand. If the phone is
 never found, the firewall must let ports 1714 to 1764 (TCP and UDP) through on the local
-network. From a terminal: `scripts/phone_ctl.py status|ping|ring|share|clipboard|pair|unpair`.
+network (the installer offers to do it for `ufw` and `firewalld`). From a terminal:
+`scripts/phone_ctl.py status|ping|ring|share|clipboard|pair|unpair`.
 
 ## Quick notes
 
@@ -465,7 +466,7 @@ file that updates never replace (see "Your settings file" below).
 | Taskbar | retracts, always open | at once |
 | Wrong passwords before lockout | 3, 5, 10, never | at the next lock |
 | First lockout | 15, 30, 60, 120 seconds | at the next lock |
-| Shortcuts (KEYBOARD family) | browser, file manager, terminal, settings, lock, notes, clipboard, phone, minimize, restore, taskbar: type the keys, for example `SUPER + SHIFT + H` | at once (Hyprland reloads) |
+| Shortcuts (KEYBOARD family) | browser, file manager, terminal, settings, lock, notes, clipboard, minimize, restore, taskbar: type the keys, for example `SUPER + SHIFT + H` | at once (Hyprland reloads) |
 
 ### Search
 
@@ -662,8 +663,8 @@ The bar refreshes at once (`wille-title.sh --refresh` sends Waybar signal 9).
 
 ## Shortcuts
 
-The KEYBOARD family of the settings menu lists eleven keys you can change: browser, file
-manager, terminal, settings menu, lock, quick notes, clipboard history, phone link, minimize,
+The KEYBOARD family of the settings menu lists ten keys you can change: browser, file
+manager, terminal, settings menu, lock, quick notes, clipboard history, minimize,
 restore and taskbar. Press Enter on a line, then press the new keys together (SUPER + SHIFT + H);
 the line shows what you hold, and the shortcut is saved as soon as you press the last key.
 Escape cancels. A combination already used by another action is refused with its name, and

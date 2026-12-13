@@ -58,20 +58,6 @@ ShellRoot {
         }
     }
 
-    // The phone link: Wille's own panel for KDE Connect (SUPER + K, or the SUPER menu).
-    LazyPanel {
-        id: phonePanel
-        mode: root.panelMode
-        preloadDelay: 7000
-        panel: Component { PhonePanel {} }
-        IpcHandler {
-            target: "phone"
-            function toggle(): void { phonePanel.call("toggle") }
-            function show(): void   { phonePanel.call("show") }
-            function hide(): void   { if (phonePanel.built) phonePanel.call("hide") }
-        }
-    }
-
     // Standalone notes drawer, separate from the Control Center.
     LazyPanel {
         id: quickNotes

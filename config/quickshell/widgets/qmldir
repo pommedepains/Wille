@@ -11,4 +11,3 @@ SettingsMenu 1.0 SettingsMenu.qml
 DockBar 1.0 DockBar.qml
 Dock 1.0 Dock.qml
 ShotPanel 1.0 ShotPanel.qml
-PhonePanel 1.0 PhonePanel.qml

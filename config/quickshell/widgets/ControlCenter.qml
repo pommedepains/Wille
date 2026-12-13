@@ -57,7 +57,8 @@ Scope {
                   {key:"power",     label:"Power"},
                   {key:"gpu",       label:"GPU"} ],
         left:   [ {key:"send",      label:"Send"},
-                  {key:"receive",   label:"Receive"} ],
+                  {key:"receive",   label:"Receive"},
+                  {key:"phone",     label:"Phone"} ],
         right:  [ {key:"history",   label:"History"},
                   {key:"dnd",       label:"Do Not Disturb"} ]
     })
@@ -97,7 +98,8 @@ Scope {
                 "BRT " + (brightnessAvailable ? Math.round(brightnessLevel * 100) + "%" : "—")]
         }
         if (key === "right") return [notifications.length + " notifications", "HISTORY", "DND " + (dndEnabled ? "ON" : "OFF")]
-        if (key === "left") return [qshareUrl ? "Transfer active" : "Send / receive", qshareUrl ? "ACTIVE" : "READY", qshareTunnel ? "INTERNET" : "LOCAL"]
+        if (key === "left") return [qshareUrl ? "Transfer active" : "Send / receive", qshareUrl ? "ACTIVE" : "READY",
+            phoneLinkedCount > 0 ? "PHONE LINKED" : (qshareTunnel ? "INTERNET" : "LOCAL")]
         return ["", "", ""]
     }
 
@@ -213,6 +215,29 @@ Scope {
             acts5.push({key:"start-recv", label: "Open receiver", primary:true})
             return acts5
         }
+        // Phone link (KDE Connect, through scripts/phone_ctl.py): the phones, then what the chosen one can do.
+        if (key === "left.phone") {
+            var phoneActs = []
+            for (var ph = 0; ph < phoneDevices.length; ph++) {
+                var pd = phoneDevices[ph]
+                phoneActs.push({key:"phone:" + pd.id, identity:"phone:" + pd.id, label:pd.name, kind:"row",
+                    selected:pd.id === phoneCurrentId(), metadata:phoneState(pd)})
+            }
+            if (phoneDevices.length === 0)
+                phoneActs.push({key:"none", label: !phoneStatus.available ? "KDE Connect is not installed"
+                    : phoneLoaded ? "No phone found" : "Looking for phones…"})
+            var cur = phoneCurrent()
+            if (cur && cur.paired && cur.reachable) {
+                phoneActs.push({key:"ping", label:"Ping the phone", primary:true, disabled:phoneBusy})
+                phoneActs.push({key:"ring", label:"Make it ring", disabled:phoneBusy})
+                phoneActs.push({key:"file", label:"Send a file", disabled:phoneBusy})
+                phoneActs.push({key:"clipboard", label:"Send the clipboard", disabled:phoneBusy})
+            }
+            if (cur && cur.paired) phoneActs.push({key:"unpair", label:"Unpair " + cur.name, disabled:phoneBusy})
+            else if (cur && cur.reachable) phoneActs.push({key:"pair", label:"Pair " + cur.name, primary:true, disabled:phoneBusy})
+            phoneActs.push({key:"refresh", label:"Refresh", disabled:phoneBusy})
+            return phoneActs
+        }
         // Notifications History
         if (key === "right.history") {
             var acts6 = []
@@ -255,6 +280,7 @@ Scope {
         if (key === "bottom.gpu")        return "GPU / Primary Renderer"
         if (key === "left.send")         return "Send Files"
         if (key === "left.receive")      return "Receive Files"
+        if (key === "left.phone")        return "Phone Link"
         if (key === "right.history")     return "Notifications"
         if (key === "right.dnd")         return "Do Not Disturb"
         var d = root.details[key]
@@ -309,6 +335,12 @@ Scope {
             return qshareTunnel ? "Tunnel · " + qshareOutputDir.replace(home, "~")
                                 : "LAN · " + qshareOutputDir.replace(home, "~")
         }
+        if (key === "left.phone") {
+            if (phoneNote !== "") return phoneNote
+            var shown = phoneCurrent()
+            if (!shown) return phoneStatus.available ? (phoneLoaded ? "No phone" : "Looking…") : "KDE Connect missing"
+            return shown.name + " · " + phoneState(shown)
+        }
         if (key === "right.history") {
             return notifications.length + " notification" + (notifications.length !== 1 ? "s" : "")
         }
@@ -329,6 +361,7 @@ Scope {
         if (key === "bottom.gpu")        return gpuActiveId !== ""
         if (key === "left.send")         return pendingFilePath !== ""
         if (key === "left.receive")      return qshareUrl !== ""
+        if (key === "left.phone")        return phoneLinkedCount > 0
         if (key === "right.history")     return notifications.length > 0
         if (key === "right.dnd")         return dndEnabled
         var d3 = root.details[key]
@@ -369,6 +402,102 @@ Scope {
             }
         }
         onExited: exitCode => { if (exitCode !== 0) root.powerFailed = true }
+    }
+
+    // ── Phone link (KDE Connect, through scripts/phone_ctl.py) ──
+    // The phones come from `phone_ctl.py status`; the actions act on the chosen one. KDE's own
+    // windows are never opened.
+    property var phoneStatus: ({ available: true, devices: [] })
+    property bool phoneLoaded: false
+    property string phoneSelectedId: ""
+    property string phoneNote: ""          // what the last action did, shown as the status
+    property string phoneFileFor: ""       // the phone that waits for the file yazi is picking
+    readonly property bool phoneBusy: phoneProc.running
+    readonly property var phoneDevices: phoneStatus.devices || []
+    readonly property int phoneLinkedCount: phoneDevices.filter(function(d) { return d.paired && d.reachable }).length
+    readonly property string phoneScriptPath: xdgConfigHome + "/quickshell/scripts/phone_ctl.py"
+
+    function phoneCurrent() {
+        for (var i = 0; i < phoneDevices.length; i++)
+            if (phoneDevices[i].id === phoneSelectedId) return phoneDevices[i]
+        return phoneDevices.length ? phoneDevices[0] : null
+    }
+    function phoneCurrentId() { var d = phoneCurrent(); return d ? d.id : "" }
+    function phoneState(d) {
+        if (d.paired && d.reachable) return "LINKED" + (d.battery >= 0 ? " \u00b7 " + d.battery + "%" + (d.charging ? " +" : "") : "")
+        if (d.paired) return "AWAY"
+        return d.reachable ? "NEW" : "\u2014"
+    }
+    function phoneRequest(args, doneText) {
+        if (phoneBusy) return
+        phoneProc.doneText = doneText || ""
+        phoneProc.isStatus = args[0] === "status"
+        phoneProc.command = ["python3", "-S", phoneScriptPath].concat(args)
+        phoneProc.running = true
+    }
+    // The action chosen in the list.
+    function phoneAct(actionKey) {
+        var cur = phoneCurrent()
+        if (actionKey.indexOf("phone:") === 0) { phoneSelectedId = actionKey.substring(6); phoneNote = ""; return }
+        if (actionKey === "refresh") { phoneNote = ""; phoneRequest(["status"]); return }
+        if (!cur) return
+        var name = cur.name.toUpperCase()
+        if (actionKey === "ping")           phoneRequest(["ping", cur.id], "PING SENT TO " + name)
+        else if (actionKey === "ring")      phoneRequest(["ring", cur.id], name + " IS RINGING")
+        else if (actionKey === "clipboard") phoneRequest(["clipboard", cur.id], "CLIPBOARD SENT TO " + name)
+        else if (actionKey === "pair")      phoneRequest(["pair", cur.id], "PAIRING ASKED \u00b7 ACCEPT ON " + name)
+        else if (actionKey === "unpair")    phoneRequest(["unpair", cur.id], name + " UNPAIRED")
+        else if (actionKey === "file") {
+            // yazi opens in a terminal; the chosen file goes to the phone (see yaziReadProc).
+            phoneFileFor = cur.id
+            yaziProc.running = true
+            close()    // so that the yazi window can take the focus
+        }
+    }
+    Process {
+        id: phoneProc
+        property bool isStatus: true
+        property string doneText: ""
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var result
+                try { result = JSON.parse(this.text) } catch (error) { result = { ok: false, error: "no answer from the helper" } }
+                if (phoneProc.isStatus) {
+                    root.phoneLoaded = true
+                    root.phoneStatus = { available: result.available !== false, devices: result.devices || [] }
+                } else if (result.ok) {
+                    root.phoneNote = phoneProc.doneText
+                    phoneAgain.restart()
+                } else {
+                    root.phoneNote = String(result.error || "FAILED").toUpperCase()
+                }
+            }
+        }
+    }
+    Timer { id: phoneAgain; interval: 400; onTriggered: root.phoneRequest(["status"]) }
+    // The battery and the link change while the sub-menu is shown.
+    Timer {
+        interval: 6000; repeat: true
+        running: root.open && root.slot === "left" && root.sub === "phone"
+        onTriggered: root.phoneRequest(["status"])
+    }
+    // A file picked for the phone is sent by the helper; a notification says how it went.
+    Process {
+        id: phoneShare
+        property string file: ""
+        property string phoneName: ""
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var ok = false
+                try { ok = JSON.parse(this.text).ok === true } catch (error) { ok = false }
+                var shortName = phoneShare.file.split("/").pop()
+                Quickshell.execDetached(["notify-send", "-a", "Wille", "Phone link",
+                    ok ? shortName + " sent to " + phoneShare.phoneName : "Could not send " + shortName + " to " + phoneShare.phoneName])
+                root.phoneNote = ok ? shortName.toUpperCase() + " SENT" : "SEND FAILED"
+            }
+        }
     }
 
     // ── Desktop GPU preference (applied by UWSM at the next login) ──
@@ -796,6 +925,19 @@ Scope {
         "/tmp"
     ]
 
+    // Opens the panel again where it was left (after yazi, which hides it).
+    function reopenAt(slotKey, subKey) {
+        curtainCover.stop()
+        curtainFrac = reducedMotion ? 0 : 1
+        if (!reducedMotion) curtainReveal.restart()
+        open = true
+        closing = false
+        level = 3
+        slot = slotKey
+        sub = subKey
+        action = firstAction()
+    }
+
     // Process that launches Yazi to pick a file.
     Process {
         id: yaziProc
@@ -828,7 +970,18 @@ Scope {
         stdout: StdioCollector {
             onStreamFinished: {
                 var path = this.text.trim()
-                if (path && path !== root.pendingFilePath) {
+                if (path && root.phoneFileFor !== "") {
+                    // The file was picked for a phone, not for Quickshare.
+                    yaziCheckTimer.running = false
+                    yaziCheckTimer.count = 0
+                    var target = root.phoneDevices.filter(function(d) { return d.id === root.phoneFileFor })[0]
+                    phoneShare.file = path
+                    phoneShare.phoneName = target ? target.name : "the phone"
+                    phoneShare.command = ["python3", "-S", root.phoneScriptPath, "share", root.phoneFileFor, path]
+                    phoneShare.running = true
+                    root.phoneFileFor = ""
+                    if (!root.open) root.reopenAt("left", "phone")
+                } else if (path && path !== root.pendingFilePath) {
                     root.pendingFilePath = path
                     yaziCheckTimer.running = false
                     yaziCheckTimer.count = 0
@@ -1064,6 +1217,7 @@ Scope {
             pollAudio.running = true
             root.loadBrightness()
         }
+        if (slot === "left")   phoneRequest(["status"])
         if (slot === "right")  {
             pollNotifsHistory.running = true
             pollNotifsDnd.running = true
@@ -1099,6 +1253,7 @@ Scope {
         console.log("[ControlCenter] action:", slotKey + "." + subKey + "." + actionKey)
         var cmd = ""
 
+        if (slotKey === "left" && subKey === "phone") { phoneAct(actionKey); return }
         if (slotKey === "bottom" && subKey === "power") {
             if (powerBusy) return
             if (actionKey === "refresh") powerRequest(["status"])

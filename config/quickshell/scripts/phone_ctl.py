@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The phone link behind the Phone panel: KDE Connect, without its own interface.
+"""The phone link behind the Phone sub-menu of the Control Center: KDE Connect, without its own interface.
 
     phone_ctl.py status              {"ok":true,"available":true,"devices":[{...}]}
     phone_ctl.py ping ID             a notification on the phone

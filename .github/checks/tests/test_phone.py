@@ -1,4 +1,4 @@
-"""scripts/phone_ctl.py: KDE Connect behind Wille's own phone panel."""
+"""scripts/phone_ctl.py: KDE Connect behind the Phone sub-menu of the Control Center."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,6 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "config/quickshell/scripts/phone_ctl.py"
-PANEL = REPO_ROOT / "config/quickshell/widgets/PhonePanel.qml"
 
 LISTING = """- Pixel 8: a1b2c3d4_e5f6_0000_1111_222233334444 (paired and reachable)
 - Old tablet: ffffffff_aaaa_bbbb_cccc_ddddeeeeffff (paired)
@@ -118,19 +117,29 @@ class PhoneTests(unittest.TestCase):
 
 
 class WiringTests(unittest.TestCase):
-    def test_the_panel_is_in_the_shell_with_a_shortcut_and_a_menu_button(self) -> None:
-        shell = (REPO_ROOT / "config/quickshell/shell.qml").read_text()
-        self.assertIn("PhonePanel", shell)
-        self.assertIn("PhonePanel 1.0 PhonePanel.qml", (REPO_ROOT / "config/quickshell/widgets/qmldir").read_text())
-        lua = (REPO_ROOT / "config/hypr/hyprland.lua").read_text()
-        self.assertRegex(lua, r'hl\.bind\(shortcut\("phone", "SUPER \+ K"\),')
-        self.assertIn('"phone"', (REPO_ROOT / "config/quickshell/widgets/Menu.qml").read_text())
+    CENTER = REPO_ROOT / "config/quickshell/widgets/ControlCenter.qml"
 
-    def test_the_panel_never_opens_kde_connects_own_windows(self) -> None:
-        panel = PANEL.read_text()
-        self.assertNotIn("kdeconnect-app", panel)
-        self.assertNotIn("kdeconnect-settings", panel)
-        self.assertIn("phone_ctl.py", panel)
+    def test_the_phone_lives_in_the_control_center_not_in_a_page_of_its_own(self) -> None:
+        center = self.CENTER.read_text()
+        self.assertIn('{key:"phone",     label:"Phone"}', center)
+        self.assertIn('key === "left.phone"', center)
+        self.assertIn("phone_ctl.py", center)
+        self.assertFalse((REPO_ROOT / "config/quickshell/widgets/PhonePanel.qml").exists())
+        self.assertNotIn("PhonePanel", (REPO_ROOT / "config/quickshell/shell.qml").read_text())
+        self.assertNotIn("PhonePanel", (REPO_ROOT / "config/quickshell/widgets/qmldir").read_text())
+        self.assertNotIn("ipc call phone", (REPO_ROOT / "config/hypr/hyprland.lua").read_text())
+        self.assertNotIn('"phone"', (REPO_ROOT / "config/quickshell/widgets/Menu.qml").read_text())
+        self.assertNotIn("bind-phone", (REPO_ROOT / "config/quickshell/wille-settings.sh").read_text())
+
+    def test_the_view_refreshes_when_the_phones_change(self) -> None:
+        view = (REPO_ROOT / "config/quickshell/components/controlcenter/ControlCenterView.qml").read_text()
+        for name in ("PhoneStatus", "PhoneBusy", "PhoneSelectedId", "PhoneNote"):
+            self.assertIn(f"on{name}Changed", view)
+
+    def test_kde_connects_own_windows_are_never_opened(self) -> None:
+        center = self.CENTER.read_text()
+        self.assertNotIn("kdeconnect-app", center)
+        self.assertNotIn("kdeconnect-settings", center)
         self.assertIn("kdeconnect", (REPO_ROOT / "packages/pacman.txt").read_text().split())
 
 

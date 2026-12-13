@@ -209,12 +209,6 @@ Item {
         return "▸ NO RESULTS"
     }
 
-    // The phone panel (KDE Connect), in place of the menu.
-    function openPhone() {
-        Quickshell.execDetached(["qs", "ipc", "call", "phone", "show"])
-        root.closeMenu()
-    }
-
     // Launch a direct command (footer).
     function launch(cmd) {
         if (!cmd || cmd === "") return
@@ -836,11 +830,6 @@ Item {
                         text: "FILES"
                         reducedMotion: footer.reducedMotion
                         onClicked: root.launch("kitty -e yazi")
-                    }
-                    MenuFooterButton {
-                        text: "PHONE"
-                        reducedMotion: footer.reducedMotion
-                        onClicked: root.openPhone()
                     }
                 }
 

@@ -93,7 +93,7 @@ xdg-utils
 # ─── Wallpaper ─────────────────────────────────────────
 awww
 
-# ─── Phone link (KDE Connect, with Wille's own panel) ──
+# ─── Phone link (KDE Connect, driven from the Control Center) ──
 kdeconnect
 
 # ─── Power profile (Control Center) ────────────────────
