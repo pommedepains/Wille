@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import "../theme"
 
 // ╔══════════════════════════════════════════════════════════════╗
 // ║  SETTINGS — Wille shell configuration options                ║
@@ -28,7 +29,7 @@ QtObject {
     readonly property bool playerBackground: true
 
     // Background color (used only when playerBackground = true).
-    readonly property color playerBgColor: "#0a0a0a"
+    readonly property color playerBgColor: Theme.bg
 
     // Vertical alignment in the free space: 0.0 = top, 0.5 = centre, 1.0 = bottom.
     readonly property real playerPositionY: 0.5
@@ -41,7 +42,7 @@ QtObject {
 
     // ── ANIMATIONS ──────────────────────────────────────────────
 
-    readonly property color curtainColor: "#1ec8f0"  // Cyan stencil curtain.
+    readonly property color curtainColor: Theme.a1  // Cyan stencil curtain.
 
     // Reveal duration (ms).
     readonly property int revealDuration: 460

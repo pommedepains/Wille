@@ -5,7 +5,7 @@ import "../../theme"
 Item {
     id: root
     property string text: ""
-    property color color: "#e8e8e8"
+    property color color: Theme.fg
     property int pixelSize: 12
     property real letterSpacing: 0.45
     property int alignment: Text.AlignLeft

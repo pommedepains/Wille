@@ -74,7 +74,7 @@ function drawField(c, cells, p, dpr) {
         for (var i = 0; i < shape.length; i++) {
             var local = ramp(p, .02 + hash(key, i, 13) * .20, .40 + hash(key, i, 13) * .26);
             var points = shape[i].map(function(pt) { return [cx + (pt[0]*cos - pt[1]*sin)*size, cy + (pt[0]*sin + pt[1]*cos)*size]; });
-            stroke(c, points, accent ? '#23add0' : '#6e757c', 1, alpha * (accent ? .82 : .47), local, dpr);
+            stroke(c, points, accent ? '#1ec8f0' : '#555c63', 1, alpha * (accent ? .82 : .47), local, dpr);
         }
     }
     function branch(node, alpha, x, y, size) {

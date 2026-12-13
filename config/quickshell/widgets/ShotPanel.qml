@@ -29,10 +29,10 @@ Scope {
     readonly property bool reducedMotion: Quickshell.env("WILLE_REDUCED_MOTION") === "1"
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")
     readonly property string shotScript: configHome + "/quickshell/scripts/wille-shot.sh"
-    readonly property color paper: "#000000"
-    readonly property color muted: "#969ca2"
-    readonly property color line: "#262627"
-    readonly property color accent: "#1ec8f0"
+    readonly property color paper: Theme.black
+    readonly property color muted: Theme.muted
+    readonly property color line: Theme.line
+    readonly property color accent: Theme.a1
 
     // A second picture before the first was chosen: the first is saved, not lost.
     function show(path: string): void {
@@ -152,7 +152,7 @@ Scope {
                 id: frame
                 x: 16 * root.s; y: 36 * root.s
                 width: parent.width - 32 * root.s; height: 200 * root.s
-                color: "#0a0a0a"; border.color: root.line; border.width: 1
+                color: Theme.bg; border.color: root.line; border.width: 1
                 Image {
                     anchors { fill: parent; margins: 1 }
                     source: root.file !== "" ? "file://" + root.file : ""

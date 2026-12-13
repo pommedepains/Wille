@@ -36,23 +36,23 @@ Button {
     onClicked: label.stopRoll()
     onCanceled: label.stopRoll()
     background: Rectangle {
-        color: root.primary ? "#e8e8e8" : "#0d0d0e"
+        color: root.primary ? Theme.fg : Theme.bg
         border.width: 1
-        border.color: root.selected ? "#1ec8f0" : root.primary ? "#e8e8e8" : "#969ca2"
+        border.color: root.selected ? Theme.a1 : root.primary ? Theme.fg : Theme.muted
         Rectangle {
             visible: root.rowStyle
             x: 1; y: 1; height: parent.height - 2; width: (parent.width - 2) * root.fill
-            color: "#1ec8f0"
+            color: Theme.a1
         }
         Rectangle {
             visible: !root.rowStyle
             anchors.bottom: parent.bottom
             width: parent.width * root.underline; height: 3
-            color: "#1ec8f0"
+            color: Theme.a1
         }
         Rectangle {
             anchors.fill: parent; anchors.margins: 3
-            color: "transparent"; border.color: "#e8e8e8"; border.width: 1
+            color: "transparent"; border.color: Theme.fg; border.width: 1
             visible: root.visualFocus
         }
         Rectangle {
@@ -60,7 +60,7 @@ Button {
             x: root.selected ? 10 : 12
             anchors.verticalCenter: parent.verticalCenter
             width: root.selected ? 4 : 6; height: width; rotation: 45
-            color: root.primary || root.selected ? "#0a0a0a" : "#e8e8e8"
+            color: root.primary || root.selected ? Theme.bg : Theme.fg
         }
     }
     contentItem: Item {
@@ -77,20 +77,20 @@ Button {
                     Rectangle {
                         required property int index
                         width: 7; height: 4
-                        color: index < root.signalBars ? "#e8e8e8" : "transparent"
+                        color: index < root.signalBars ? Theme.fg : "transparent"
                         border.width: index < root.signalBars ? 0 : 1
-                        border.color: "#e8e8e8"
+                        border.color: Theme.fg
                         transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.4, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
                     }
                 }
             }
             Text {
                 visible: root.secured; text: "⚿"
-                font.family: "JetBrains Mono"; font.pixelSize: 12; color: "#e8e8e8"
+                font.family: "JetBrains Mono"; font.pixelSize: 12; color: Theme.fg
             }
             Text {
                 visible: root.metadata !== ""; text: root.metadata
-                font.family: "JetBrains Mono"; font.pixelSize: 11; color: "#969ca2"
+                font.family: "JetBrains Mono"; font.pixelSize: 11; color: Theme.muted
             }
         }
         RollingLabel {
@@ -101,7 +101,7 @@ Button {
             text: root.text
             alignment: root.rowStyle ? Text.AlignHCenter : Text.AlignLeft
             pixelSize: 12; letterSpacing: 0.45
-            color: root.rowStyle ? "#e8e8e8" : root.primary ? (root.interactionActive ? "#149fc2" : "#0a0a0a") : (root.interactionActive ? "#81daf1" : "#e8e8e8")
+            color: root.rowStyle ? Theme.fg : root.primary ? (root.interactionActive ? Theme.a1 : Theme.bg) : (root.interactionActive ? Theme.a1hi : Theme.fg)
             reducedMotion: root.reducedMotion
         }
     }

@@ -8,7 +8,7 @@ Rectangle {
     id: root
 
     property real uiScale: 1
-    readonly property color stencilInk: "#080d14"
+    readonly property color stencilInk: Theme.bg
 
     color: Settings.curtainColor
     clip: true
@@ -119,6 +119,6 @@ Rectangle {
         anchors.bottomMargin: 17 * root.uiScale
         width: 46 * root.uiScale
         height: 3 * root.uiScale
-        color: "#080f17"
+        color: Theme.bg
     }
 }

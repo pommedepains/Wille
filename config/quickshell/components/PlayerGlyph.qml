@@ -208,7 +208,7 @@ Item {
                 y += Math.cos(g.noise * 31) * cellH * 1.35 * motion * (outgoing ? 1 : -0.65)
             }
             if (alpha <= 0) continue
-            ctx.globalAlpha = g.alpha * alpha; ctx.fillStyle = g.accent ? "#48c6e6" : "#e8e8e8"
+            ctx.globalAlpha = g.alpha * alpha; ctx.fillStyle = g.accent ? Theme.a1 : Theme.fg
             if (g.rgb && colourAmounts && colourAmounts[i] > 0) {
                 var mix = 1 - Math.pow(1 - colourAmounts[i], 1.6)
                 ctx.globalAlpha = (g.alpha + (1 - g.alpha) * mix) * alpha
@@ -242,7 +242,7 @@ Item {
     Component.onCompleted: { completed = true; scheduleSync() }
     Component.onDestruction: { retry.stop(); transition.stop() }
 
-    Rectangle { anchors.fill: parent; color: "#0a0a0a" }
+    Rectangle { anchors.fill: parent; color: Theme.bg }
     Image {
         id: cover
         anchors.fill: parent; visible: false

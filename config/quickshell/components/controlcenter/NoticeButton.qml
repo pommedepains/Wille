@@ -24,16 +24,16 @@ Button {
     }
     onPressed: summary.stopRoll()
     background: Rectangle {
-        color: "#0d0d0e"; border.width: 1; border.color: "#969ca2"
-        Rectangle { x: 1; y: 1; width: (parent.width - 2) * root.fill; height: parent.height - 2; color: "#1ec8f0" }
-        Rectangle { anchors.fill: parent; anchors.margins: 3; color: "transparent"; border.color: "#e8e8e8"; visible: root.visualFocus }
+        color: Theme.bg; border.width: 1; border.color: Theme.muted
+        Rectangle { x: 1; y: 1; width: (parent.width - 2) * root.fill; height: parent.height - 2; color: Theme.a1 }
+        Rectangle { anchors.fill: parent; anchors.margins: 3; color: "transparent"; border.color: Theme.fg; visible: root.visualFocus }
     }
     contentItem: Column {
         spacing: 5
         Text {
             width: parent.width
             text: (root.entry.app || "NOTIFICATION").toUpperCase(); textFormat: Text.PlainText
-            font.family: "JetBrains Mono"; font.pixelSize: 11; color: "#e8e8e8"
+            font.family: "JetBrains Mono"; font.pixelSize: 11; color: Theme.fg
             elide: Text.ElideRight
         }
         RollingLabel { id: summary; width: parent.width; height: 21; text: root.entry.label; pixelSize: 13; reducedMotion: root.reducedMotion }
@@ -41,14 +41,14 @@ Button {
             visible: root.expanded
             width: parent.width
             text: root.entry.body || ""; textFormat: Text.PlainText
-            font.family: "JetBrains Mono"; font.pixelSize: 12; color: "#e8e8e8"
+            font.family: "JetBrains Mono"; font.pixelSize: 12; color: Theme.fg
             wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight
         }
         Text {
             visible: root.expanded && text !== ""; width: parent.width
             text: [root.entry.urgency === "normal" ? "" : root.entry.urgency, root.entry.category || ""].filter(Boolean).join(" · ")
             textFormat: Text.PlainText
-            font.family: "JetBrains Mono"; font.pixelSize: 11; color: "#e8e8e8"; opacity: 0.75
+            font.family: "JetBrains Mono"; font.pixelSize: 11; color: Theme.fg; opacity: 0.75
             elide: Text.ElideRight
         }
     }
@@ -60,9 +60,9 @@ Button {
         Accessible.name: "Dismiss " + root.entry.label
         hoverEnabled: true
         background: Item {
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width * (dismissButton.hovered || dismissButton.visualFocus ? 1 : 0); height: 3; color: "#1ec8f0"; Behavior on width { NumberAnimation { duration: Theme.durMed } } }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width * (dismissButton.hovered || dismissButton.visualFocus ? 1 : 0); height: 3; color: Theme.a1; Behavior on width { NumberAnimation { duration: Theme.durMed } } }
         }
-        contentItem: Text { text: "×"; color: "#e8e8e8"; font.pixelSize: 20; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+        contentItem: Text { text: "×"; color: Theme.fg; font.pixelSize: 20; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
         onClicked: root.dismissed()
     }
     Behavior on fill { NumberAnimation { duration: root.reducedMotion ? 0 : Theme.durMed; easing.type: Easing.InOutCubic } }

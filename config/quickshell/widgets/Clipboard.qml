@@ -25,13 +25,13 @@ Scope {
     readonly property real s: Math.max(0.5, Settings.scale) * 0.9
     readonly property bool reducedMotion: Quickshell.env("WILLE_REDUCED_MOTION") === "1" || Settings.revealDuration <= 0
     readonly property bool dark: true
-    readonly property color paper: "#000000"
-    readonly property color ink: "#e8e8e8"
-    readonly property color muted: "#969ca2"
-    readonly property color line: "#262627"
-    readonly property color faint: "#16191c"
-    readonly property color accent: "#23bfe6"
-    readonly property color actionInk: "#6ed6ef"
+    readonly property color paper: Theme.black
+    readonly property color ink: Theme.fg
+    readonly property color muted: Theme.muted
+    readonly property color line: Theme.line
+    readonly property color faint: Theme.surface
+    readonly property color accent: Theme.a1
+    readonly property color actionInk: Theme.a1hi
 
     function show() { requestOpen(false) }
     function toggle() {
@@ -179,14 +179,14 @@ Scope {
             Rectangle {
                 anchors.fill: parent; anchors.margins: 3 * root.s
                 visible: button.activeFocus; color: "transparent"
-                border.color: !button.outlined || button.redFillActive ? "#0a0a0a" : root.ink
+                border.color: !button.outlined || button.redFillActive ? Theme.bg : root.ink
             }
         }
         contentItem: Text {
             text: button.text
             font.family: "Inter"; font.pixelSize: button.textSize * root.s
             font.letterSpacing: button.outlined && button.text.length === 1 ? 0 : 1.6 * root.s
-            color: button.redFillActive ? "#0a0a0a" : button.restingColor
+            color: button.redFillActive ? Theme.bg : button.restingColor
             verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter
         }
     }
@@ -291,7 +291,7 @@ Scope {
                             onTextEdited: root.store.query = text
                             font.family: "Inter"; font.pixelSize: 14 * root.s
                             color: root.ink; placeholderTextColor: root.muted
-                            selectionColor: root.accent; selectedTextColor: "#0a0a0a"
+                            selectionColor: root.accent; selectedTextColor: Theme.bg
                             padding: 5 * root.s; selectByMouse: true
                             background: Item {}
                             Accessible.name: "Search clipboard history"
@@ -402,7 +402,7 @@ Scope {
                                             readOnly: true; selectByMouse: true; textFormat: TextEdit.PlainText
                                             wrapMode: TextEdit.Wrap; padding: 0
                                             font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12 * root.s
-                                            color: root.ink; selectionColor: root.accent; selectedTextColor: "#0a0a0a"
+                                            color: root.ink; selectionColor: root.accent; selectedTextColor: Theme.bg
                                             background: Item {}
                                         }
                                     }
@@ -674,10 +674,10 @@ Scope {
         property bool selected: false
         property bool reducedMotion: false
         property real uiScale: 1
-        property color ink: "#e8e8e8"
-        property color muted: "#969ca2"
-        property color line: "#262627"
-        property color accent: "#23bfe6"
+        property color ink: Theme.fg
+        property color muted: Theme.muted
+        property color line: Theme.line
+        property color accent: Theme.a1
         property real fillProgress: 0
         readonly property bool rowHighlighted: selected || hovered
         implicitHeight: 71 * uiScale
@@ -709,7 +709,7 @@ Scope {
             Rectangle {
                 anchors.fill: parent; anchors.margins: 3 * rowControl.uiScale
                 visible: rowControl.activeFocus; color: "transparent"
-                border.color: rowControl.rowHighlighted ? "#0a0a0a" : rowControl.muted
+                border.color: rowControl.rowHighlighted ? Theme.bg : rowControl.muted
             }
         }
         contentItem: Item {
@@ -717,7 +717,7 @@ Scope {
                 x: 21 * rowControl.uiScale; y: 16 * rowControl.uiScale
                 text: rowControl.number.toString().padStart(2, "0") + "//"
                 font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 * rowControl.uiScale
-                color: rowControl.rowHighlighted ? "#0a0a0a" : rowControl.muted
+                color: rowControl.rowHighlighted ? Theme.bg : rowControl.muted
             }
             Column {
                 x: 63 * rowControl.uiScale; y: 13 * rowControl.uiScale
@@ -727,7 +727,7 @@ Scope {
                     width: parent.width
                     text: rowControl.title; textFormat: Text.PlainText; elide: Text.ElideRight
                     font.family: "Inter"; font.pixelSize: 14 * rowControl.uiScale; font.letterSpacing: 0.35 * rowControl.uiScale
-                    color: rowControl.rowHighlighted ? "#0a0a0a" : rowControl.ink
+                    color: rowControl.rowHighlighted ? Theme.bg : rowControl.ink
                 }
                 Text {
                     width: parent.width
@@ -735,13 +735,13 @@ Scope {
                           + "  " + rowControl.age + (rowControl.pinned ? "  / PIN" : "")
                     elide: Text.ElideRight
                     font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 * rowControl.uiScale
-                    color: rowControl.rowHighlighted ? "#0a0a0a" : rowControl.muted
+                    color: rowControl.rowHighlighted ? Theme.bg : rowControl.muted
                 }
             }
             Rectangle {
                 anchors { right: parent.right; rightMargin: 19 * rowControl.uiScale; verticalCenter: parent.verticalCenter }
                 width: 6 * rowControl.uiScale; height: width; rotation: 45
-                visible: rowControl.selected; color: "#0a0a0a"
+                visible: rowControl.selected; color: Theme.bg
             }
         }
     }

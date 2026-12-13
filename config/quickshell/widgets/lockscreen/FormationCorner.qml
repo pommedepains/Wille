@@ -10,10 +10,10 @@ Item {
     required property string label
     property bool live: false
     property real span: width - 10
-    readonly property color white: "#e8e8e8"
-    readonly property color grey: "#9da2a8"
-    readonly property color dim: "#4c5156"
-    readonly property color cyan: "#1ec8f0"
+    readonly property color white: Theme.fg
+    readonly property color grey: Theme.muted
+    readonly property color dim: Theme.dim
+    readonly property color cyan: Theme.a1
     readonly property bool animating: live && visible
     property real travel: 0
     property real signalOpacity: 0
@@ -108,7 +108,7 @@ Item {
         else { add(label,w-15,12,white,11,500,.6,"right"); if(!compact)add("LOCAL // 17",8,19,grey); }
         return p;
     }
-    Rectangle { anchors.fill: parent; color: "#0a0a0a" }
+    Rectangle { anchors.fill: parent; color: Theme.bg }
     Repeater {
         model: corner.paths
         Shape {

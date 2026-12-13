@@ -90,7 +90,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: "#000000"
+        color: Theme.black
         opacity: overlay.requestedOpen ? 0.55 : 0
         Behavior on opacity { NumberAnimation { duration: overlay.reducedMotion ? 0 : 260 } }
     }

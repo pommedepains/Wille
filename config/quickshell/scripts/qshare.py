@@ -62,14 +62,14 @@ signal.signal(signal.SIGINT, _handle_termination)
 
 
 QSHARE_BG = "#0a0a0a"
-QSHARE_PANEL = "#111111"
+QSHARE_PANEL = "#151515"
 QSHARE_FG = "#e8e8e8"
-QSHARE_MUTED = "#909090"
+QSHARE_MUTED = "#969ca2"
 QSHARE_ACCENT = "#1ec8f0"
 QR_BACKGROUND = QSHARE_PANEL
 QR_INK = QSHARE_FG
 QR_ACCENT = QSHARE_ACCENT
-QR_LINE = "#434649"
+QR_LINE = "#555c63"
 QR_BORDER = 4
 QR_BOX_SIZE = 20
 ANSI_FG = "\033[38;2;232;232;232m"
@@ -610,11 +610,11 @@ UPLOAD_HTML = """<!doctype html>
   }}
   button:hover:not(:disabled) {{
     background: var(--accent);
-    color: #ffffff;
+    color: #e8e8e8;
   }}
   button:focus-visible:not(:disabled) {{
     background: var(--accent);
-    color: #ffffff;
+    color: #e8e8e8;
     outline: 2px solid var(--fg);
     outline-offset: 3px;
   }}
@@ -639,7 +639,7 @@ UPLOAD_HTML = """<!doctype html>
     font-size: 0.82rem;
   }}
   .ok {{ color: var(--fg); }}
-  .err {{ color: #8be7fe; }}
+  .err {{ color: #81daf1; }}
   .note {{
     margin: 1.35rem 0 0;
     padding-top: 1rem;

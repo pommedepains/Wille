@@ -132,7 +132,7 @@ class NativeIntegrationTests(unittest.TestCase):
         self.assertNotIn("lineVsoft", menu)
         paper = re.search(r"readonly property color paper:\s*(.+)", menu)
         self.assertIsNotNone(paper)
-        self.assertRegex(paper.group(1), r'^"#[0-9a-fA-F]{6}"')   # no alpha channel
+        self.assertRegex(paper.group(1), r'^(Theme\.[a-z]+|"#[0-9a-fA-F]{6}")')   # a palette colour, no alpha channel
         for flag in ('"--pin"', '"--unpin"', '"--hide"', '"--unhide"', '"--move"'):
             self.assertIn(flag, menu)
         for key in ('"pinned"', '"recent"', '"hidden"'):

@@ -166,7 +166,7 @@ hl.config({
         border_size = 1,
         col = {
             active_border = "rgba(1ec8f0ff)",
-            inactive_border = "rgba(161718aa)",
+            inactive_border = "rgba(151515aa)",
         },
         layout = "dwindle",
     },

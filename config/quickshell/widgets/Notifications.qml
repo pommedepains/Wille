@@ -260,13 +260,13 @@ Scope {
 
         readonly property int urgency: notification ? notification.urgency : 1
         readonly property color accentColor: {
-            if (urgency === 2) return "#ff8a1f";
-            if (urgency === 0) return "#63696f";
-            return "#1ec8f0";
+            if (urgency === 2) return Theme.alert;
+            if (urgency === 0) return Theme.dim;
+            return Theme.a1;
         }
 
         // Text on the accent colour: light on the grey tag, dark on cyan and orange.
-        readonly property color accentInk: urgency === 0 ? "#e8e8e8" : "#0a0a0a"
+        readonly property color accentInk: urgency === 0 ? Theme.fg : Theme.bg
 
         readonly property string urgencyLabel: {
             // Message precedence: routine, priority, flash.
@@ -400,8 +400,8 @@ Scope {
             width: parent.width
             implicitHeight: contentCol.implicitHeight + 12
 
-            color: "#000000"
-            border.color: "#1ec8f0"
+            color: Theme.black
+            border.color: Theme.a1
             border.width: 1
 
             // Colored left border.
@@ -425,7 +425,7 @@ Scope {
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 0.5; color: "#402e4f72" }
+                    GradientStop { position: 0.5; color: Qt.alpha(Theme.a1, 0.25) }
                     GradientStop { position: 1.0; color: "transparent" }
                 }
                 opacity: scanProgress > 0 && scanProgress < 1 ? 1 : 0
@@ -442,7 +442,7 @@ Scope {
                 z: 0
                 onPaint: {
                     const ctx = getContext("2d");
-                    ctx.strokeStyle = "rgba(55, 58, 61, 0.25)";
+                    ctx.strokeStyle = "rgba(38, 38, 39, 0.25)";
                     ctx.lineWidth = 1;
                     for (let x = 0; x < width; x += 16) {
                         ctx.beginPath();
@@ -494,7 +494,7 @@ Scope {
                         text: notif.notification
                               ? (notif.notification.appName || "SYSTEM").toUpperCase()
                               : "SYSTEM"
-                        color: "#63696f"
+                        color: Theme.dim
                         font.family: "Iosevka"
                         font.pixelSize: 8
                         font.letterSpacing: 2
@@ -507,7 +507,7 @@ Scope {
                             const p = n => String(n).padStart(2, '0');
                             return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
                         }
-                        color: "#63696f"
+                        color: Theme.dim
                         font.family: "Iosevka"
                         font.pixelSize: 8
                         font.letterSpacing: 1
@@ -517,7 +517,7 @@ Scope {
                         Layout.preferredWidth: 16
                         Layout.preferredHeight: 14
                         color: closeMouse.containsMouse ? notif.accentColor : "transparent"
-                        border.color: "#1ec8f0"
+                        border.color: Theme.a1
                         border.width: 1
 
                         Behavior on color { ColorAnimation { duration: Theme.durFast } }
@@ -525,7 +525,7 @@ Scope {
                         Text {
                             anchors.centerIn: parent
                             text: "✕"
-                            color: closeMouse.containsMouse ? notif.accentInk : "#1ec8f0"
+                            color: closeMouse.containsMouse ? notif.accentInk : Theme.a1
                             font.family: "Iosevka"
                             font.pixelSize: 9
                             Behavior on color { ColorAnimation { duration: Theme.durFast } }
@@ -544,7 +544,7 @@ Scope {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
-                    color: "#1ec8f0"
+                    color: Theme.a1
                     opacity: 0.2
                 }
 
@@ -583,7 +583,7 @@ Scope {
                         Rectangle {
                             anchors.fill: parent
                             color: "transparent"
-                            border.color: "#1ec8f0"
+                            border.color: Theme.a1
                             border.width: 1
                         }
 
@@ -653,7 +653,7 @@ Scope {
                         Text {
                             Layout.fillWidth: true
                             text: notif.notification ? notif.notification.summary : ""
-                            color: "#e8e8e8"
+                            color: Theme.fg
                             font.family: "Inter"
                             font.pixelSize: 13
                             font.weight: Font.Medium
@@ -667,7 +667,7 @@ Scope {
                         Text {
                             Layout.fillWidth: true
                             text: notif.notification ? notif.notification.body : ""
-                            color: "#1ec8f0"
+                            color: Theme.a1
                             font.family: "Inter"
                             font.pixelSize: 11
                             font.weight: Font.Light
@@ -698,8 +698,8 @@ Scope {
 
                             Layout.preferredHeight: 22
                             Layout.preferredWidth: actionText.implicitWidth + 16
-                            color: actMouse.containsMouse ? "#1ec8f0" : "transparent"
-                            border.color: "#1ec8f0"
+                            color: actMouse.containsMouse ? Theme.a1 : "transparent"
+                            border.color: Theme.a1
                             border.width: 1
 
                             Behavior on color { ColorAnimation { duration: Theme.durFast } }
@@ -708,7 +708,7 @@ Scope {
                                 id: actionText
                                 anchors.centerIn: parent
                                 text: `▸ ${(modelData && modelData.text ? modelData.text : "").toUpperCase()}`
-                                color: actMouse.containsMouse ? "#0a0a0a" : "#1ec8f0"
+                                color: actMouse.containsMouse ? Theme.bg : Theme.a1
                                 font.family: "Iosevka"
                                 font.pixelSize: 9
                                 font.letterSpacing: 1.5

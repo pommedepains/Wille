@@ -50,13 +50,13 @@ Scope {
     readonly property string shellDir: configHome + "/quickshell"
     readonly property string settingsScript: shellDir + "/wille-settings.sh"
     readonly property string captureScript: shellDir + "/scripts/wille-capture.sh"
-    readonly property color paper: "#000000"
-    readonly property color ink: "#e8e8e8"
-    readonly property color muted: "#969ca2"
-    readonly property color line: "#262627"
-    readonly property color accent: "#1ec8f0"
-    readonly property color alertColor: "#ff8a1f"
-    readonly property color darkInk: "#0a0a0a"
+    readonly property color paper: Theme.black
+    readonly property color ink: Theme.fg
+    readonly property color muted: Theme.muted
+    readonly property color line: Theme.line
+    readonly property color accent: Theme.a1
+    readonly property color alertColor: Theme.alert
+    readonly property color darkInk: Theme.bg
 
     // Maintenance tools. Those that print something open a terminal and wait for Enter.
     readonly property var tools: [
@@ -540,7 +540,7 @@ Scope {
                                 Rectangle {
                                     x: 6 * root.s; y: 2 * root.s
                                     width: parent.width - 12 * root.s; height: parent.height - 4 * root.s
-                                    color: fam.lit ? root.accent : (famMA.containsMouse ? "#151515" : "transparent")
+                                    color: fam.lit ? root.accent : (famMA.containsMouse ? Theme.surface : "transparent")
                                     border.width: fam.shown && !fam.lit ? 1 : 0
                                     border.color: root.accent
                                 }

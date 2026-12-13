@@ -177,24 +177,24 @@ Item {
                     x: 20; y: 52; width: parent.width - 40; height: 20
                     text: card.summary[0]; textFormat: Text.PlainText
                     font.family: "JetBrains Mono"; font.pixelSize: 14
-                    color: card.selected ? "#e8e8e8" : "#c6c6c6"; elide: Text.ElideRight
+                    color: card.selected ? Theme.fg : Theme.fg; elide: Text.ElideRight
                 }
                 Text {
                     visible: !card.center; x: 20; y: parent.height - 32; width: (parent.width - 50) / 2
                     text: card.summary[1]; textFormat: Text.PlainText
-                    font.family: "JetBrains Mono"; font.pixelSize: 11; color: "#969ca2"; elide: Text.ElideRight
+                    font.family: "JetBrains Mono"; font.pixelSize: 11; color: Theme.muted; elide: Text.ElideRight
                 }
                 Text {
                     visible: !card.center; anchors.right: parent.right; anchors.rightMargin: 20; y: parent.height - 32; width: (parent.width - 50) / 2
                     text: card.summary[2]; textFormat: Text.PlainText
                     horizontalAlignment: Text.AlignRight
-                    font.family: "JetBrains Mono"; font.pixelSize: 11; color: "#969ca2"; elide: Text.ElideRight
+                    font.family: "JetBrains Mono"; font.pixelSize: 11; color: Theme.muted; elide: Text.ElideRight
                 }
                 Text {
                     visible: card.center; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 33
-                    text: "CONTROL CENTER"; font.family: "JetBrains Mono"; font.pixelSize: 11; font.letterSpacing: 0.8; color: "#969ca2"
+                    text: "CONTROL CENTER"; font.family: "JetBrains Mono"; font.pixelSize: 11; font.letterSpacing: 0.8; color: Theme.muted
                 }
-                Rectangle { anchors.fill: parent; anchors.margins: 3; color: "transparent"; border.color: "#e8e8e8"; visible: card.visualFocus }
+                Rectangle { anchors.fill: parent; anchors.margins: 3; color: "transparent"; border.color: Theme.fg; visible: card.visualFocus }
             }
             Item {
                 width: 18; height: 14
@@ -202,10 +202,10 @@ Item {
                 y: card.modelData.key === "top" ? -32 : card.modelData.key === "bottom" ? card.height + 18 : (card.height - height) / 2
                 rotation: card.modelData.key === "top" ? 90 : card.modelData.key === "bottom" ? -90 : card.modelData.key === "right" ? 180 : 0
                 opacity: card.selected && !card.center && !view.expanded ? 1 : 0
-                Rectangle { x: 0; y: 3; width: 7; height: 7; rotation: 45; color: "#e8e8e8" }
+                Rectangle { x: 0; y: 3; width: 7; height: 7; rotation: 45; color: Theme.fg }
                 Canvas {
                     x: 10; y: 1; width: 8; height: 12
-                    onPaint: { const ctx = getContext("2d"); ctx.reset(); ctx.strokeStyle = "#e8e8e8"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(1,1); ctx.lineTo(7,6); ctx.lineTo(1,11); ctx.stroke() }
+                    onPaint: { const ctx = getContext("2d"); ctx.reset(); ctx.strokeStyle = Theme.fg; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(1,1); ctx.lineTo(7,6); ctx.lineTo(1,11); ctx.stroke() }
                 }
                 Behavior on opacity { NumberAnimation { duration: view.reducedMotion ? 0 : Theme.durMed } }
             }
@@ -232,14 +232,14 @@ Item {
                 Item {
                     required property int index
                     x: index % 2 === 0 ? 6 : 24; y: index < 2 ? 6 : 24; width: 6; height: 6
-                    Rectangle { width: 6; height: 1.3; y: parent.index < 2 ? 0 : 4.7; color: "#e8e8e8" }
-                    Rectangle { width: 1.3; height: 6; x: parent.index % 2 === 0 ? 0 : 4.7; color: "#e8e8e8" }
+                    Rectangle { width: 6; height: 1.3; y: parent.index < 2 ? 0 : 4.7; color: Theme.fg }
+                    Rectangle { width: 1.3; height: 6; x: parent.index % 2 === 0 ? 0 : 4.7; color: Theme.fg }
                 }
             }
             Canvas {
                 id: arrowCanvas
                 anchors.fill: parent
-                onPaint: { const ctx = getContext("2d"); ctx.reset(); ctx.strokeStyle = arrow.selected ? "#1ec8f0" : "#e8e8e8"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(11,18); ctx.lineTo(25,18); ctx.moveTo(19,12); ctx.lineTo(25,18); ctx.lineTo(19,24); ctx.stroke() }
+                onPaint: { const ctx = getContext("2d"); ctx.reset(); ctx.strokeStyle = arrow.selected ? Theme.a1 : Theme.fg; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(11,18); ctx.lineTo(25,18); ctx.moveTo(19,12); ctx.lineTo(25,18); ctx.lineTo(19,24); ctx.stroke() }
                 Connections { target: arrow; function onSelectedChanged() { arrowCanvas.requestPaint() } }
             }
             Behavior on rotation { NumberAnimation { duration: view.reducedMotion ? 0 : Theme.durReveal; easing.type: Easing.OutCubic } }
@@ -257,7 +257,7 @@ Item {
     }
     Rectangle {
         x: view.branchX + view.branchWidth / 2; y: view.branchY + 118
-        width: 1; height: 24; color: "#969ca2"
+        width: 1; height: 24; color: Theme.muted
         opacity: view.expansion
         visible: opacity > 0.01
     }
@@ -311,10 +311,10 @@ Item {
             text: "×"; Accessible.name: "Close " + view.currentSlot.title
             hoverEnabled: true
             background: Item {
-                Rectangle { width: 1; height: parent.height; color: "#55080808" }
-                Rectangle { anchors.bottom: parent.bottom; width: closeButton.hovered || closeButton.activeFocus ? parent.width : 0; height: 3; color: "#0a0a0a"; Behavior on width { NumberAnimation { duration: Theme.durMed } } }
+                Rectangle { width: 1; height: parent.height; color: Qt.alpha(Theme.bg, 0.33) }
+                Rectangle { anchors.bottom: parent.bottom; width: closeButton.hovered || closeButton.activeFocus ? parent.width : 0; height: 3; color: Theme.bg; Behavior on width { NumberAnimation { duration: Theme.durMed } } }
             }
-            contentItem: Text { text: "×"; font.pixelSize: 20; color: closeButton.hovered ? "#e8e8e8" : "#0a0a0a"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            contentItem: Text { text: "×"; font.pixelSize: 20; color: closeButton.hovered ? Theme.fg : Theme.bg; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
             onClicked: view.controller.back()
         }
         Flickable {
@@ -327,14 +327,14 @@ Item {
                 id: detailColumn
                 width: detailScroll.width
                 spacing: 0
-                Text { width: parent.width; text: view.detailTitle; font.family: "JetBrains Mono"; font.pixelSize: 12; font.weight: Font.Medium; font.letterSpacing: 1.5; color: "#969ca2"; elide: Text.ElideRight }
+                Text { width: parent.width; text: view.detailTitle; font.family: "JetBrains Mono"; font.pixelSize: 12; font.weight: Font.Medium; font.letterSpacing: 1.5; color: Theme.muted; elide: Text.ElideRight }
                 Item { width: 1; height: 8 }
-                Rectangle { width: 34; height: 1; color: "#969ca2" }
+                Rectangle { width: 34; height: 1; color: Theme.muted }
                 Item { width: 1; height: 14 }
                 Row {
                     width: parent.width; spacing: 9
-                    Rectangle { y: 5; width: 7; height: 7; radius: 3.5; color: view.detailOn ? "#1ec8f0" : "#777777" }
-                    Text { width: parent.width - 16; text: view.detailStatus; textFormat: Text.PlainText; font.family: "JetBrains Mono"; font.pixelSize: 12; color: "#e8e8e8"; wrapMode: Text.Wrap }
+                    Rectangle { y: 5; width: 7; height: 7; radius: 3.5; color: view.detailOn ? Theme.a1 : Theme.dim }
+                    Text { width: parent.width - 16; text: view.detailStatus; textFormat: Text.PlainText; font.family: "JetBrains Mono"; font.pixelSize: 12; color: Theme.fg; wrapMode: Text.Wrap }
                 }
                 Item { width: 1; height: 16 }
                 Column {
@@ -389,7 +389,7 @@ Item {
                 Text {
                     visible: view.displaySlot === "right" && view.displaySub === "history" && actionModel.count === 0
                     width: parent.width; height: 64
-                    text: "No saved notifications"; font.family: "JetBrains Mono"; font.pixelSize: 12; color: "#969ca2"
+                    text: "No saved notifications"; font.family: "JetBrains Mono"; font.pixelSize: 12; color: Theme.muted
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                 }
                 Item { width: 1; height: 8; visible: actionModel.count > 0 }
@@ -399,23 +399,23 @@ Item {
                     Text {
                         width: parent.width; text: view.controller.gpuSelectionDetails()
                         textFormat: Text.PlainText; wrapMode: Text.Wrap
-                        font.family: "JetBrains Mono"; font.pixelSize: 11; color: "#e8e8e8"
+                        font.family: "JetBrains Mono"; font.pixelSize: 11; color: Theme.fg
                     }
-                    Rectangle { width: parent.width; height: 1; color: "#333333" }
+                    Rectangle { width: parent.width; height: 1; color: Theme.line }
                     Text {
                         width: parent.width
                         text: "ACTIVE DESKTOP GPU\n" + view.controller.gpuActiveLabel()
                             + "\n\nSAVED PREFERENCE\n" + view.controller.gpuLabel(view.controller.gpuStatus.saved)
                             + (view.controller.gpuStatus.pending ? " / NEXT LOGIN" : "")
                         textFormat: Text.PlainText; wrapMode: Text.Wrap
-                        font.family: "JetBrains Mono"; font.pixelSize: 11; color: "#969ca2"
+                        font.family: "JetBrains Mono"; font.pixelSize: 11; color: Theme.muted
                     }
                     Text {
                         width: parent.width
                         visible: !view.controller.gpuActiveId && !view.controller.gpuFailed && !view.controller.gpuBusy
                         text: view.controller.gpuStatus.active_reason || "The active desktop GPU could not be verified."
                         textFormat: Text.PlainText; wrapMode: Text.Wrap
-                        font.family: "JetBrains Mono"; font.pixelSize: 11; color: "#969ca2"
+                        font.family: "JetBrains Mono"; font.pixelSize: 11; color: Theme.muted
                     }
                     Text {
                         width: parent.width
@@ -425,13 +425,13 @@ Item {
                         visible: text !== ""
                         textFormat: Text.PlainText; wrapMode: Text.Wrap
                         font.family: "JetBrains Mono"; font.pixelSize: 11
-                        color: view.controller.gpuFailed || view.controller.gpuStatus.reason ? "#81daf1" : "#969ca2"
+                        color: view.controller.gpuFailed || view.controller.gpuStatus.reason ? Theme.a1hi : Theme.muted
                     }
                     Text {
                         width: parent.width
                         text: "Save, then log out and back in when ready. This sets Hyprland’s primary renderer; other GPUs remain available for displays. No automatic logout, reboot, MUX change, or GPU power-off."
                         textFormat: Text.PlainText; wrapMode: Text.Wrap
-                        font.family: "JetBrains Mono"; font.pixelSize: 11; color: "#969ca2"
+                        font.family: "JetBrains Mono"; font.pixelSize: 11; color: Theme.muted
                     }
                 }
                 ActionButton {
@@ -460,19 +460,19 @@ Item {
                     width: parent.width; spacing: 8
                     visible: view.displaySlot === "top" && view.displaySub === "wifi" && view.controller.wifiPromptSSID !== ""
                     Item { width: 1; height: 8 }
-                    Text { width: parent.width; text: "PASSWORD · " + view.controller.wifiPromptSSID; textFormat: Text.PlainText; font.family: "JetBrains Mono"; font.pixelSize: 11; color: "#e8e8e8"; elide: Text.ElideRight }
+                    Text { width: parent.width; text: "PASSWORD · " + view.controller.wifiPromptSSID; textFormat: Text.PlainText; font.family: "JetBrains Mono"; font.pixelSize: 11; color: Theme.fg; elide: Text.ElideRight }
                     C.TextField {
                         id: passwordInput
                         width: parent.width; height: 36
                         Accessible.name: "Wi-Fi password"
                         echoMode: TextInput.Password
-                        font.family: "JetBrains Mono"; font.pixelSize: 13; color: "#e8e8e8"
-                        background: Rectangle { color: "#0d0d0e"; border.color: passwordInput.activeFocus ? "#e8e8e8" : "#969ca2"; border.width: 1 }
+                        font.family: "JetBrains Mono"; font.pixelSize: 13; color: Theme.fg
+                        background: Rectangle { color: Theme.bg; border.color: passwordInput.activeFocus ? Theme.fg : Theme.muted; border.width: 1 }
                         onTextEdited: view.controller.wifiPasswordInput = text
                         onAccepted: view.controller.dispatchAction("top", "wifi", "submit-password")
                         Keys.onEscapePressed: event => { view.controller.dispatchAction("top", "wifi", "cancel-prompt"); event.accepted = true }
                     }
-                    Text { visible: view.controller.wifiError !== ""; width: parent.width; text: view.controller.wifiError; textFormat: Text.PlainText; font.family: "JetBrains Mono"; font.pixelSize: 11; color: "#81daf1"; wrapMode: Text.Wrap }
+                    Text { visible: view.controller.wifiError !== ""; width: parent.width; text: view.controller.wifiError; textFormat: Text.PlainText; font.family: "JetBrains Mono"; font.pixelSize: 11; color: Theme.a1hi; wrapMode: Text.Wrap }
                     Row {
                         width: parent.width; spacing: 8
                         ActionButton { width: (parent.width - 8) / 2; text: "CONNECT"; primary: true; reducedMotion: view.reducedMotion; onClicked: view.controller.dispatchAction("top", "wifi", "submit-password") }

@@ -46,18 +46,18 @@
   },
 
   "cpu": {
-    "format": "<span foreground='#c4c6c8'>CPU</span> <span weight='medium'>{usage}</span><span foreground='#c4c6c8'>%</span>",
+    "format": "<span foreground='#e8e8e8'>CPU</span> <span weight='medium'>{usage}</span><span foreground='#e8e8e8'>%</span>",
     "interval": 3
   },
 
   "memory": {
-    "format": "<span foreground='#c4c6c8'>MEM</span> <span weight='medium'>{percentage}</span><span foreground='#c4c6c8'>%</span>",
+    "format": "<span foreground='#e8e8e8'>MEM</span> <span weight='medium'>{percentage}</span><span foreground='#e8e8e8'>%</span>",
     "interval": 3
   },
 
   "network": {
-    "format-wifi": "<span foreground='#c4c6c8'>NET</span> {essid}",
-    "format-ethernet": "<span foreground='#c4c6c8'>ETH</span> {ifname}",
+    "format-wifi": "<span foreground='#e8e8e8'>NET</span> {essid}",
+    "format-ethernet": "<span foreground='#e8e8e8'>ETH</span> {ifname}",
     "format-disconnected": "NET --",
     "max-length": 14,
     "tooltip-format": "{ipaddr}",

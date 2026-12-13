@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import "../../theme"
 
 Rectangle {
     id: root
@@ -12,18 +13,18 @@ Rectangle {
     signal moved(real value)
     signal muteRequested()
     implicitHeight: 74
-    color: "#0d0d0e"; border.width: 1; border.color: "#969ca2"
+    color: Theme.bg; border.width: 1; border.color: Theme.muted
     opacity: enabled ? 1 : 0.4
     Text {
         x: 12; y: 10
         text: root.label
         font.family: "JetBrains Mono"; font.pixelSize: 12; font.weight: Font.Medium; font.letterSpacing: 0.7
-        color: "#e8e8e8"
+        color: Theme.fg
     }
     Text {
         anchors.right: parent.right; anchors.rightMargin: 12; y: 9
         text: Math.round(slider.value) + "%"
-        font.family: "JetBrains Mono"; font.pixelSize: 13; color: "#e8e8e8"
+        font.family: "JetBrains Mono"; font.pixelSize: 13; color: Theme.fg
     }
     Slider {
         id: slider
@@ -36,16 +37,16 @@ Rectangle {
         onMoved: root.moved(value)
         background: Rectangle {
             x: slider.leftPadding; y: slider.topPadding + slider.availableHeight / 2 - height / 2
-            width: slider.availableWidth; height: 4; color: "#33e8e8e8"
-            Rectangle { width: slider.position * parent.width; height: 4; color: root.muted ? "#777777" : "#1ec8f0" }
+            width: slider.availableWidth; height: 4; color: Qt.alpha(Theme.fg, 0.2)
+            Rectangle { width: slider.position * parent.width; height: 4; color: root.muted ? Theme.dim : Theme.a1 }
         }
         handle: Rectangle {
             x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
             y: slider.topPadding + slider.availableHeight / 2 - height / 2
-            width: 4; height: 18; color: "#e8e8e8"
+            width: 4; height: 18; color: Theme.fg
         }
         Rectangle {
-            anchors.fill: parent; color: "transparent"; border.width: 1; border.color: "#e8e8e8"
+            anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Theme.fg
             visible: slider.activeFocus
         }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.muteRequested() }

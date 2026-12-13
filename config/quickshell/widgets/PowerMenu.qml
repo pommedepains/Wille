@@ -34,12 +34,12 @@ Scope {
     readonly property string home: Quickshell.env("HOME")
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")
     readonly property string logbook: configHome + "/quickshell/wille-log.sh"
-    readonly property color paper: "#000000"
-    readonly property color ink: "#e8e8e8"
-    readonly property color muted: "#969ca2"
-    readonly property color line: "#262627"
-    readonly property color accent: "#1ec8f0"
-    readonly property color alertColor: "#ff8a1f"
+    readonly property color paper: Theme.black
+    readonly property color ink: Theme.fg
+    readonly property color muted: Theme.muted
+    readonly property color line: Theme.line
+    readonly property color accent: Theme.a1
+    readonly property color alertColor: Theme.alert
 
     // Logging out: Hyprland's own exit first; if the session is still there a few
     // seconds later, ask logind to end it.
@@ -268,7 +268,7 @@ Scope {
                             readonly property bool ok: root.available(modelData)
                             readonly property bool selected: root.current === index
                             readonly property bool arming: root.armed === modelData.key
-                            readonly property color darkInk: "#0a0a0a"
+                            readonly property color darkInk: Theme.bg
                             property real fill: selected && ok ? 1 : 0
                             Behavior on fill {
                                 NumberAnimation {

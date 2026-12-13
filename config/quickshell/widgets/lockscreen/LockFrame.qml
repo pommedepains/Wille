@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import "../../theme"
 
 // Chamfered frame shared by the standby screen and the password prompt: a thin
 // cut-corner outline, two cyan accents, and three corner labels.
@@ -8,11 +9,11 @@ Item {
     property string topLeft: "WILLE // NERV-C3"
     property string topRight: ""
     property string bottomLeft: ""
-    property color topRightColor: "#1ec8f0"
+    property color topRightColor: Theme.a1
 
-    readonly property color cyan: "#1ec8f0"
-    readonly property color dim: "#555c63"
-    readonly property color line: "#23272b"
+    readonly property color cyan: Theme.a1
+    readonly property color dim: Theme.dim
+    readonly property color line: Theme.line
     readonly property string mono: "JetBrains Mono"
     readonly property real unit: Math.max(0.6, Math.min(width / 1920, height / 1080))
     readonly property real inset: 28 * unit

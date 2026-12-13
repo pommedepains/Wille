@@ -1,5 +1,6 @@
 import QtQuick
 import "Dtg.js" as Dtg
+import "../../theme"
 
 // Resting face of the session lock: black, with the time and a date-time group.
 // It carries no authentication. Any key or a real pointer movement asks
@@ -12,11 +13,11 @@ FocusScope {
     property bool armed: false
     signal wakeRequested()
 
-    readonly property color cyan: "#1ec8f0"
-    readonly property color ivory: "#e8e8e8"
-    readonly property color grey: "#8c9299"
-    readonly property color dim: "#555c63"
-    readonly property color line: "#23272b"
+    readonly property color cyan: Theme.a1
+    readonly property color ivory: Theme.fg
+    readonly property color grey: Theme.muted
+    readonly property color dim: Theme.dim
+    readonly property color line: Theme.line
     readonly property string mono: "JetBrains Mono"
     readonly property real unit: Math.max(0.6, Math.min(width / 1920, height / 1080))
     readonly property real inset: 28 * unit
@@ -53,7 +54,7 @@ FocusScope {
     }
     TapHandler { onTapped: if (view.armed) view.wakeRequested() }
 
-    Rectangle { anchors.fill: parent; color: "#000000" }
+    Rectangle { anchors.fill: parent; color: Theme.black }
 
     LockFrame {
         anchors.fill: parent
@@ -78,8 +79,8 @@ FocusScope {
             id: clock
             anchors.horizontalCenter: parent.horizontalCenter
             textFormat: Text.StyledText
-            text: Qt.formatDateTime(view.now, "HH") + "<font color='#1ec8f0'>:</font>"
-                + Qt.formatDateTime(view.now, "mm") + "<font color='#1ec8f0'>:</font>"
+            text: Qt.formatDateTime(view.now, "HH") + "<font color='" + Theme.a1 + "'>:</font>"
+                + Qt.formatDateTime(view.now, "mm") + "<font color='" + Theme.a1 + "'>:</font>"
                 + Qt.formatDateTime(view.now, "ss")
             color: view.ivory
             font { family: view.mono; pixelSize: Math.round(124 * view.unit); weight: Font.Light }

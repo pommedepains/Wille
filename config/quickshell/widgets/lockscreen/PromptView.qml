@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import "Dtg.js" as Dtg
+import "../../theme"
 
 // Password prompt of the session lock. Visuals only: authentication and the
 // compositor lock belong to lockscreen.qml. It matches the standby screen and
@@ -33,12 +34,12 @@ FocusScope {
     signal cleared()
     signal powerRequested(string action)
 
-    readonly property color cyan: "#1ec8f0"
-    readonly property color alert: "#ff8a1f"
-    readonly property color ivory: "#e8e8e8"
-    readonly property color grey: "#8c9299"
-    readonly property color dim: "#555c63"
-    readonly property color line: "#23272b"
+    readonly property color cyan: Theme.a1
+    readonly property color alert: Theme.alert
+    readonly property color ivory: Theme.fg
+    readonly property color grey: Theme.muted
+    readonly property color dim: Theme.dim
+    readonly property color line: Theme.line
     readonly property string mono: "JetBrains Mono"
     readonly property real unit: Math.max(0.6, Math.min(width / 1920, height / 1080))
     readonly property int bodySize: Math.max(11, Math.round(14 * unit))
@@ -110,7 +111,7 @@ FocusScope {
         onTriggered: { attempts++; view.focusPassword(); }
     }
 
-    Rectangle { anchors.fill: parent; color: "#000000" }
+    Rectangle { anchors.fill: parent; color: Theme.black }
 
     LockFrame {
         anchors.fill: parent
@@ -125,8 +126,8 @@ FocusScope {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             textFormat: Text.StyledText
-            text: Qt.formatDateTime(view.now, "HH") + "<font color='#1ec8f0'>:</font>"
-                + Qt.formatDateTime(view.now, "mm") + "<font color='#1ec8f0'>:</font>"
+            text: Qt.formatDateTime(view.now, "HH") + "<font color='" + Theme.a1 + "'>:</font>"
+                + Qt.formatDateTime(view.now, "mm") + "<font color='" + Theme.a1 + "'>:</font>"
                 + Qt.formatDateTime(view.now, "ss")
             color: view.ivory
             font { family: view.mono; pixelSize: Math.max(40, Math.round(92 * view.unit)); weight: Font.Light }
@@ -262,7 +263,7 @@ FocusScope {
                     Text {
                         anchors.centerIn: parent
                         text: "▸"
-                        color: submitButton.active ? "#0a0a0a" : view.dim
+                        color: submitButton.active ? Theme.bg : view.dim
                         font { family: view.mono; pixelSize: view.bodySize + 2 }
                     }
                     Accessible.role: Accessible.Button

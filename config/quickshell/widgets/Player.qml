@@ -13,9 +13,9 @@ Item {
     readonly property int pw: Math.round(width)
     readonly property bool narrow: pw <= s(420)
     readonly property bool compact: pw <= s(560)
-    readonly property color lineColor: "#303437"
-    readonly property color mutedColor: "#9ea2a7"
-    readonly property color headerAccent: "#48c6e6"
+    readonly property color lineColor: Theme.line
+    readonly property color mutedColor: Theme.muted
+    readonly property color headerAccent: Theme.a1
     readonly property bool reducedMotion: Quickshell.env("WILLE_REDUCED_MOTION") === "1"
     // Lengthen only the Player's opening and closing transitions by 25%.
     readonly property real visibilityDurationScale: 1.25
@@ -116,7 +116,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            color: root.surfaceColor; border.width: 1; border.color: "#393c40"
+            color: root.surfaceColor; border.width: 1; border.color: Theme.line
         }
         Column {
             x: 1; y: 1; width: root.pw - 2
@@ -139,7 +139,7 @@ Item {
                         Text {
                             id: brandTitle
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "WILLE"; color: "#d0d2d5"
+                            text: "WILLE"; color: Theme.fg
                             font.family: Theme.mono; font.pixelSize: root.s(11)
                             font.letterSpacing: (root.narrow ? 0.3 : 1.5) * root.sc
                         }
@@ -202,10 +202,10 @@ Item {
                             mediaAvailable: root.mediaAvailable; active: root.shown
                             reducedMotion: root.reducedMotion
                         }
-                        Rectangle { anchors.top: parent.top; anchors.right: parent.right; width: root.s(15); height: 1; color: "#676e74" }
-                        Rectangle { anchors.top: parent.top; anchors.right: parent.right; width: 1; height: root.s(15); color: "#676e74" }
-                        Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; width: root.s(15); height: 1; color: "#676e74" }
-                        Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; width: 1; height: root.s(15); color: "#676e74" }
+                        Rectangle { anchors.top: parent.top; anchors.right: parent.right; width: root.s(15); height: 1; color: Theme.dim }
+                        Rectangle { anchors.top: parent.top; anchors.right: parent.right; width: 1; height: root.s(15); color: Theme.dim }
+                        Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; width: root.s(15); height: 1; color: Theme.dim }
+                        Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; width: 1; height: root.s(15); color: Theme.dim }
                     }
                     Rectangle {
                         x: root.narrow ? 0 : parent.width - 1
@@ -256,7 +256,7 @@ Item {
                             width: parent.width; height: root.s(17)
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: root.numberText + " //"; color: "#6bc5dc"
+                                text: root.numberText + " //"; color: Theme.a1hi
                                 font.family: Theme.mono; font.pixelSize: root.s(11); font.letterSpacing: root.sc
                             }
                             Row {
@@ -265,7 +265,7 @@ Item {
                                 Rectangle {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: root.s(4); height: width
-                                    color: root.mpPlaying ? Theme.a1 : "#62686f"
+                                    color: root.mpPlaying ? Theme.a1 : Theme.dim
                                 }
                                 Text {
                                     text: !root.mediaAvailable ? "IDLE" : root.mpPlaying ? "PLAYING" : "PAUSED"
@@ -293,26 +293,26 @@ Item {
                                     width: parent.width
                                     text: root.mpArtist || (root.mediaAvailable ? "UNKNOWN ARTIST" : "")
                                     textFormat: Text.PlainText; elide: Text.ElideRight
-                                    font.family: Theme.mono; font.pixelSize: root.s(13); color: "#adb2b7"
+                                    font.family: Theme.mono; font.pixelSize: root.s(13); color: Theme.muted
                                 }
                             }
                         }
 
                         Item {
                             width: parent.width; height: albumRow.implicitHeight + root.s(9)
-                            Rectangle { width: parent.width; height: 1; color: "#2a2d30" }
+                            Rectangle { width: parent.width; height: 1; color: Theme.line }
                             RowLayout {
                                 id: albumRow
                                 y: root.s(8); width: parent.width; spacing: root.s(10)
                                 Text {
                                     Layout.alignment: Qt.AlignTop
-                                    text: "ALBUM"; color: "#7e868d"
+                                    text: "ALBUM"; color: Theme.muted
                                     font.family: Theme.mono; font.pixelSize: root.s(11); font.letterSpacing: 1.5 * root.sc
                                 }
                                 Text {
                                     Layout.fillWidth: true; Layout.minimumWidth: 0
                                     text: root.albumText; textFormat: Text.PlainText
-                                    color: "#adb2b7"; font.family: Theme.mono; font.pixelSize: root.s(11)
+                                    color: Theme.muted; font.family: Theme.mono; font.pixelSize: root.s(11)
                                     font.letterSpacing: 0.5 * root.sc
                                     wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                                 }
@@ -376,7 +376,7 @@ Item {
                             required property int index
                             x: index * (ruler.width - width) / 20; width: 1
                             height: root.s(index % 5 === 0 ? 6 : 3); anchors.bottom: parent.bottom
-                            color: index % 5 === 0 ? "#6b7279" : "#414549"
+                            color: index % 5 === 0 ? Theme.dim : Theme.dim
                         }
                     }
                 }
@@ -402,12 +402,12 @@ Item {
                     }
                     background: Rectangle {
                         x: 0; y: (seek.height - height) / 2
-                        width: seek.width; height: root.s(2); color: "#3a3e42"
+                        width: seek.width; height: root.s(2); color: Theme.line
                         Rectangle { width: parent.width * seek.position; height: parent.height; color: Theme.a1 }
                     }
                     handle: Rectangle {
                         x: seek.visualPosition * (seek.width - width); y: (seek.height - height) / 2
-                        width: root.s(5); height: root.s(15); color: seek.enabled ? Theme.fg : "#585e63"
+                        width: root.s(5); height: root.s(15); color: seek.enabled ? Theme.fg : Theme.dim
                         border.width: seek.activeFocus ? 1 : 0; border.color: Theme.a1
                     }
                 }
@@ -442,7 +442,7 @@ Item {
                     spacing: root.s(12)
                     Text {
                         Layout.fillWidth: true
-                        text: libraryToggle.text; color: libraryToggle.interactionActive ? Theme.a1 : "#acb1b6"
+                        text: libraryToggle.text; color: libraryToggle.interactionActive ? Theme.a1 : Theme.muted
                         font.family: Theme.mono; font.pixelSize: root.s(11); font.letterSpacing: 1.1 * root.sc
                         elide: Text.ElideRight
                     }

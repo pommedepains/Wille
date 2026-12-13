@@ -24,12 +24,12 @@ Item {
     implicitHeight: screenH
 
     // Palette.
-    readonly property color paper:    "#0a0a0a"   // opaque: no transparency
-    readonly property color ink:       "#1ec8f0"
-    readonly property color inkStrong: "#e8e8e8"
-    readonly property color inkSoft:   "#969ca2"
+    readonly property color paper:    Theme.bg   // opaque: no transparency
+    readonly property color ink:       Theme.a1
+    readonly property color inkStrong: Theme.fg
+    readonly property color inkSoft:   Theme.muted
     readonly property color lineSoft:  Qt.rgba(30/255,200/255,240/255,0.15)
-    readonly property color accent:    "#1559a2"
+    readonly property color accent:    Theme.a1
 
     // Keep the app-list typography local to this widget.
     FontLoader {
@@ -337,7 +337,7 @@ Item {
                         font.family: Theme.mono
                         font.pixelSize: 11
                         font.letterSpacing: 2
-                        color: "#a0a5aa"
+                        color: Theme.muted
                     }
                 }
 
@@ -388,7 +388,7 @@ Item {
                         font.family: Theme.mono
                         font.pixelSize: 11
                         font.letterSpacing: 1
-                        color: "#a6abb0"
+                        color: Theme.muted
                     }
                 }
                 Rectangle { anchors.bottom:parent.bottom; width:parent.width; height:1; color:root.lineSoft }
@@ -563,7 +563,7 @@ Item {
                                             anchors.verticalCenter:parent.verticalCenter
                                             text:"Search application…"
                                             font:searchInput.font
-                                            color:"#8d9399"
+                                            color:Theme.muted
                                         }
                                     }
                                 }
@@ -628,7 +628,7 @@ Item {
                                         visible: modelData.pinned >= 0
                                         x: -14; anchors.verticalCenter: parent.verticalCenter
                                         width: 5; height: 5; rotation: 45
-                                        color: appRow.highlighted ? "#0a0a0a" : root.ink
+                                        color: appRow.highlighted ? Theme.bg : root.ink
                                     }
 
                                     Text {
@@ -643,13 +643,13 @@ Item {
                                         font.pixelSize: 11
                                         font.letterSpacing: 0.4
                                         color: appRow.highlighted
-                                               ? "#0a0a0a" : "#a4aaaf"
+                                               ? Theme.bg : Theme.muted
                                         Behavior on color { ColorAnimation { duration:Theme.durFast } }
                                     }
 
                                     Item {
                                         id: appIcon
-                                        property color ink: appRow.highlighted ? "#0a0a0a" : root.ink
+                                        property color ink: appRow.highlighted ? Theme.bg : root.ink
                                         anchors {
                                             left: appId.right
                                             leftMargin: 14
@@ -696,14 +696,14 @@ Item {
                                                     visible: modelData.show
                                                     width: visible ? actionText.implicitWidth + 14 : 0
                                                     height: 20
-                                                    color: actionMA.containsMouse ? "#0a0a0a" : "transparent"
-                                                    border.width: 1; border.color: "#0a0a0a"
+                                                    color: actionMA.containsMouse ? Theme.bg : "transparent"
+                                                    border.width: 1; border.color: Theme.bg
                                                     Text {
                                                         id: actionText
                                                         anchors.centerIn: parent
                                                         text: parent.modelData.label
                                                         font.pixelSize: 9; font.letterSpacing: 1.5
-                                                        color: actionMA.containsMouse ? root.ink : "#0a0a0a"
+                                                        color: actionMA.containsMouse ? root.ink : Theme.bg
                                                     }
                                                     MouseArea {
                                                         id: actionMA; anchors.fill: parent; hoverEnabled: true
@@ -737,7 +737,7 @@ Item {
                                             width: 6
                                             height: width
                                             rotation: 45
-                                            color: "#0a0a0a"
+                                            color: Theme.bg
                                             opacity: appRow.highlighted ? 1 : 0
                                             Behavior on opacity { NumberAnimation { duration:Theme.durFast } }
                                         }
@@ -759,7 +759,7 @@ Item {
                                         font.letterSpacing: -0.25
                                         font.weight: Font.Medium
                                         color: appRow.highlighted
-                                               ? "#0a0a0a" : root.ink
+                                               ? Theme.bg : root.ink
                                         Behavior on color { ColorAnimation { duration:Theme.durFast } }
                                     }
 

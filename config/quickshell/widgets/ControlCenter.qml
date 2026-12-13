@@ -1668,7 +1668,7 @@ Scope {
 
             Rectangle {
                 anchors.fill: parent
-                color: "#000000"
+                color: Theme.black
                 opacity: 1.0 - root.monitorBrightness(modelData.name)
             }
         }

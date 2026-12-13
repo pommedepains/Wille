@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import "keyboard/KeyboardDetect.js" as Detect
 import "lockscreen"
+import "../theme"
 
 // First-start keyboard question. Started by wille-keyboard.sh, once, before the
 // lock: a black screen asks for the key labelled A and reports which layout the
@@ -71,7 +72,7 @@ ShellRoot {
                 anchors.fill: parent
                 topRight: "KEYBOARD"
                 bottomLeft: root.chosen === "" ? "FIRST START" : "LAYOUT SET"
-                topRightColor: root.unrecognised && root.chosen === "" ? "#ff8a1f" : "#1ec8f0"
+                topRightColor: root.unrecognised && root.chosen === "" ? Theme.alert : Theme.a1
             }
 
             Column {
@@ -83,7 +84,7 @@ ShellRoot {
                     text: root.chosen === ""
                         ? "PRESS THE KEY LABELLED  A"
                         : Detect.name(root.chosen) + (root.chosen === "fr" ? "  DETECTED" : "  SET")
-                    color: "#e8e8e8"
+                    color: Theme.fg
                     font.family: "JetBrains Mono"
                     font.pixelSize: 54 * stage.unit
                     font.letterSpacing: 6 * stage.unit
@@ -92,7 +93,7 @@ ShellRoot {
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: root.chosen === ""
                     text: root.unrecognised ? "THAT WAS NOT THE A KEY  //  TRY AGAIN" : "THIS IS ASKED ONCE"
-                    color: root.unrecognised ? "#ff8a1f" : "#1ec8f0"
+                    color: root.unrecognised ? Theme.alert : Theme.a1
                     font.family: "JetBrains Mono"
                     font.pixelSize: 18 * stage.unit
                     font.letterSpacing: 4 * stage.unit
@@ -101,7 +102,7 @@ ShellRoot {
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: root.chosen !== ""
                     text: "APPLYING TO THE DESKTOP AND THE LOGIN SCREEN"
-                    color: "#969ca2"
+                    color: Theme.muted
                     font.family: "JetBrains Mono"
                     font.pixelSize: 18 * stage.unit
                     font.letterSpacing: 4 * stage.unit
@@ -112,7 +113,7 @@ ShellRoot {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 96 * stage.unit }
                 visible: root.chosen === ""
                 text: "ESC  KEEP QWERTY"
-                color: "#969ca2"
+                color: Theme.muted
                 font.family: "JetBrains Mono"
                 font.pixelSize: 16 * stage.unit
                 font.letterSpacing: 4 * stage.unit

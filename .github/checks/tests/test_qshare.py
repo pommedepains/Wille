@@ -209,7 +209,7 @@ class QuicksharePresentationTests(unittest.TestCase):
     def test_upload_page_uses_wille_palette_and_english_copy(self) -> None:
         html = self.rendered_upload_page()
 
-        for value in ("#0a0a0a", "#111111", "#e8e8e8", "#909090", "#1ec8f0"):
+        for value in ("#0a0a0a", "#151515", "#e8e8e8", "#969ca2", "#1ec8f0"):
             self.assertIn(value, html)
         for text in (
             "Wille // File Transfer",
@@ -225,7 +225,7 @@ class QuicksharePresentationTests(unittest.TestCase):
         self.assertIn('xhr.open("POST", "/upload?t=" + TOKEN);', html)
 
     def test_glyph_qr_keeps_matrix_centres_and_protected_regions(self) -> None:
-        background = (17, 17, 17)
+        background = (21, 21, 21)
         ink = (232, 232, 232)
         for url in ("https://qshare.test/token", "https://qshare.test/?t=" + "a" * 400):
             with self.subTest(length=len(url)), tempfile.TemporaryDirectory(prefix="wille-qr-") as tempdir:

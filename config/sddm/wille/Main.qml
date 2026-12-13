@@ -14,9 +14,9 @@ Rectangle {
     readonly property color cyan: config.accent ? config.accent : "#1ec8f0"
     readonly property color alert: config.alert ? config.alert : "#ff8a1f"
     readonly property color ivory: "#e8e8e8"
-    readonly property color grey: "#8c9299"
+    readonly property color grey: "#969ca2"
     readonly property color dim: "#555c63"
-    readonly property color line: "#23272b"
+    readonly property color line: "#262627"
     readonly property string mono: config.font ? config.font : "monospace"
     readonly property real unit: Math.max(0.6, Math.min(width / 1920, height / 1080))
     readonly property real inset: 28 * unit

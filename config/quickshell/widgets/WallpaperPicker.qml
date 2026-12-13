@@ -402,7 +402,7 @@ ShellRoot {
         readonly property int paintCount: cpuRenderer ? cpuRenderer.paintCount : 0
         clip: true
 
-        Rectangle { anchors.fill: parent; color: "#0a0a0a" }
+        Rectangle { anchors.fill: parent; color: Theme.bg }
         Loader {
             anchors.fill: parent
             active: field.gpuRendering
@@ -479,7 +479,7 @@ ShellRoot {
             opacity: Art.ramp(corners.progress, .28, .74)
             text: corners.clockText + "  //  " + corners.monitorName + "  //  ↑↓ / SCROLL · A ADD · ESC QUIT"
             textFormat: Text.PlainText
-            color: "#9da2a8"
+            color: Theme.muted
             font { family: "JetBrains Mono"; pixelSize: 9; letterSpacing: .3 }
             renderType: Text.CurveRendering
             horizontalAlignment: Text.AlignHCenter
@@ -502,7 +502,7 @@ ShellRoot {
                 x: Math.round(((index % 19) + .5) * frame.width / 19 * frame.dpr) / frame.dpr
                 y: Math.round(((index < 19 ? 0 : frame.height) - tickHeight) * frame.dpr) / frame.dpr
                 width: 1 / frame.dpr; height: Math.round(tickHeight * 2 * frame.dpr) / frame.dpr
-                color: index % 6 === 0 ? "#1ec8f0" : "#899096"
+                color: index % 6 === 0 ? Theme.a1 : Theme.muted
             }
         }
         Repeater {
@@ -513,8 +513,8 @@ ShellRoot {
                 readonly property real arm: 32 * Art.ramp(frame.progress, .08, .6)
                 x: index % 2 ? frame.width : 0
                 y: index < 2 ? 0 : frame.height
-                Rectangle { x: corner.index % 2 ? -width : 0; width: corner.arm; height: 1 / frame.dpr; color: "#20aed2" }
-                Rectangle { y: corner.index < 2 ? 0 : -height; width: 1 / frame.dpr; height: corner.arm; color: "#20aed2" }
+                Rectangle { x: corner.index % 2 ? -width : 0; width: corner.arm; height: 1 / frame.dpr; color: Theme.a1 }
+                Rectangle { y: corner.index < 2 ? 0 : -height; width: 1 / frame.dpr; height: corner.arm; color: Theme.a1 }
             }
         }
     }
@@ -536,7 +536,7 @@ ShellRoot {
                 x: 2; y: 2
                 width: Math.max(0, parent.width - 4) * control.fillProgress
                 height: Math.max(0, parent.height - 4)
-                color: "#1ec8f0"
+                color: Theme.a1
             }
             Repeater {
                 model: 4
@@ -547,8 +547,8 @@ ShellRoot {
                     x: index % 2 ? parent.width - width : 0
                     y: index >= 2 ? parent.height - height : 0
                     opacity: control.interactionActive ? 1 : .6
-                    Rectangle { width: parent.width; height: 1; y: corner.index >= 2 ? parent.height - height : 0; color: "#1ec8f0" }
-                    Rectangle { width: 1; height: parent.height; x: corner.index % 2 ? parent.width - width : 0; color: "#1ec8f0" }
+                    Rectangle { width: parent.width; height: 1; y: corner.index >= 2 ? parent.height - height : 0; color: Theme.a1 }
+                    Rectangle { width: 1; height: parent.height; x: corner.index % 2 ? parent.width - width : 0; color: Theme.a1 }
                 }
             }
         }
@@ -558,7 +558,7 @@ ShellRoot {
             font { family: "JetBrainsMono Nerd Font"; pixelSize: 10; letterSpacing: 1.3 }
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            color: control.interactionActive ? "#0a0a0a" : "#a6abb0"
+            color: control.interactionActive ? Theme.bg : Theme.muted
             Behavior on color { ColorAnimation { duration: Theme.durFast } }
         }
     }
@@ -572,13 +572,13 @@ ShellRoot {
 
         implicitWidth: 420
         implicitHeight: content.implicitHeight + 36
-        color: "#0a0a0a"
+        color: Theme.bg
         border.width: 1
-        border.color: "#45494d"
+        border.color: Theme.dim
 
-        Rectangle { x: 0; y: 0; width: 36; height: 2; color: "#1ec8f0" }
-        Rectangle { x: 0; y: 0; width: 2; height: 20; color: "#1ec8f0" }
-        Rectangle { anchors.right: parent.right; anchors.bottom: parent.bottom; width: 36; height: 2; color: "#1ec8f0" }
+        Rectangle { x: 0; y: 0; width: 36; height: 2; color: Theme.a1 }
+        Rectangle { x: 0; y: 0; width: 2; height: 20; color: Theme.a1 }
+        Rectangle { anchors.right: parent.right; anchors.bottom: parent.bottom; width: 36; height: 2; color: Theme.a1 }
 
         ColumnLayout {
             id: content
@@ -589,22 +589,22 @@ ShellRoot {
                 spacing: 8
                 Text {
                     text: "APPLY WALLPAPER"
-                    color: "#e8e8e8"
+                    color: Theme.fg
                     font { family: "JetBrainsMono Nerd Font"; pixelSize: 11; letterSpacing: 1.4 }
                     Layout.fillWidth: true
                 }
                 Text {
                     text: "//"
-                    color: "#1ec8f0"
+                    color: Theme.a1
                     font { family: "JetBrainsMono Nerd Font"; pixelSize: 14 }
                 }
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#313437" }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
             Text {
                 Layout.fillWidth: true
                 text: panel.monitorName ? "TARGET / " + panel.monitorName : "TARGET / CURRENT SCREEN"
                 textFormat: Text.PlainText
-                color: "#969ca2"
+                color: Theme.muted
                 font { family: "JetBrainsMono Nerd Font"; pixelSize: 10; letterSpacing: .6 }
                 elide: Text.ElideRight
             }
@@ -649,22 +649,22 @@ ShellRoot {
         Accessible.role: Accessible.Graphic
         Accessible.name: fileName
 
-        color: "#0a0a0a"
+        color: Theme.bg
         border.width: 1
-        border.color: selected ? "#565c61" : "#313437"
+        border.color: selected ? Theme.dim : Theme.line
         Behavior on border.color { ColorAnimation { duration: Theme.durMed } }
 
         Rectangle {
             x: 1; y: 1
             width: parent.width - 2; height: 40
-            color: "#0a0a0a"
+            color: Theme.bg
             Text {
                 id: headerTitle
                 objectName: "previewTitle"
                 x: 14; anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, Math.max(0, (parent.width - 122) * .55))
                 text: "WALLPAPER / PREVIEW"
-                color: "#9da2a8"
+                color: Theme.muted
                 font { family: "JetBrainsMono Nerd Font"; pixelSize: 11; letterSpacing: 1 }
                 elide: Text.ElideRight
             }
@@ -677,7 +677,7 @@ ShellRoot {
                 }
                 text: preview.fileName
                 textFormat: Text.PlainText
-                color: "#969ca2"
+                color: Theme.muted
                 font { family: "JetBrainsMono Nerd Font"; pixelSize: 11 }
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideMiddle
@@ -687,15 +687,15 @@ ShellRoot {
                 objectName: "previewCounter"
                 anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                 width: 72; height: 22
-                color: preview.selected ? "#1ec8f0" : "#202225"
+                color: preview.selected ? Theme.a1 : Theme.line
                 Text {
                     anchors.centerIn: parent
                     text: String(preview.itemNumber).padStart(2, "0") + " / " + String(preview.itemCount).padStart(2, "0")
-                    color: preview.selected ? "#0a0a0a" : "#969ca2"
+                    color: preview.selected ? Theme.bg : Theme.muted
                     font { family: "JetBrainsMono Nerd Font"; pixelSize: 10; weight: Font.Medium }
                 }
             }
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#313437" }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
         }
 
         Image {
@@ -720,8 +720,8 @@ ShellRoot {
                 x: index % 2 ? preview.width - width : 0
                 y: index < 2 ? 0 : preview.height - height
                 opacity: preview.selected ? 1 : .3
-                Rectangle { width: parent.width; height: 2; y: corner.index < 2 ? 0 : parent.height - height; color: "#1ec8f0" }
-                Rectangle { width: 2; height: parent.height; x: corner.index % 2 ? parent.width - width : 0; color: "#1ec8f0" }
+                Rectangle { width: parent.width; height: 2; y: corner.index < 2 ? 0 : parent.height - height; color: Theme.a1 }
+                Rectangle { width: 2; height: parent.height; x: corner.index % 2 ? parent.width - width : 0; color: Theme.a1 }
             }
         }
     }

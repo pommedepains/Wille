@@ -343,14 +343,14 @@ Scope {
                         Text {
                             Layout.alignment: Qt.AlignRight
                             text: (root.store.activeIndex + 1).toString().padStart(2, "0") + " / " + root.store.notes.count.toString().padStart(2, "0")
-                            font.family: Theme.mono; font.pixelSize: 11 * drawer.s; font.letterSpacing: drawer.s; color: "#969ca2"
+                            font.family: Theme.mono; font.pixelSize: 11 * drawer.s; font.letterSpacing: drawer.s; color: Theme.muted
                         }
                         TextField {
                             id: titleField
                             Layout.fillWidth: true
                             font.family: Theme.mono; font.pixelSize: 18 * drawer.s
                             placeholderText: "Untitled note"
-                            placeholderTextColor: "#969ca2"
+                            placeholderTextColor: Theme.muted
                             color: Theme.fg
                             selectionColor: Theme.a1; selectedTextColor: Theme.bg
                             padding: 0; bottomPadding: 10 * drawer.s
@@ -379,8 +379,8 @@ Scope {
                                 wrapMode: TextEdit.Wrap
                                 textFormat: TextEdit.PlainText
                                 placeholderText: "Write something to remember..."
-                                placeholderTextColor: "#969ca2"
-                                color: "#d4d4d4"
+                                placeholderTextColor: Theme.muted
+                                color: Theme.fg
                                 selectionColor: Theme.a1; selectedTextColor: Theme.bg
                                 padding: 0; topPadding: 4 * drawer.s; bottomPadding: 12 * drawer.s
                                 selectByMouse: true
@@ -397,7 +397,7 @@ Scope {
                         visible: !root.store.ready || root.store.activeIndex < 0
                         text: root.store.ready ? "No notes yet" : root.store.busy ? "Loading notes..." : "Notes unavailable"
                         font.family: Theme.mono; font.pixelSize: 16 * drawer.s
-                        color: "#969ca2"
+                        color: Theme.muted
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -416,7 +416,7 @@ Scope {
                             Accessible.description: "Copy only the selected note's contents to the clipboard"
                             onClicked: editor.copyNote()
                         }
-                        Text { text: root.store.status; font.family: Theme.mono; font.pixelSize: 11 * drawer.s; color: root.store.errorCode ? Theme.a1 : "#969ca2" }
+                        Text { text: root.store.status; font.family: Theme.mono; font.pixelSize: 11 * drawer.s; color: root.store.errorCode ? Theme.a1 : Theme.muted }
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -761,7 +761,7 @@ Scope {
             focusPolicy: Qt.StrongFocus
             Accessible.name: "Delete " + (rowControl.title.trim() || "Untitled note")
             background: Rectangle {
-                color: !rowControl.selected && deleteButton.hovered ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                color: !rowControl.selected && deleteButton.hovered ? Qt.rgba(0, 0, 0, 0.12) : "transparent"
                 Rectangle { width: 1; height: parent.height; color: rowControl.highlighted ? Qt.alpha(Theme.bg, 0.25) : Qt.alpha(Theme.a1, 0.3) }
             }
             contentItem: Text {

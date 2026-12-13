@@ -66,9 +66,9 @@ Item {
     readonly property int awayCount: windows.filter(function(w) {
         return (w.kind || "window") === "window" || w.state === "away"
     }).length
-    readonly property color ink: "#e8e8e8"
-    readonly property color muted: "#969ca2"
-    readonly property color accent: "#1ec8f0"
+    readonly property color ink: Theme.fg
+    readonly property color muted: Theme.muted
+    readonly property color accent: Theme.a1
     readonly property color paper: Qt.rgba(0, 0, 0, 0.92)
 
     readonly property int peek: 12                     // the handle's thickness
@@ -298,12 +298,12 @@ Item {
                             visible: tile.kept
                             objectName: "kept_" + tile.key
                             x: 0; y: 0; width: 7; height: 1
-                            color: tile.lit ? "#0a0a0a" : root.accent
+                            color: tile.lit ? Theme.bg : root.accent
                         }
                         Rectangle {
                             visible: tile.kept
                             x: 0; y: 0; width: 1; height: 7
-                            color: tile.lit ? "#0a0a0a" : root.accent
+                            color: tile.lit ? Theme.bg : root.accent
                         }
                         // A tick on the edge of a tile whose window is minimized.
                         Rectangle {
@@ -311,7 +311,7 @@ Item {
                             objectName: "away_" + tile.key
                             x: 0; anchors.verticalCenter: parent.verticalCenter
                             width: 2; height: 14
-                            color: tile.lit ? "#0a0a0a" : root.accent
+                            color: tile.lit ? Theme.bg : root.accent
                         }
 
                         Rectangle {
@@ -320,14 +320,14 @@ Item {
                             width: 24; height: 24
                             color: "transparent"
                             border.width: 1
-                            border.color: tile.lit ? "#0a0a0a" : (tile.closed ? root.muted : root.accent)
+                            border.color: tile.lit ? Theme.bg : (tile.closed ? root.muted : root.accent)
                             Text {
                                 anchors.centerIn: parent
                                 text: String(tile.modelData.app || "?").charAt(0).toUpperCase()
                                 font.family: Theme.mono
                                 font.pixelSize: 13
                                 font.weight: Font.Medium
-                                color: tile.lit ? "#0a0a0a" : (tile.closed ? root.muted : root.accent)
+                                color: tile.lit ? Theme.bg : (tile.closed ? root.muted : root.accent)
                             }
                         }
 
@@ -344,7 +344,7 @@ Item {
                                 font.family: Theme.mono
                                 font.pixelSize: 12
                                 font.weight: Font.Medium
-                                color: tile.lit ? "#0a0a0a" : (tile.closed ? root.muted : root.ink)
+                                color: tile.lit ? Theme.bg : (tile.closed ? root.muted : root.ink)
                             }
                             Text {
                                 objectName: "sub_" + tile.key
@@ -370,7 +370,7 @@ Item {
                                 text: "×"
                                 font.family: Theme.mono
                                 font.pixelSize: 15
-                                color: "#0a0a0a"
+                                color: Theme.bg
                             }
                             MouseArea {
                                 id: closeArea
@@ -445,7 +445,7 @@ Item {
                                                 font.pixelSize: cell.modelData.id === "pin" && !cell.narrow ? 9 : 12
                                                 font.letterSpacing: cell.modelData.id === "pin" ? 1.2 : 0
                                                 color: !cell.modelData.enabled ? Qt.alpha(root.ink, 0.25)
-                                                     : cellArea.containsMouse ? "#0a0a0a" : root.accent
+                                                     : cellArea.containsMouse ? Theme.bg : root.accent
                                             }
                                             MouseArea {
                                                 id: cellArea
@@ -504,7 +504,7 @@ Item {
                             font.family: Theme.mono
                             font.pixelSize: 9
                             font.letterSpacing: 1.2
-                            color: allArea.containsMouse ? "#0a0a0a" : root.accent
+                            color: allArea.containsMouse ? Theme.bg : root.accent
                         }
                         MouseArea {
                             id: allArea
