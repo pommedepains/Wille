@@ -134,13 +134,26 @@ Rectangle {
             PathLine { x: root.inset + root.cut; y: root.inset }
         }
     }
+    // Ruler marks along the two sides, like the margin of a map: a long mark every fifth one.
+    Repeater {
+        model: Math.max(0, Math.floor((root.height - 2 * (root.inset + root.cut)) / (24 * root.unit)))
+        delegate: Item {
+            id: mark
+            required property int index
+            readonly property bool major: index % 5 === 0
+            readonly property real length: (major ? 12 : 6) * root.unit
+            readonly property real at: root.inset + root.cut + index * 24 * root.unit
+            Rectangle { x: root.inset + 8 * root.unit; y: mark.at; width: mark.length; height: 1; color: mark.major ? root.dim : root.line }
+            Rectangle { x: root.width - root.inset - 8 * root.unit - mark.length; y: mark.at; width: mark.length; height: 1; color: mark.major ? root.dim : root.line }
+        }
+    }
     Rectangle {
         x: root.inset + root.cut; y: root.inset - 1
-        width: 220 * root.unit; height: 2; color: root.cyan
+        width: 220 * root.unit; height: 2; color: root.ivory
     }
     Rectangle {
         x: root.width - root.inset - root.cut - width; y: root.height - root.inset - 1
-        width: 220 * root.unit; height: 2; color: root.cyan
+        width: 220 * root.unit; height: 2; color: root.ivory
     }
 
     Text {
@@ -152,7 +165,7 @@ Rectangle {
     Text {
         x: root.width - root.inset - root.cut - 12 * root.unit - width; y: root.inset + 22 * root.unit
         text: String(sddm.hostName).toUpperCase()
-        color: root.cyan
+        color: root.grey
         font { family: root.mono; pixelSize: Math.round(13 * root.unit); letterSpacing: 2 }
     }
 

@@ -297,67 +297,17 @@ Item {
             }
 
             // ── HEADER ──
-            Item {
+            PanelHeader {
                 id: header
                 width: parent.width
-                height: 52
-
-                Row {
-                    anchors { left:parent.left; leftMargin:24; verticalCenter:parent.verticalCenter }
-                    spacing: 14
-
-                    Item {
-                        width: systemLabel.implicitWidth + 24
-                        height: 28
-                        Text {
-                            id: systemLabel
-                            anchors.centerIn: parent
-                            text: "SYSTEM"
-                            font.family: Theme.mono
-                            font.pixelSize: 12
-                            font.letterSpacing: 3
-                            font.weight: Font.Medium
-                            color: root.inkStrong
-                        }
-                        Rectangle { x:0; y:0; width:7; height:1; color:root.ink }
-                        Rectangle { x:0; y:0; width:1; height:7; color:root.ink }
-                        Rectangle { x:parent.width-7; y:parent.height-1; width:7; height:1; color:root.ink }
-                        Rectangle { x:parent.width-1; y:parent.height-7; width:1; height:7; color:root.ink }
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "//"
-                        font.family: Theme.mono
-                        font.pixelSize: 11
-                        color: root.ink
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "SYSTEM"
-                        font.family: Theme.mono
-                        font.pixelSize: 11
-                        font.letterSpacing: 2
-                        color: Theme.muted
-                    }
-                }
+                title: "APPLICATIONS"
+                subtitle: "SYSTEM-03 · LAUNCHER"
+                precedence: "ROUTINE"
 
                 Row {
                     anchors { right:parent.right; rightMargin:24; verticalCenter:parent.verticalCenter }
                     spacing: 18
 
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "SYSTEM-03"
-                        font.family: Theme.mono
-                        font.pixelSize: 10
-                        font.letterSpacing: 2
-                        color: root.ink
-                    }
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 1; height: 14
-                        color: Qt.alpha(root.ink, 0.4)
-                    }
                     Row {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 7
@@ -380,7 +330,7 @@ Item {
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 1; height: 14
-                        color: Qt.alpha(root.ink, 0.4)
+                        color: Theme.line
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -391,7 +341,6 @@ Item {
                         color: Theme.muted
                     }
                 }
-                Rectangle { anchors.bottom:parent.bottom; width:parent.width; height:1; color:root.lineSoft }
             }
 
             // ── BODY ──
@@ -448,7 +397,7 @@ Item {
                                 Text {
                                     anchors { right:parent.right; rightMargin:12; bottom:parent.bottom; bottomMargin:(30 - implicitHeight) / 2 }
                                     text: String(root.counts[modelData] || 0).padStart(2,"0")
-                                    font.pixelSize:9; font.letterSpacing:1
+                                    font.family: Theme.mono; font.pixelSize:9; font.letterSpacing:1
                                     color: parent.isActive ? Qt.rgba(30/255,200/255,240/255,0.20) : Qt.rgba(30/255,200/255,240/255,0.12)
                                 }
                                 MouseArea { id:catMA; anchors.fill:parent; hoverEnabled:true
@@ -919,7 +868,7 @@ Item {
         SequentialAnimation {
             PauseAnimation { duration: Theme.durMed }
             NumberAnimation {
-                target: panelHost; property: "closeOffset"; to: root.lw * 1.02; duration: 510
+                target: panelHost; property: "closeOffset"; to: root.lw * 1.02; duration: Theme.durSlide
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Theme.curveCover
             }

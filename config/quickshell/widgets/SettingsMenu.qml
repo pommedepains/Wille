@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import "../components"
 import "../services/KeyCombo.js" as KeyCombo
+import "../services/Revert.js" as Revert
 import "../services/SettingsList.js" as SettingsList
 import "../settings"
 import "../theme"
@@ -42,6 +43,9 @@ Scope {
     property bool captureArmed: false  // Hyprland shortcuts are off; keys may be read
     property string captureText: ""    // what is held or chosen so far
     property string captureNote: ""    // why the last try was refused
+    property var trial: null           // a setting just changed that goes back unless kept (Revert.js)
+    property int trialLeft: 0          // whole seconds before it goes back
+    property bool reverting: false     // the save that is running puts the old value back
 
     readonly property real s: Math.max(0.5, Settings.scale)
     readonly property bool reducedMotion: Quickshell.env("WILLE_REDUCED_MOTION") === "1"
@@ -203,6 +207,7 @@ Scope {
         if (!reducedMotion) curtainReveal.restart()
     }
     function hide() {
+        if (trial) keepTrial()
         endCapture()
         searching = false
         if (filter !== "") setFilter("")
@@ -246,6 +251,8 @@ Scope {
         setProc.command = [settingsScript, "--set", row.key, next.value]
         setProc.pendingKey = row.key
         setProc.pendingValue = next.value
+        setProc.pendingOld = row.current
+        setProc.pendingName = row.label
         setProc.pendingLabel = row.label + " = " + next.label
         setProc.pendingApplies = row.applies
         setProc.running = true
@@ -296,6 +303,46 @@ Scope {
     Process {
         id: captureStop
         command: [root.captureScript, "--stop"]
+    }
+
+    // ── Trying a setting ──
+    // A change to the look of the screen is applied at once and goes back after ten seconds
+    // unless it is kept (Y), or the menu is closed. Z or Esc sends it back sooner.
+    function startTrial(key, label, oldValue, newValue) {
+        if (Revert.replaces(trial, key)) keepTrial()     // another setting: the first one is kept
+        trial = Revert.begin(trial, key, label, oldValue, newValue, 10, Date.now())
+        trialLeft = Revert.remaining(trial, Date.now())
+        trialTick.restart()
+    }
+    function keepTrial() {
+        trialTick.stop()
+        if (trial) status = "KEPT  " + trial.label.toUpperCase()
+        trial = null
+        trialLeft = 0
+    }
+    function revertTrial() {
+        trialTick.stop()
+        const t = trial
+        trial = null
+        trialLeft = 0
+        if (!t || setProc.running) return
+        reverting = true
+        setProc.command = [settingsScript, "--set", t.key, t.oldValue]
+        setProc.pendingKey = t.key
+        setProc.pendingValue = t.oldValue
+        setProc.pendingOld = ""
+        setProc.pendingName = t.label
+        setProc.pendingLabel = t.label + " = " + t.oldValue
+        setProc.pendingApplies = "now"
+        setProc.running = true
+    }
+    Timer {
+        id: trialTick
+        interval: 250; repeat: true
+        onTriggered: {
+            root.trialLeft = Revert.remaining(root.trial, Date.now())
+            if (Revert.expired(root.trial, Date.now())) root.revertTrial()
+        }
     }
 
     // Typed rows: save the text, or give it up.
@@ -365,8 +412,15 @@ Scope {
         property string pendingValue: ""
         property string pendingLabel: ""
         property string pendingApplies: ""
+        property string pendingOld: ""
+        property string pendingName: ""
         onExited: (code) => {
-            if (code === 0) {
+            if (code === 0 && root.reverting) {
+                root.reverting = false
+                root.status = "WENT BACK  " + pendingLabel.toUpperCase()
+                root.statusWarn = false
+            } else if (code === 0) {
+                if (Revert.eligible(pendingKey, pendingApplies) && pendingOld !== pendingValue) root.startTrial(pendingKey, pendingName, pendingOld, pendingValue)
                 let note = ""
                 if (pendingApplies === "restart") { root.pendingRestart = true; note = "  ·  RESTART THE SHELL TO APPLY" }
                 else if (pendingApplies === "lock") note = "  ·  AT THE NEXT LOCK"
@@ -419,6 +473,8 @@ Scope {
                 if (k === Qt.Key_Slash || (k === Qt.Key_F && (e.modifiers & Qt.ControlModifier))) {
                     root.startSearch(); e.accepted = true
                 }
+                else if (root.trial && k === Qt.Key_Y) { root.keepTrial(); e.accepted = true }
+                else if (root.trial && (k === Qt.Key_Z || k === Qt.Key_Escape)) { root.revertTrial(); e.accepted = true }
                 else if (k === Qt.Key_Escape && root.filter !== "") { root.setFilter(""); e.accepted = true }
                 else if (k === Qt.Key_Escape && root.pane === "rows") { root.pane = "family"; e.accepted = true }
                 else if (k === Qt.Key_Escape) { root.hide(); e.accepted = true }
@@ -453,26 +509,18 @@ Scope {
                 height: Math.min(560 * root.s, panel.height * 0.9)
                 anchors.centerIn: parent
                 color: root.paper
-                border.color: root.accent
+                border.color: Theme.line
                 border.width: 1
                 // Clicks on the card must not fall through to the click-away area behind it.
                 MouseArea { anchors.fill: parent }
 
-                Item {
+                PanelHeader {
                     id: header
                     width: parent.width; height: card.headHeight
-                    Text {
-                        x: 24 * root.s; y: 14 * root.s
-                        text: "SETTINGS"
-                        font.family: Theme.mono; font.pixelSize: 18 * root.s
-                        font.letterSpacing: 4 * root.s; color: root.ink
-                    }
-                    Text {
-                        x: 24 * root.s; y: 40 * root.s
-                        text: "SHELL CONFIGURATION"
-                        font.family: Theme.mono; font.pixelSize: 10 * root.s
-                        font.letterSpacing: 2 * root.s; color: root.muted
-                    }
+                    uiScale: root.s
+                    title: "SETTINGS"
+                    subtitle: "SHELL CONFIGURATION"
+                    precedence: root.trial ? "PRIORITY" : "ROUTINE"
                     // Search: "/" or Ctrl+F; Enter keeps the filter and goes to the list.
                     Rectangle {
                         anchors { right: parent.right; rightMargin: 24 * root.s; verticalCenter: parent.verticalCenter }
@@ -514,11 +562,6 @@ Scope {
                             }
                         }
                     }
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        x: 12 * root.s; width: parent.width - 24 * root.s; height: 1
-                        color: root.line
-                    }
                 }
 
                 // ── Left: the families ──
@@ -533,10 +576,22 @@ Scope {
                             model: root.families
                             delegate: Item {
                                 id: fam
+                                required property int index
                                 required property var modelData
                                 readonly property bool shown: root.family === modelData.name
                                 readonly property bool lit: shown && root.pane === "family"
                                 width: side.width; height: 44 * root.s
+                                opacity: entered
+
+                                // Opening: the rows come one after the other, not all at once.
+                                property real entered: root.open ? 1 : 0
+                                Behavior on entered {
+                                    enabled: !root.reducedMotion
+                                    SequentialAnimation {
+                                        PauseAnimation { duration: root.open ? fam.index * Theme.durStagger : 0 }
+                                        NumberAnimation { duration: Theme.durMed }
+                                    }
+                                }
                                 Rectangle {
                                     x: 6 * root.s; y: 2 * root.s
                                     width: parent.width - 12 * root.s; height: parent.height - 4 * root.s
@@ -747,12 +802,20 @@ Scope {
                     anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
                     height: card.footHeight
                     Rectangle { x: 12 * root.s; width: parent.width - 24 * root.s; height: 1; color: root.line }
+                    Row {
+                        visible: root.trial !== null
+                        anchors { right: parent.right; rightMargin: 16 * root.s; verticalCenter: parent.verticalCenter }
+                        spacing: 8 * root.s
+                        MenuFooterButton { text: "Y  KEEP"; reducedMotion: root.reducedMotion; width: 104 * root.s; onClicked: root.keepTrial() }
+                        MenuFooterButton { text: "Z  REVERT"; reducedMotion: root.reducedMotion; width: 112 * root.s; onClicked: root.revertTrial() }
+                    }
                     Text {
-                        anchors.centerIn: parent
-                        width: parent.width - 32 * root.s
-                        horizontalAlignment: Text.AlignHCenter
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: 16 * root.s
+                        width: parent.width - 32 * root.s - (root.trial ? 240 * root.s : 0)
+                        horizontalAlignment: root.trial ? Text.AlignLeft : Text.AlignHCenter
                         elide: Text.ElideRight
-                        text: root.capturing ? (root.captureNote !== "" ? root.captureNote + "  ·  TRY AGAIN, OR ESC TO CANCEL"
+                        text: root.trial ? Revert.message(root.trial, root.trialLeft) : root.capturing ? (root.captureNote !== "" ? root.captureNote + "  ·  TRY AGAIN, OR ESC TO CANCEL"
                                                       : "PRESS THE NEW KEYS · ESC CANCEL")
                           : root.editing ? "TYPE · ENTER SAVE · ESC CANCEL"
                                           : root.searching ? "TYPE TO FILTER · ENTER KEEP · ESC CLEAR"
@@ -763,7 +826,7 @@ Scope {
                                                       : "↑↓ SELECT · ←→ / ENTER CHANGE · TAB FAMILIES · / SEARCH · ESC BACK")))
                         font.family: Theme.mono; font.pixelSize: 10 * root.s
                         font.letterSpacing: 1.5 * root.s
-                        color: (root.statusWarn || (root.capturing && root.captureNote !== "")) ? root.alertColor : root.muted
+                        color: (root.statusWarn || (root.capturing && root.captureNote !== "")) ? root.alertColor : (root.trial ? root.ink : root.muted)
                     }
                 }
 

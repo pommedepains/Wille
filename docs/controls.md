@@ -484,6 +484,15 @@ From a terminal: `wille-settings --list`, `--get KEY`, `--set KEY VALUE`, `--res
 A value that is not on the list is refused, and a hand-edited bad value is ignored.
 
 
+### Trying a change
+
+Changes to the look of the screen are tried first: the colour scheme, motion, the cursor
+(theme, name, size) and the dock position. The new value is applied at once, the header turns
+to PRIORITY and the footer asks `KEEP <SETTING>? GOES BACK IN <N> S`. `Y` (or the KEEP
+button) keeps it; `Z`, `Esc` or the REVERT button, or ten seconds without an answer, put the
+old value back. Closing the menu keeps the change. Changing another setting keeps the first
+one. Nothing else (typed values, shortcuts, settings that need a restart) is tried.
+
 ### Dark mode
 
 `Color scheme` in APPEARANCE tells the applications whether you want a dark or a light

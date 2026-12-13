@@ -263,10 +263,11 @@ Scope {
                         Layout.fillWidth: true; Layout.preferredHeight: 64 * root.s
                         Layout.leftMargin: 21 * root.s; Layout.rightMargin: 21 * root.s
                         spacing: 16 * root.s
-                        SmallText { text: "CLIPBOARD"; color: root.ink; font.pixelSize: 13 * root.s; font.letterSpacing: 2.8 * root.s }
-                        Rectangle { width: 25 * root.s; height: 1; color: root.muted }
-                        SmallText { text: "HISTORY"; font.pixelSize: 12 * root.s }
-                        Item { Layout.fillWidth: true }
+                        PanelHeader {
+                            Layout.fillWidth: true; Layout.preferredHeight: 64 * root.s
+                            uiScale: root.s; rule: false
+                            title: "CLIPBOARD"; subtitle: "HISTORY"; precedence: "ROUTINE"
+                        }
                         FlatButton {
                             outlined: true
                             text: "×"; textSize: 21; padding: 0
@@ -512,8 +513,8 @@ Scope {
                     }
                 }
             }
-            Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: root.accent }
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.accent }
+            Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: root.line }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.line }
             CurtainSurface {
                 anchors { top: parent.top; bottom: parent.bottom; left: parent.left }
                 width: parent.width * root.curtainCover

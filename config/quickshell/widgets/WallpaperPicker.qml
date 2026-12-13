@@ -513,8 +513,8 @@ ShellRoot {
                 readonly property real arm: 32 * Art.ramp(frame.progress, .08, .6)
                 x: index % 2 ? frame.width : 0
                 y: index < 2 ? 0 : frame.height
-                Rectangle { x: corner.index % 2 ? -width : 0; width: corner.arm; height: 1 / frame.dpr; color: Theme.a1 }
-                Rectangle { y: corner.index < 2 ? 0 : -height; width: 1 / frame.dpr; height: corner.arm; color: Theme.a1 }
+                Rectangle { x: corner.index % 2 ? -width : 0; width: corner.arm; height: 1 / frame.dpr; color: Theme.muted }
+                Rectangle { y: corner.index < 2 ? 0 : -height; width: 1 / frame.dpr; height: corner.arm; color: Theme.muted }
             }
         }
     }
@@ -547,8 +547,8 @@ ShellRoot {
                     x: index % 2 ? parent.width - width : 0
                     y: index >= 2 ? parent.height - height : 0
                     opacity: control.interactionActive ? 1 : .6
-                    Rectangle { width: parent.width; height: 1; y: corner.index >= 2 ? parent.height - height : 0; color: Theme.a1 }
-                    Rectangle { width: 1; height: parent.height; x: corner.index % 2 ? parent.width - width : 0; color: Theme.a1 }
+                    Rectangle { width: parent.width; height: 1; y: corner.index >= 2 ? parent.height - height : 0; color: Theme.muted }
+                    Rectangle { width: 1; height: parent.height; x: corner.index % 2 ? parent.width - width : 0; color: Theme.muted }
                 }
             }
         }

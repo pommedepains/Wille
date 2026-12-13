@@ -401,7 +401,7 @@ Scope {
             implicitHeight: contentCol.implicitHeight + 12
 
             color: Theme.black
-            border.color: Theme.a1
+            border.color: notif.urgency === 2 ? Theme.alert : Theme.line
             border.width: 1
 
             // Colored left border.

@@ -5,3 +5,4 @@ PlayerTransportButton 1.0 PlayerTransportButton.qml
 PlayerTrackRow 1.0 PlayerTrackRow.qml
 MenuFooterButton 1.0 MenuFooterButton.qml
 LazyPanel 1.0 LazyPanel.qml
+PanelHeader 1.0 PanelHeader.qml

@@ -139,7 +139,7 @@ Scope {
         opacity: enabled ? 1 : 0.4
         background: Rectangle {
             color: "transparent"
-            border.color: Qt.alpha(Theme.a1, 0.55)
+            border.color: Theme.line
             Rectangle {
                 height: parent.height
                 width: button.hovered || button.activeFocus ? parent.width : 0
@@ -195,7 +195,7 @@ Scope {
             x: panel.width - width - margin + (width + margin) * (1 - root.reveal)
             y: Math.min((Settings.waybarHeight + 20) * s, panel.height * 0.15)
             color: Theme.bg
-            border.color: Theme.a1
+            border.color: Theme.line
             border.width: 1
             clip: true
             enabled: root.opened
@@ -222,7 +222,7 @@ Scope {
                     Rectangle { required property int index; y: index * 20 * drawer.s; height: 1; width: drawer.width; color: Qt.alpha(Theme.a1, 0.08) }
                 }
             }
-            Rectangle { anchors.fill: parent; anchors.margins: 4 * drawer.s; color: "transparent"; border.color: Qt.alpha(Theme.a1, 0.3) }
+            Rectangle { anchors.fill: parent; anchors.margins: 4 * drawer.s; color: "transparent"; border.color: Theme.line }
             Rectangle { x: -1; y: 16 * drawer.s; width: 4 * drawer.s; height: 40 * drawer.s; color: Theme.a1 }
             Repeater {
                 model: 4
@@ -295,11 +295,10 @@ Scope {
                     spacing: 14 * drawer.s
                     RowLayout {
                         Layout.fillWidth: true
-                        Column {
-                            Layout.fillWidth: true
-                            spacing: 8 * drawer.s
-                            Text { text: "QUICK NOTES"; font.family: Theme.mono; font.pixelSize: 14 * drawer.s; font.letterSpacing: 3.5 * drawer.s; color: Theme.fg }
-                            Rectangle { width: 36 * drawer.s; height: 1; color: Qt.alpha(Theme.a1, 0.55) }
+                        PanelHeader {
+                            Layout.fillWidth: true; Layout.preferredHeight: 64 * drawer.s
+                            uiScale: drawer.s; rule: false
+                            title: "QUICK NOTES"; subtitle: "KEPT ON THIS COMPUTER"; precedence: "ROUTINE"
                         }
                         NotesButton {
                             text: "×"; textSize: 21
@@ -358,7 +357,7 @@ Scope {
                             Accessible.name: "Note title"
                             background: Rectangle {
                                 color: "transparent"
-                                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Qt.alpha(Theme.a1, 0.3) }
+                                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
                             }
                             onTextEdited: if (!editor.syncing) root.store.edit("title", text)
                             onCursorPositionChanged: if (!editor.syncing) root.store.rememberCursor(editor.loadedId, "title", cursorPosition)
@@ -401,7 +400,7 @@ Scope {
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
-                    Rectangle { Layout.fillWidth: true; height: 1; color: Qt.alpha(Theme.a1, 0.3) }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.line }
                     RowLayout {
                         Layout.fillWidth: true
                         NotesButton { id: newButton; text: "+ NEW NOTE"; enabled: root.store.ready; onClicked: root.store.createNote() }
@@ -722,7 +721,7 @@ Scope {
             anchors.fill: parent
             color: "transparent"
             border.width: 1
-            border.color: rowControl.selected ? Theme.a1 : Qt.alpha(Theme.a1, 0.55)
+            border.color: rowControl.selected ? Theme.a1 : Theme.line
         }
         HoverHandler { id: pointer }
         Button {
@@ -762,7 +761,7 @@ Scope {
             Accessible.name: "Delete " + (rowControl.title.trim() || "Untitled note")
             background: Rectangle {
                 color: !rowControl.selected && deleteButton.hovered ? Qt.rgba(0, 0, 0, 0.12) : "transparent"
-                Rectangle { width: 1; height: parent.height; color: rowControl.highlighted ? Qt.alpha(Theme.bg, 0.25) : Qt.alpha(Theme.a1, 0.3) }
+                Rectangle { width: 1; height: parent.height; color: rowControl.highlighted ? Qt.alpha(Theme.bg, 0.25) : Theme.line }
             }
             contentItem: Text {
                 text: "×"

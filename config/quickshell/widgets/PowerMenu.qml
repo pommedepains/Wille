@@ -230,7 +230,7 @@ Scope {
                 height: headHeight + rowHeight * root.items.length + footHeight
                 anchors.centerIn: parent
                 color: root.paper
-                border.color: root.accent
+                border.color: Theme.line
                 border.width: 1
                 // Clicks on the card must not fall through to the click-away area behind it.
                 MouseArea { anchors.fill: parent }
@@ -238,25 +238,12 @@ Scope {
                 Column {
                     anchors.fill: parent
 
-                    Item {
+                    PanelHeader {
                         width: parent.width; height: card.headHeight
-                        Text {
-                            x: 24 * root.s; y: 14 * root.s
-                            text: "POWER"
-                            font.family: Theme.mono; font.pixelSize: 18 * root.s
-                            font.letterSpacing: 4 * root.s; color: root.ink
-                        }
-                        Text {
-                            x: 24 * root.s; y: 40 * root.s
-                            text: "SESSION CONTROL"
-                            font.family: Theme.mono; font.pixelSize: 10 * root.s
-                            font.letterSpacing: 2 * root.s; color: root.muted
-                        }
-                        Rectangle {
-                            anchors.bottom: parent.bottom
-                            x: 12 * root.s; width: parent.width - 24 * root.s; height: 1
-                            color: root.line
-                        }
+                        uiScale: root.s
+                        title: "POWER"
+                        subtitle: "SESSION CONTROL"
+                        precedence: "FLASH"      // what is done here cannot be undone
                     }
 
                     Repeater {
@@ -278,7 +265,17 @@ Scope {
                                 }
                             }
                             width: card.width; height: card.rowHeight
-                            opacity: ok ? 1 : 0.4
+                            opacity: (ok ? 1 : 0.4) * entered
+
+                            // Opening: the rows come one after the other, not all at once.
+                            property real entered: root.open ? 1 : 0
+                            Behavior on entered {
+                                enabled: !root.reducedMotion
+                                SequentialAnimation {
+                                    PauseAnimation { duration: root.open ? row.index * Theme.durStagger : 0 }
+                                    NumberAnimation { duration: Theme.durMed }
+                                }
+                            }
 
                             Rectangle {
                                 x: 6 * root.s; y: 3 * root.s

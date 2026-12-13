@@ -421,6 +421,7 @@ Item {
                 leftPadding: root.s(16); rightPadding: root.s(16)
                 topPadding: root.s(8); bottomPadding: root.s(8)
                 text: (root.showTrackList ? "CLOSE TRACKS // " : "LOCAL TRACKS // ") + String(root.trackCount).padStart(2, "0")
+                font.family: Theme.mono
                 focusPolicy: Qt.StrongFocus
                 Accessible.name: text
                 readonly property bool interactionActive: hovered || down || activeFocus
@@ -490,9 +491,9 @@ Item {
                 }
             }
         }
-        Rectangle { x: 0; y: 0; width: root.s(11); height: 1; color: Theme.a1 }
-        Rectangle { x: 0; y: 0; width: 1; height: root.s(11); color: Theme.a1 }
-        Rectangle { x: parent.width - width; y: parent.height - 1; width: root.s(11); height: 1; color: Theme.a1 }
+        Rectangle { x: 0; y: 0; width: root.s(11); height: 1; color: Theme.muted }
+        Rectangle { x: 0; y: 0; width: 1; height: root.s(11); color: Theme.muted }
+        Rectangle { x: parent.width - width; y: parent.height - 1; width: root.s(11); height: 1; color: Theme.muted }
         Rectangle { x: parent.width - 1; y: parent.height - height; width: 1; height: root.s(11); color: Theme.a1 }
         CurtainSurface {
             id: curtain

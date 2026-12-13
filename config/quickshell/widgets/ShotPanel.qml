@@ -130,14 +130,14 @@ Scope {
             width: 392 * root.s
             height: (36 + 200 + 52 + 3) * root.s
             color: root.paper
-            border.color: root.accent
+            border.color: Theme.line
             border.width: 1
 
             Text {
                 x: 16 * root.s; y: 12 * root.s
                 text: "SCREENSHOT"
                 font.family: Theme.mono; font.pixelSize: 11 * root.s
-                font.letterSpacing: 3 * root.s; color: root.accent
+                font.letterSpacing: 3 * root.s; color: Theme.fg
             }
             Text {
                 anchors { right: parent.right; rightMargin: 16 * root.s }

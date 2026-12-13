@@ -92,7 +92,7 @@ Item {
         anchors.fill: parent
         color: Theme.black
         opacity: overlay.requestedOpen ? 0.55 : 0
-        Behavior on opacity { NumberAnimation { duration: overlay.reducedMotion ? 0 : 260 } }
+        Behavior on opacity { NumberAnimation { duration: overlay.reducedMotion ? 0 : Theme.durMed } }
     }
     MouseArea {
         anchors.fill: parent
@@ -152,7 +152,7 @@ Item {
         SequentialAnimation {
             PauseAnimation { duration: Theme.durMed }
             NumberAnimation {
-                target: overlay; property: "exitOffset"; to: panelHost.width * 1.02; duration: 510
+                target: overlay; property: "exitOffset"; to: panelHost.width * 1.02; duration: Theme.durSlide
                 easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveCover
             }
         }

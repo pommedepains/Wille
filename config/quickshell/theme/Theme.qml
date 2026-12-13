@@ -33,6 +33,7 @@ QtObject {
   readonly property int durMed:    220   // rows, tiles, strips
   readonly property int durReveal: 340   // a curtain opening
   readonly property int durCover:  420   // a curtain closing
+  readonly property int durSlide:  510   // a panel sliding away behind its curtain
   readonly property int durStagger: 40   // the delay between one row and the next on opening
   readonly property var curveCover: [0.76, 0, 0.24, 1, 1, 1]   // the curtain's ease
 }

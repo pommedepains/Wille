@@ -36,7 +36,7 @@ Item {
         : overviewHeight
 
     Behavior on expansion { NumberAnimation { duration: view.reducedMotion ? 0 : Theme.durReveal; easing.type: Easing.InOutQuint } }
-    Behavior on spread { NumberAnimation { duration: view.reducedMotion ? 0 : 250; easing.type: Easing.InCirc } }
+    Behavior on spread { NumberAnimation { duration: view.reducedMotion ? 0 : Theme.durMed; easing.type: Easing.InCirc } }
     onExpandedChanged: if (expanded) refresh()
 
     function selectSub(key) {
@@ -209,9 +209,9 @@ Item {
                 }
                 Behavior on opacity { NumberAnimation { duration: view.reducedMotion ? 0 : Theme.durMed } }
             }
-            Behavior on x { NumberAnimation { duration: view.reducedMotion ? 0 : 480; easing.type: Easing.OutCubic } }
-            Behavior on y { NumberAnimation { duration: view.reducedMotion ? 0 : 480; easing.type: Easing.OutCubic } }
-            Behavior on width { NumberAnimation { duration: view.reducedMotion ? 0 : 480; easing.type: Easing.OutCubic } }
+            Behavior on x { NumberAnimation { duration: view.reducedMotion ? 0 : Theme.durSlide; easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: view.reducedMotion ? 0 : Theme.durSlide; easing.type: Easing.OutCubic } }
+            Behavior on width { NumberAnimation { duration: view.reducedMotion ? 0 : Theme.durSlide; easing.type: Easing.OutCubic } }
             Behavior on opacity { NumberAnimation { duration: view.reducedMotion ? 0 : Theme.durMed } }
         }
     }

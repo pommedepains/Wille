@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Shapes
+import Quickshell.Io
 import "../../theme"
 
 // Chamfered frame shared by the standby screen and the password prompt: a thin
-// cut-corner outline, two cyan accents, and three corner labels.
+// cut-corner outline, two bright rules, ruler marks along both sides, and corner labels
+// (the machine's name at the bottom right).
 Item {
     id: frame
     property string topLeft: "WILLE // NERV-C3"
@@ -12,6 +14,8 @@ Item {
     property color topRightColor: Theme.a1
 
     readonly property color cyan: Theme.a1
+    readonly property color rule: Theme.fg
+    property string host: ""
     readonly property color dim: Theme.dim
     readonly property color line: Theme.line
     readonly property string mono: "JetBrains Mono"
@@ -37,13 +41,26 @@ Item {
             PathLine { x: frame.inset + frame.cut; y: frame.inset }
         }
     }
+    // Ruler marks along the two sides, like the margin of a map: a long mark every fifth one.
+    Repeater {
+        model: Math.max(0, Math.floor((frame.height - 2 * (frame.inset + frame.cut)) / (24 * frame.unit)))
+        delegate: Item {
+            id: mark
+            required property int index
+            readonly property bool major: index % 5 === 0
+            readonly property real length: (major ? 12 : 6) * frame.unit
+            readonly property real at: frame.inset + frame.cut + index * 24 * frame.unit
+            Rectangle { x: frame.inset + 8 * frame.unit; y: mark.at; width: mark.length; height: 1; color: mark.major ? Theme.dim : Theme.line }
+            Rectangle { x: frame.width - frame.inset - 8 * frame.unit - mark.length; y: mark.at; width: mark.length; height: 1; color: mark.major ? Theme.dim : Theme.line }
+        }
+    }
     Rectangle {
         x: frame.inset + frame.cut; y: frame.inset - 1
-        width: 220 * frame.unit; height: 2; color: frame.cyan
+        width: 220 * frame.unit; height: 2; color: frame.rule
     }
     Rectangle {
         x: frame.width - frame.inset - frame.cut - width; y: frame.height - frame.inset - 1
-        width: 220 * frame.unit; height: 2; color: frame.cyan
+        width: 220 * frame.unit; height: 2; color: frame.rule
     }
 
     Text {
@@ -64,5 +81,18 @@ Item {
         text: frame.bottomLeft
         color: frame.dim
         font { family: frame.mono; pixelSize: frame.labelSize }
+    }
+    // The machine's name, at the bottom right.
+    Text {
+        x: frame.width - frame.inset - frame.cut - 12 * frame.unit - width
+        y: frame.height - frame.inset - 22 * frame.unit - height
+        text: frame.host
+        color: frame.dim
+        font { family: frame.mono; pixelSize: frame.labelSize; letterSpacing: 2 }
+    }
+    Process {
+        running: true
+        command: ["hostname"]
+        stdout: StdioCollector { onStreamFinished: frame.host = this.text.trim().toUpperCase() }
     }
 }

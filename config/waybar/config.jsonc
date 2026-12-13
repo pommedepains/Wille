@@ -41,17 +41,17 @@
   },
 
   "hyprland/window": {
-    "format": "<span foreground='#1ec8f0'>//</span> {title}",
+    "format": "<span foreground='#555c63'>//</span> {title}",
     "max-length": 32
   },
 
   "cpu": {
-    "format": "<span foreground='#e8e8e8'>CPU</span> <span weight='medium'>{usage}</span><span foreground='#e8e8e8'>%</span>",
+    "format": "<span foreground='#e8e8e8'>CPU</span> <span weight='medium'>{usage:>3}</span><span foreground='#e8e8e8'>%</span>",
     "interval": 3
   },
 
   "memory": {
-    "format": "<span foreground='#e8e8e8'>MEM</span> <span weight='medium'>{percentage}</span><span foreground='#e8e8e8'>%</span>",
+    "format": "<span foreground='#e8e8e8'>MEM</span> <span weight='medium'>{percentage:>3}</span><span foreground='#e8e8e8'>%</span>",
     "interval": 3
   },
 
@@ -65,14 +65,14 @@
   },
 
   "pulseaudio": {
-    "format": "VOL {volume}%",
+    "format": "VOL {volume:>3}%",
     "format-muted": "VOL --",
     "on-click": "qs ipc call ctrl toggle"
   },
 
   "battery": {
-    "format": "BAT {capacity}%",
-    "format-charging": "BAT {capacity}%+",
+    "format": "BAT {capacity:>3}%",
+    "format-charging": "BAT {capacity:>3}%+",
     "interval": 30,
     "states": {
       "warning": 20,
@@ -100,7 +100,7 @@
     "return-type": "json",
     "interval": "once",
     "signal": 9,
-    "format": "<span foreground='#1ec8f0' letter_spacing='2048' weight='medium'>{}</span>",
+    "format": "<span foreground='#e8e8e8' letter_spacing='2048' weight='medium'>{}</span>",
     "tooltip": false
   },
 

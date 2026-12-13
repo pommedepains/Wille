@@ -1,10 +1,13 @@
-/* Wille A: menu-matched rail, with a plain background. */
+/* Wille: a console rail. Greys carry the hierarchy; cyan marks only what is active or under the
+   pointer, orange only what needs attention. The blocks are bevelled: each one is a flat surface
+   whose four corners are cut in the colour of the bar (see "Bevelled blocks" below). */
 @define-color wille_bg #0a0a0a;
 @define-color wille_accent #1ec8f0;
 @define-color wille_text #e8e8e8;
 @define-color wille_muted #969ca2;
-@define-color wille_line rgba(30, 200, 240, 0.27);
-@define-color wille_stat_line rgba(30, 200, 240, 0.65);
+@define-color wille_surface #151515;
+@define-color wille_line #262627;
+@define-color wille_dim #555c63;
 @define-color wille_alert #ff8a1f;
 
 * {
@@ -23,7 +26,7 @@
 window#waybar {
   background-color: @wille_bg;
   background-image: none;
-  border-bottom: 1px solid alpha(@wille_accent, 0.4);
+  border-bottom: 1px solid @wille_line;
   color: @wille_text;
 }
 
@@ -36,7 +39,7 @@ window#waybar {
 }
 
 #workspaces button:hover {
-  background-color: rgba(30, 200, 240, 0.13);
+  background-color: @wille_surface;
   color: @wille_text;
 }
 
@@ -45,15 +48,20 @@ window#waybar {
   min-width: 30px;
   padding-left: 16px;
   background-color: @wille_accent;
-  background-image: url("assets/workspace-marker.svg");
+  background-image:
+    url("assets/workspace-marker.svg"),
+    linear-gradient(135deg, @wille_bg 4px, transparent 4px),
+    linear-gradient(225deg, @wille_bg 4px, transparent 4px),
+    linear-gradient(315deg, @wille_bg 4px, transparent 4px),
+    linear-gradient(45deg, @wille_bg 4px, transparent 4px);
   background-repeat: no-repeat;
-  background-size: 9px 9px;
-  background-position: 7px center;
+  background-size: 9px 9px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-position: 7px center, 0 0, 0 0, 0 0, 0 0;
   color: @wille_bg;
 }
 
 #workspaces button.urgent:not(.active) {
-  color: @wille_accent;
+  color: @wille_alert;
 }
 
 #window {
@@ -66,7 +74,7 @@ window#waybar {
   padding: 0 18px;
 }
 
-/* Two opposing L corners per reading, not a background grid. */
+/* Readings: a flat surface block with bevelled corners. */
 #cpu,
 #memory,
 #network,
@@ -76,14 +84,23 @@ window#waybar {
   font-weight: 500;
   padding: 0 12px;
   margin: 6px 4px;
+  background-color: @wille_surface;
+}
+
+/* Bevelled blocks: four corner triangles in the colour of the bar, laid over each block's fill.
+   If a GTK version refuses the gradients the blocks stay square; nothing else changes. */
+#cpu,
+#memory,
+#network,
+#pulseaudio,
+#battery,
+#clock,
+#custom-alert {
   background-image:
-    linear-gradient(@wille_stat_line, @wille_stat_line),
-    linear-gradient(@wille_stat_line, @wille_stat_line),
-    linear-gradient(@wille_stat_line, @wille_stat_line),
-    linear-gradient(@wille_stat_line, @wille_stat_line);
-  background-size: 5px 1px, 1px 5px, 5px 1px, 1px 5px;
-  background-position: left top, left top, right bottom, right bottom;
-  background-repeat: no-repeat;
+    linear-gradient(135deg, @wille_bg 4px, transparent 4px),
+    linear-gradient(225deg, @wille_bg 4px, transparent 4px),
+    linear-gradient(315deg, @wille_bg 4px, transparent 4px),
+    linear-gradient(45deg, @wille_bg 4px, transparent 4px);
 }
 
 #pulseaudio,
@@ -97,9 +114,12 @@ window#waybar {
   background-color: @wille_accent;
 }
 
-#pulseaudio.muted,
+#pulseaudio.muted {
+  color: @wille_dim;
+}
+
 #network.disconnected {
-  color: @wille_accent;
+  color: @wille_alert;
 }
 
 #pulseaudio.muted:hover {
@@ -122,8 +142,7 @@ window#waybar {
   font-weight: 500;
   letter-spacing: 1px;
   color: @wille_bg;
-  background-color: @wille_accent;
-  background-image: none;
+  background-color: @wille_text;
 }
 
 #custom-settings,
@@ -132,7 +151,7 @@ window#waybar {
   font-family: "JetBrainsMono Nerd Font", monospace;
   font-size: 14px;
   min-width: 38px;
-  color: @wille_accent;
+  color: @wille_muted;
 }
 
 #custom-settings:hover,
@@ -153,6 +172,7 @@ tooltip label {
 
 /* Readiness state: hidden while nominal, orange when something needs attention. */
 #custom-alert {
+  min-width: 0;
   padding: 0 12px;
   margin: 6px 4px;
   font-weight: 500;
@@ -161,7 +181,7 @@ tooltip label {
 
 #custom-alert.advisory {
   color: @wille_alert;
-  border: 1px solid @wille_alert;
+  background-color: @wille_surface;
 }
 
 #custom-alert.alert {

@@ -152,7 +152,7 @@ Item {
             clip: true
             color: root.paper
             border.width: 1
-            border.color: Qt.alpha(root.accent, 0.55)
+            border.color: Theme.line
 
             Column {
                 id: body
@@ -216,7 +216,7 @@ Item {
             objectName: "dockBar"
             color: root.paper
             border.width: 1
-            border.color: Qt.alpha(root.accent, 0.55)
+            border.color: Theme.line
             width:  strip.implicitWidth + 2 * root.pad
             height: strip.implicitHeight + 2 * root.pad
             x: root.horizontal ? (zone.width - width) / 2
@@ -290,7 +290,7 @@ Item {
                             anchors.fill: parent
                             color: tile.lit ? root.accent : "transparent"
                             border.width: 1
-                            border.color: tile.lit ? root.accent : Qt.alpha(root.accent, tile.closed ? 0.14 : 0.3)
+                            border.color: tile.lit ? root.accent : Theme.line
                         }
 
                         // A kept application carries the corner marks of the strip.
