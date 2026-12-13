@@ -98,3 +98,6 @@ kdeconnect
 
 # ─── Power profile (Control Center) ────────────────────
 power-profiles-daemon
+
+# ─── Status bar: pending updates (checkupdates) ──
+pacman-contrib

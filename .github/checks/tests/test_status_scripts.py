@@ -54,9 +54,11 @@ class AlertScriptTests(unittest.TestCase):
         (bat / "capacity").write_text(f"{capacity}\n", encoding="utf-8")
         (bat / "status").write_text(f"{status}\n", encoding="utf-8")
 
-    def run_alert(self) -> dict:
+    def run_alert(self, updates_cmd: str = "") -> dict:
         env = os.environ.copy()
         env.update(
+            WILLE_ALERT_UPDATES_FILE=str(self.root / "updates"),
+            WILLE_ALERT_UPDATES_CMD=updates_cmd,
             WILLE_ALERT_POWER_DIR=str(self.power),
             WILLE_ALERT_SYSTEMCTL=str(self.systemctl),
             WILLE_ALERT_DF=str(self.df),
@@ -80,9 +82,9 @@ class AlertScriptTests(unittest.TestCase):
         self.write_health("boot-A", "alert\tWAYBAR NOT RUNNING", "advisory\tIDLE DAEMON x2")
         out = self.run_alert()
         self.assertEqual(out["class"], "alert")
-        self.assertEqual(out["text"], "ALERT // 2")
-        self.assertIn("ALERT: HEALTH WAYBAR NOT RUNNING", out["tooltip"])
-        self.assertIn("ADVISORY: HEALTH IDLE DAEMON x2", out["tooltip"])
+        self.assertEqual(out["text"], "FLASH // 2")
+        self.assertIn("FLASH: HEALTH WAYBAR NOT RUNNING", out["tooltip"])
+        self.assertIn("PRIORITY: HEALTH IDLE DAEMON x2", out["tooltip"])
 
     def test_health_findings_of_an_earlier_boot_are_ignored(self) -> None:
         self.write_health("boot-OLD", "alert\tWAYBAR NOT RUNNING")
@@ -92,11 +94,41 @@ class AlertScriptTests(unittest.TestCase):
         self.write_health("boot-A")
         self.assertEqual(self.run_alert()["class"], "nominal")
 
+    def test_pending_updates_are_an_advisory_from_twenty_five(self) -> None:
+        (self.root / "updates").write_text("24\n", encoding="utf-8")
+        self.assertEqual(self.run_alert()["text"], "")
+        (self.root / "updates").write_text("40\n", encoding="utf-8")
+        out = self.run_alert()
+        self.assertEqual((out["class"], out["text"]), ("advisory", "PRIORITY // 1"))
+        self.assertIn("PRIORITY: UPDATES 40 PENDING", out["tooltip"])
+
+    def test_a_damaged_updates_cache_is_ignored(self) -> None:
+        (self.root / "updates").write_text("many\n", encoding="utf-8")
+        self.assertEqual(self.run_alert()["text"], "")
+
+    def test_the_updates_are_counted_in_the_background_and_kept(self) -> None:
+        counter = self.fake("fake-checkupdates", "i=0; while [ $i -lt 30 ]; do echo pkg$i; i=$((i+1)); done\n")
+        first = self.run_alert(str(counter))
+        self.assertEqual(first["text"], "")                 # the bar does not wait for the count
+        for _ in range(50):
+            if (self.root / "updates").exists():
+                break
+            time.sleep(0.1)
+        self.assertEqual((self.root / "updates").read_text(encoding="utf-8").strip(), "30")
+        self.assertFalse((self.root / "updates.lock").exists())
+        self.assertEqual(self.run_alert(str(counter))["text"], "PRIORITY // 1")
+
+    def test_the_alert_class_carries_the_flash_precedence(self) -> None:
+        self.set_failed(["foo.service"])
+        out = self.run_alert()
+        self.assertEqual((out["class"], out["text"]), ("alert", "FLASH // 1"))
+        self.assertIn("FLASH: FAILED UNIT foo.service", out["tooltip"])
+
     def test_failed_units_raise_an_alert_and_are_listed(self) -> None:
         self.set_failed(["foo.service"], ["bar.service"])
         out = self.run_alert()
         self.assertEqual(out["class"], "alert")
-        self.assertEqual(out["text"], "ALERT // 2")
+        self.assertEqual(out["text"], "FLASH // 2")
         self.assertIn("FAILED UNIT foo.service", out["tooltip"])
         self.assertIn("FAILED UNIT bar.service", out["tooltip"])
 
@@ -113,7 +145,7 @@ class AlertScriptTests(unittest.TestCase):
     def test_disk_thresholds(self) -> None:
         self.set_disk(92)
         out = self.run_alert()
-        self.assertEqual((out["class"], out["text"]), ("advisory", "ADVISORY // 1"))
+        self.assertEqual((out["class"], out["text"]), ("advisory", "PRIORITY // 1"))
         self.set_disk(96)
         self.assertEqual(self.run_alert()["class"], "alert")
 
@@ -121,9 +153,9 @@ class AlertScriptTests(unittest.TestCase):
         self.set_disk(92)
         self.set_failed(["x.service"])
         out = self.run_alert()
-        self.assertEqual((out["class"], out["text"]), ("alert", "ALERT // 2"))
-        self.assertTrue(out["tooltip"].startswith("ALERT:"))
-        self.assertIn("ADVISORY: ROOT DISK 92%", out["tooltip"])
+        self.assertEqual((out["class"], out["text"]), ("alert", "FLASH // 2"))
+        self.assertTrue(out["tooltip"].startswith("FLASH:"))
+        self.assertIn("PRIORITY: ROOT DISK 92%", out["tooltip"])
 
     def test_unit_names_with_backslashes_still_produce_valid_json(self) -> None:
         self.set_failed(["dev-disk-by\\\\x2duuid.device"])

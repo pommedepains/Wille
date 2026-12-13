@@ -3,9 +3,14 @@
 #   nominal   nothing is printed, so Waybar hides the module
 #   advisory  something is degrading
 #   alert     something needs action now
+# What it watches: failed units (system and user), a discharging battery, the root disk, the
+# findings of the start-up health check, and the number of pending updates.
+# The text uses the precedence of the rest of the desktop: PRIORITY for an advisory (cyan),
+# FLASH for an alert (orange).
 # Output is one Waybar JSON object. The inputs can be redirected for tests:
 #   WILLE_ALERT_POWER_DIR, WILLE_ALERT_SYSTEMCTL, WILLE_ALERT_DF,
-#   WILLE_HEALTH_FILE, WILLE_BOOT_ID_FILE
+#   WILLE_HEALTH_FILE, WILLE_BOOT_ID_FILE, WILLE_ALERT_UPDATES_FILE,
+#   WILLE_ALERT_UPDATES_CMD (the command that counts them; empty turns the refresh off)
 set -u
 
 power_dir=${WILLE_ALERT_POWER_DIR:-/sys/class/power_supply}
@@ -64,6 +69,32 @@ if [[ -r $health_file ]]; then
     done <"$health_file"
 fi
 
+# Pending updates. The count is kept in a small cache, refreshed in the background at most once
+# an hour with checkupdates (package pacman-contrib), so the bar never waits for the network.
+updates_file=${WILLE_ALERT_UPDATES_FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/wille/updates}
+updates_cmd=${WILLE_ALERT_UPDATES_CMD-checkupdates}
+if [[ -n $updates_cmd ]] && command -v "${updates_cmd%% *}" >/dev/null 2>&1; then
+    if [[ ! -e $updates_file || -n $(find "$updates_file" -mmin +60 2>/dev/null) ]]; then
+        mkdir -p "$(dirname "$updates_file")" 2>/dev/null
+        if mkdir "$updates_file.lock" 2>/dev/null; then
+            (
+                # shellcheck disable=SC2086
+                count=$($updates_cmd 2>/dev/null | wc -l)
+                printf '%s\n' "$count" >"$updates_file.tmp" && mv "$updates_file.tmp" "$updates_file"
+                rmdir "$updates_file.lock"
+            ) >/dev/null 2>&1 &
+        elif [[ -n $(find "$updates_file.lock" -mmin +10 2>/dev/null) ]]; then
+            rmdir "$updates_file.lock" 2>/dev/null     # a refresh that never finished
+        fi
+    fi
+fi
+if [[ -r $updates_file ]]; then
+    read -r pending _ <"$updates_file"
+    if [[ ${pending:-} =~ ^[0-9]+$ ]] && (( pending >= 25 )); then
+        advisories+=("UPDATES ${pending} PENDING")
+    fi
+fi
+
 json_escape() {
     local s=$1
     s=${s//\\/\\\\}
@@ -79,18 +110,18 @@ fi
 
 if (( ${#alerts[@]} > 0 )); then
     class=alert
-    text="ALERT // ${total}"
+    text="FLASH // ${total}"
 else
     class=advisory
-    text="ADVISORY // ${total}"
+    text="PRIORITY // ${total}"
 fi
 
 tooltip=""
 for item in "${alerts[@]}"; do
-    tooltip+="ALERT: $(json_escape "$item")\n"
+    tooltip+="FLASH: $(json_escape "$item")\n"
 done
 for item in "${advisories[@]}"; do
-    tooltip+="ADVISORY: $(json_escape "$item")\n"
+    tooltip+="PRIORITY: $(json_escape "$item")\n"
 done
 tooltip=${tooltip%\\n}
 

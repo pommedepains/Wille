@@ -373,7 +373,7 @@ the readiness indicator below.
 ## Readiness indicator
 
 A module at the right end of the status bar stays hidden while everything is
-nominal. It appears as `ADVISORY // n` (orange outline) or `ALERT // n` (solid
+nominal. It appears as `PRIORITY // n` (cyan text) or `FLASH // n` (solid
 orange) when:
 
 | Condition | Advisory | Alert |
@@ -381,8 +381,11 @@ orange) when:
 | Failed systemd units, system or user | | any |
 | Discharging battery | 20% or less | 10% or less |
 | Root filesystem usage | 90% or more | 95% or more |
+| Pending updates (`checkupdates`) | 25 or more | |
 
-Hover it for the list. It refreshes every 10 seconds.
+Hover it for the list; a click opens the Control Center. It refreshes every 10 seconds. The
+updates are counted in the background at most once an hour and kept in
+`~/.local/state/wille/updates`, so the bar never waits for the network.
 `config/quickshell/scripts/wille-alert.sh` prints the Waybar JSON, so you can
 run it by hand.
 

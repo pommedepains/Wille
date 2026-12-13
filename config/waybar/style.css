@@ -180,7 +180,7 @@ tooltip label {
 }
 
 #custom-alert.advisory {
-  color: @wille_alert;
+  color: @wille_accent;
   background-color: @wille_surface;
 }
 
