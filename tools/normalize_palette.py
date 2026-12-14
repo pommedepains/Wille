@@ -44,8 +44,14 @@ def luma(rgb: str) -> float:
     return 0.299 * r + 0.587 * g + 0.114 * b
 
 
+LIGHT_VALUES = {value[1:] for value in LIGHT.values()}
+
+
 def snap(rgb: str) -> str:
-    """The palette colour (without #) that a colour belongs to; unknown hues stay as they are."""
+    """The palette colour (without #) that a colour belongs to; unknown hues stay as they are.
+    A value of the light palette is on the palette too."""
+    if rgb.lower() in LIGHT_VALUES:
+        return rgb.lower()
     r, g, b = (int(rgb[i:i + 2], 16) / 255 for i in (0, 2, 4))
     hue, light, sat = colorsys.rgb_to_hls(r, g, b)
     degrees = hue * 360

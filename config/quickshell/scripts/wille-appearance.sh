@@ -16,13 +16,15 @@
 #     read the file and not the portal.
 #   - the colours of Wille itself: dark or light is written to $XDG_STATE_HOME/wille/appearance
 #     (Theme.qml follows that file live) and the Waybar palette is swapped (Waybar reloads its
-#     style). LIGHT makes the interface white; DARK and SYSTEM keep it dark.
+#     style), the Kitty colours (wille-colors.conf, Kitty reloads on SIGUSR1) and the Hyprland
+#     borders (hyprland.lua reads the same file; Hyprland is reloaded when the choice changes).
+#     LIGHT makes the interface white; DARK and SYSTEM keep it dark.
 # "system" restores the neutral value (default) and removes the line it wrote, then stops
 # touching anything.
 #
 # Environment (tests): WILLE_GTK_DIR=dir    replaces ~/.config for the settings.ini files and Waybar
 #                      WILLE_STATE_DIR=dir  replaces $XDG_STATE_HOME/wille
-#                      WILLE_NO_RELOAD=1    do not signal Waybar
+#                      WILLE_NO_RELOAD=1    do not signal Waybar, Kitty or Hyprland
 set -u
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
@@ -54,18 +56,35 @@ write_ini() {
     rm -f -- "$tmp"
 }
 
-# Wille's own colours: the state file for the shell, the palette for Waybar.
+# Copy colours/palette-MODE over colours/palette (the file a program includes); true when it changed.
+swap_palette() {
+    local dir="$1" base="$2" ext="$3" mode="$4"
+    [[ -f "$dir/$base-$mode.$ext" ]] || return 1
+    cmp -s -- "$dir/$base-$mode.$ext" "$dir/$base.$ext" 2>/dev/null && return 1
+    cp -f -- "$dir/$base-$mode.$ext" "$dir/$base.$ext" || return 1
+}
+
+# Wille's own colours: the state file for the shell and Hyprland, the palette for Waybar and Kitty.
 apply_interface() {
-    local mode=dark state_dir="${WILLE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/wille}" tmp bar="$config_dir/waybar"
+    local mode=dark state_dir="${WILLE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/wille}" tmp changed=false
     [[ "$choice" == light ]] && mode=light
     mkdir -p -- "$state_dir" || return 0
     tmp=$(mktemp "$state_dir/appearance.XXXXXX") || return 0
     printf '%s\n' "$mode" >"$tmp"
-    if cmp -s -- "$tmp" "$state_dir/appearance" 2>/dev/null; then rm -f -- "$tmp"; else mv -f -- "$tmp" "$state_dir/appearance"; fi
-    [[ -f "$bar/palette-$mode.css" ]] || return 0
-    cmp -s -- "$bar/palette-$mode.css" "$bar/palette.css" 2>/dev/null && return 0
-    cp -f -- "$bar/palette-$mode.css" "$bar/palette.css" || return 0
-    [[ "${WILLE_NO_RELOAD:-}" == 1 ]] || pkill -SIGUSR2 -x waybar >/dev/null 2>&1 || true
+    if cmp -s -- "$tmp" "$state_dir/appearance" 2>/dev/null; then
+        rm -f -- "$tmp"
+    else
+        mv -f -- "$tmp" "$state_dir/appearance"
+        changed=true
+    fi
+    local bar=false term=false
+    swap_palette "$config_dir/waybar" palette css "$mode" && bar=true
+    swap_palette "$config_dir/kitty" wille-colors conf "$mode" && term=true
+    [[ "${WILLE_NO_RELOAD:-}" == 1 ]] && return 0
+    ! $bar || pkill -SIGUSR2 -x waybar >/dev/null 2>&1 || true
+    ! $term || pkill -SIGUSR1 -x kitty >/dev/null 2>&1 || true
+    # Hyprland reads the colour of its borders when its configuration loads.
+    if $changed && command -v hyprctl >/dev/null 2>&1; then timeout 3 hyprctl reload >/dev/null 2>&1 || true; fi
 }
 
 apply() {

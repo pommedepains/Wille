@@ -39,6 +39,10 @@ class AppearanceTests(unittest.TestCase):
         self.bar.mkdir(parents=True)
         for name in ("palette", "palette-dark", "palette-light"):
             (self.bar / f"{name}.css").write_text((REPO_ROOT / "config/waybar" / f"{name}.css").read_text())
+        self.kitty = self.gtk / "kitty"
+        self.kitty.mkdir()
+        for name in ("wille-colors", "wille-colors-dark", "wille-colors-light"):
+            (self.kitty / f"{name}.conf").write_text((REPO_ROOT / "config/kitty" / f"{name}.conf").read_text())
 
     def run_script(self, *args: object) -> subprocess.CompletedProcess[str]:
         return subprocess.run([str(a) for a in args], env=self.env, capture_output=True,
@@ -71,6 +75,41 @@ class AppearanceTests(unittest.TestCase):
         self.run_script(SETTINGS, "--set", "color-scheme", "light")
         self.assertEqual(self.state(), "light")
         self.assertEqual((self.bar / "palette.css").read_text(), before)
+
+    def test_kitty_gets_the_same_colours(self) -> None:
+        self.run_script(SETTINGS, "--set", "color-scheme", "light")
+        light = (self.kitty / "wille-colors.conf").read_text()
+        self.assertEqual(light, (self.kitty / "wille-colors-light.conf").read_text())
+        self.assertIn("background            #f2f2f2", light)
+        self.run_script(SETTINGS, "--set", "color-scheme", "dark")
+        self.assertEqual((self.kitty / "wille-colors.conf").read_text(), (self.kitty / "wille-colors-dark.conf").read_text())
+
+    def test_the_programs_are_told_once_and_only_when_something_changed(self) -> None:
+        signals = self.root / "signals"
+        (self.bin / "pkill").write_text(f'#!/bin/sh\necho "pkill $@" >> {signals}\n')
+        (self.bin / "hyprctl").write_text(f'#!/bin/sh\necho "hyprctl $@" >> {signals}\n')
+        for name in ("pkill", "hyprctl"):
+            (self.bin / name).chmod(0o755)
+        env = {k: v for k, v in self.env.items() if k != "WILLE_NO_RELOAD"}
+        run = lambda: subprocess.run([str(APPEARANCE), "--apply"], env=env, capture_output=True, text=True, timeout=30)
+        subprocess.run([str(SETTINGS), "--set", "color-scheme", "light"], env={**env, "WILLE_NO_RELOAD": "1"}, capture_output=True, timeout=30)
+        signals.unlink(missing_ok=True)
+        (self.bar / "palette.css").write_text((self.bar / "palette-dark.css").read_text())
+        (self.kitty / "wille-colors.conf").write_text((self.kitty / "wille-colors-dark.conf").read_text())
+        (self.root / "state" / "appearance").write_text("dark\n")
+        run()
+        first = signals.read_text()
+        self.assertIn("pkill -SIGUSR2 -x waybar", first)
+        self.assertIn("pkill -SIGUSR1 -x kitty", first)
+        self.assertIn("hyprctl reload", first)
+        signals.unlink()
+        run()                                  # nothing changed: nobody is disturbed
+        self.assertFalse(signals.exists())
+
+    def test_hyprland_borders_follow_the_state_file(self) -> None:
+        lua = (REPO_ROOT / "config/hypr/hyprland.lua").read_text()
+        self.assertIn('wille/appearance", "r"', lua)
+        self.assertIn('light_interface and "rgba(0a7d9aff)" or "rgba(1ec8f0ff)"', lua)
 
     def test_theme_follows_the_state_file_and_the_lock_stays_dark(self) -> None:
         theme = (REPO_ROOT / "config/quickshell/theme/Theme.qml").read_text()

@@ -990,7 +990,13 @@ deploy_configs() {
         fi
         log "Installing config: $name"
         case "$name" in
-            kitty)     install -Dm644 "$src" "$dest/kitty.conf" ;;
+            kitty)
+                install -Dm644 "$src" "$dest/kitty.conf"
+                # The colours: both versions, and the one in use (dark until the colour scheme says otherwise).
+                install -Dm644 "$CLONE_DIR/config/kitty/wille-colors-dark.conf" "$dest/wille-colors-dark.conf"
+                install -Dm644 "$CLONE_DIR/config/kitty/wille-colors-light.conf" "$dest/wille-colors-light.conf"
+                install -Dm644 "$CLONE_DIR/config/kitty/wille-colors-dark.conf" "$dest/wille-colors.conf"
+                ;;
             fastfetch) install -Dm644 "$src" "$dest/config.jsonc" ;;
             btop)
                 install -Dm644 "$src" "$dest/btop.conf"

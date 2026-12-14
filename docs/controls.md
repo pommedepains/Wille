@@ -570,7 +570,7 @@ puts the neutral value back and touches nothing afterwards. The choice is applie
 each login by `scripts/wille-appearance.sh`. The installer lists `xdg-desktop-portal-gtk`
 and `gnome-themes-extra` for this. A program that does its own theming (some Qt and KDE
 applications without the portal) can ignore it; in that case set its own theme once.
-With LIGHT, Wille's own panels and Waybar turn white too, live (see docs/style.md, "The white interface"); the lock screen, the login screen and Kitty stay dark.
+With LIGHT, Wille's own panels and Waybar turn white too, live (see docs/style.md, "The white interface"); the lock screen and the login screen stay dark. Kitty and the window borders turn white too.
 
 ## Application menu (SUPER)
 

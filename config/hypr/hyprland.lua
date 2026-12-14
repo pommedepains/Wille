@@ -48,6 +48,23 @@ local function saved_keyboard_layout()
     return "us"
 end
 
+-- The interface colour chosen in the settings (Color scheme: LIGHT): wille-appearance.sh writes
+-- "light" or "dark" there, and reloads this file when it changes.
+local function interface_is_light()
+    local state_home = os.getenv("XDG_STATE_HOME")
+    if not state_home or state_home == "" then
+        state_home = home .. "/.local/state"
+    end
+    local file = io.open(state_home .. "/wille/appearance", "r")
+    if not file then
+        return false
+    end
+    local value = file:read("l")
+    file:close()
+    return value == "light"
+end
+local light_interface = interface_is_light()
+
 -- A value from the user's own settings file, ~/.config/wille/wille.conf (see
 -- wille-settings.sh): "key = value" lines, "#" starts a comment. The installer never
 -- replaces that file, so these choices survive updates. nil when the key is not set.
@@ -165,8 +182,8 @@ hl.config({
         gaps_out = 8,
         border_size = 1,
         col = {
-            active_border = "rgba(1ec8f0ff)",
-            inactive_border = "rgba(151515aa)",
+            active_border = light_interface and "rgba(0a7d9aff)" or "rgba(1ec8f0ff)",
+            inactive_border = light_interface and "rgba(cfcfd0aa)" or "rgba(151515aa)",
         },
         layout = "dwindle",
     },

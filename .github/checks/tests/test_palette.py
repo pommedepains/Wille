@@ -50,6 +50,17 @@ class PaletteTests(unittest.TestCase):
         # Light ink on a dark accent, as on the dark side: the accent fill must carry bg-coloured text.
         self.assertGreaterEqual(contrast(normalize.LIGHT["bg"], normalize.LIGHT["a1"]), 4.0)
 
+    def test_the_kitty_palettes_use_only_palette_colours(self) -> None:
+        for version, palette in (("dark", normalize.PALETTE), ("light", normalize.LIGHT)):
+            text = (REPO_ROOT / f"config/kitty/wille-colors-{version}.conf").read_text(encoding="utf-8")
+            used = set(re.findall(r"#[0-9a-f]{6}", text))
+            self.assertTrue(used, version)
+            self.assertLessEqual(used, set(palette.values()), version)
+        installer = (REPO_ROOT / "install.sh").read_text(encoding="utf-8")
+        for name in ("wille-colors-dark.conf", "wille-colors-light.conf"):
+            self.assertIn(name, installer)
+        self.assertIn("include wille-colors.conf", (REPO_ROOT / "config/kitty/kitty.conf").read_text(encoding="utf-8"))
+
     def test_the_waybar_light_palette_matches(self) -> None:
         css = (REPO_ROOT / "config/waybar/palette-light.css").read_text(encoding="utf-8")
         names = {"wille_bg": "bg", "wille_accent": "a1", "wille_text": "fg", "wille_muted": "muted",

@@ -39,10 +39,13 @@ reads well in the other.
 | `dim` | `#8a9096` | `alert` | `#c25a00` |
 
 The lock screen stays black on purpose: it is a resting screen, and a white one would light up
-a dark room. The login screen (SDDM), Kitty and the window borders keep their dark colours.
+a dark room. The login screen (SDDM) keeps its dark colours. Kitty and the window borders turn
+white with the rest.
 Mechanics: `wille-appearance.sh --apply` writes `dark` or `light` to
-`~/.local/state/wille/appearance` (Theme.qml watches it) and copies `palette-dark.css` or
-`palette-light.css` over Waybar's `palette.css`. In QML, write colours as `Theme.<name>` and
+`~/.local/state/wille/appearance` (Theme.qml watches it; `hyprland.lua` reads it for the borders
+and Hyprland is reloaded when the choice changes), copies `palette-dark.css` or
+`palette-light.css` over Waybar's `palette.css`, and `wille-colors-dark.conf` or
+`wille-colors-light.conf` over Kitty's `wille-colors.conf` (Kitty reloads on a signal). In QML, write colours as `Theme.<name>` and
 transparencies as `Qt.alpha(Theme.<name>, a)`, never as `Qt.rgba` of fixed numbers.
 
 To add a colour, add it to the palette first (Theme.qml, both versions, and the tool, then these tables), and
