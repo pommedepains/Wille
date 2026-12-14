@@ -39,3 +39,4 @@ powerprofilesctl | power-profiles-daemon | optional
 kdeconnect-cli | kdeconnect | optional
 pw-play | pipewire | optional
 checkupdates | pacman-contrib | optional
+tesseract | tesseract | optional

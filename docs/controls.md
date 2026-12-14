@@ -23,6 +23,7 @@
 | `ALT + 1`, `2`, `3`... | Switch workspace |
 | `Print`, `ALT + SHIFT + S` | Screenshot of an area you draw (see "Screenshots") |
 | `SHIFT + Print` | Screenshot of the whole screen |
+| `CTRL + Print` | Read the text in an area you draw and copy it (see "Screenshots") |
 
 ## Control Center
 
@@ -427,7 +428,25 @@ date and time), OPEN (saves it, then opens it in your image viewer) and DISCARD.
 does not take the keyboard; click a button. If you ignore it, the picture is saved after 12
 seconds, so a screenshot is never lost. A second screenshot before the first was chosen saves
 the first. Without the shell running, the picture is saved at once and a notification says
-where. From a terminal: `scripts/wille-shot.sh region|screen`.
+where. From a terminal: `scripts/wille-shot.sh region|screen|text`.
+
+### Choosing the area
+
+The screen freezes and the pointer becomes a cross: a thin line on each axis follows it, with
+its position (`X 1204  Y  633`) beside it. While you drag, the label shows the size
+(`W  640  H  360`) and everything outside the rectangle is dimmed. Release to take it.
+`Tab` switches between REGION (a picture) and TEXT (read the text); `R` and `T` pick one
+directly; `Esc` or a right click cancels. The frozen picture is the screen as it was when you
+pressed the key, so a moving video can be captured exactly. Without the shell running,
+`slurp` draws the rectangle instead, without the lines.
+
+### Text capture
+
+`CTRL + Print`, or `Tab` in the area chooser, reads the text in the rectangle with
+`tesseract` and copies it to the clipboard; a notification shows the first characters, or
+says `No text found`. Languages are English and French by default (`WILLE_OCR_LANGS=eng+fra`;
+add the matching `tesseract-data-*` package for another). Light text on a dark ground is
+turned round before reading. The picture itself is not kept.
 
 ## Power menu
 

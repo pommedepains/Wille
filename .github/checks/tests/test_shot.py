@@ -1,6 +1,7 @@
 """scripts/wille-shot.sh: a screenshot you can copy, save or open afterwards."""
 from __future__ import annotations
 
+import shutil
 import subprocess
 import tempfile
 import time
@@ -17,6 +18,7 @@ class ShotTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory(prefix="wille-shot-")
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
+        self.extra_env: dict[str, str] = {}
         self.bin = self.root / "bin"
         self.bin.mkdir()
         self.calls = self.root / "calls"
@@ -27,7 +29,11 @@ class ShotTests(unittest.TestCase):
         self.fake("wl-copy", f'cat > {self.root}/clipboard')
         self.fake("xdg-open", 'echo "xdg-open $@" >> ' + str(self.calls))
         self.fake("notify-send", 'echo "notify $@" >> ' + str(self.calls))
-        self.fake("qs", 'echo "qs $@" >> ' + str(self.calls))
+        # The panel answers; the area overlay is not loaded unless a test says so.
+        self.fake("qs", 'echo "qs $@" >> ' + str(self.calls) + '\ncase "$3" in shotselect) exit 1 ;; esac')
+        self.fake("hyprctl", 'echo \'[{"name":"DP-1","focused":false},{"name":"eDP-1","focused":true}]\'')
+        self.fake("tesseract", 'case "$1" in --list-langs) printf "List of available languages (2):\\neng\\nfra\\n" ;; '
+                  '*) echo "tesseract $@" >> ' + str(self.calls) + '; printf "Hello world\\n\\n" ;; esac')
 
     def fake(self, name: str, body: str) -> None:
         path = self.bin / name
@@ -36,7 +42,7 @@ class ShotTests(unittest.TestCase):
 
     def run_shot(self, *args: str) -> subprocess.CompletedProcess[str]:
         env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root),
-               "WILLE_SHOT_DIR": str(self.saved), "WILLE_SHOT_TMP": str(self.waiting)}
+               "WILLE_SHOT_DIR": str(self.saved), "WILLE_SHOT_TMP": str(self.waiting), **self.extra_env}
         return subprocess.run([str(SHOT), *args], env=env, text=True, capture_output=True, timeout=30)
 
     def log(self) -> str:
@@ -66,7 +72,7 @@ class ShotTests(unittest.TestCase):
         self.fake("slurp", "exit 1")
         self.assertEqual(self.run_shot("region").returncode, 0)
         self.assertEqual(self.waiting_files(), [])
-        self.assertNotIn("qs ", self.log())
+        self.assertNotIn("ipc call shot show", self.log())
 
     def test_copy_fills_the_clipboard_and_drops_the_file(self) -> None:
         self.run_shot("region")
@@ -121,6 +127,130 @@ class ShotTests(unittest.TestCase):
         self.assertIn("grim is not installed", self.log())
         self.assertEqual(self.run_shot("--frobnicate").returncode, 2)
 
+    # ── the area overlay ──────────────────────────────────────────────
+
+    def overlay_up(self) -> None:
+        self.fake("qs", 'echo "qs $@" >> ' + str(self.calls))
+        self.fake("grim", 'echo "grim $@" >> ' + str(self.calls) + '; for last; do :; done; printf FROZEN > "$last"')
+
+    def frozen_file(self) -> Path:
+        files = sorted(self.waiting.glob("wille-frozen-*.png"))
+        self.assertEqual(len(files), 1, files)
+        return files[0]
+
+    def test_region_freezes_the_focused_monitor_and_asks_the_overlay(self) -> None:
+        self.overlay_up()
+        done = self.run_shot("region")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        frozen = self.frozen_file()
+        self.assertIn(f"grim -o eDP-1 {frozen}", self.log())
+        self.assertIn(f"qs ipc call shotselect show {frozen} region eDP-1", self.log())
+        self.assertNotIn("ipc call shot show", self.log())    # nothing to offer before a choice
+
+    def test_text_mode_starts_the_same_overlay_in_text_mode(self) -> None:
+        self.overlay_up()
+        self.run_shot("text")
+        self.assertIn(f"shotselect show {self.frozen_file()} text eDP-1", self.log())
+
+    def test_without_the_overlay_slurp_draws_the_rectangle_and_no_frozen_file_is_left(self) -> None:
+        self.run_shot("region")        # the default fake qs refuses shotselect
+        self.assertEqual(list(self.waiting.glob("wille-frozen-*")), [])
+        self.assertEqual(len(self.waiting_files()), 1)
+
+    def test_an_unknown_monitor_falls_back_to_slurp(self) -> None:
+        self.overlay_up()
+        self.fake("hyprctl", "exit 1")
+        self.run_shot("region")
+        self.assertEqual(list(self.waiting.glob("wille-frozen-*")), [])
+        self.assertNotIn("shotselect", self.log())
+        self.assertEqual(len(self.waiting_files()), 1)
+
+    def make_frozen(self, name: str = "wille-frozen-test.png") -> Path:
+        from PIL import Image
+        self.waiting.mkdir(exist_ok=True)
+        path = self.waiting / name
+        picture = Image.new("RGB", (400, 300), (255, 255, 255))
+        for x in range(100, 200):
+            for y in range(50, 100):
+                picture.putpixel((x, y), (200, 0, 0))
+        picture.save(path)
+        return path
+
+    def test_area_cuts_the_rectangle_and_offers_the_panel(self) -> None:
+        from PIL import Image
+        frozen = self.make_frozen()
+        done = self.run_shot("--area", str(frozen), "region", "100", "50", "100", "50")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertFalse(frozen.exists())
+        piece = self.waiting_files()[0]
+        with Image.open(piece) as image:
+            self.assertEqual(image.size, (100, 50))
+            self.assertEqual(image.getpixel((0, 0)), (200, 0, 0))
+        self.assertIn(f"qs ipc call shot show {piece}", self.log())
+
+    def test_area_in_text_mode_copies_the_text_and_keeps_no_picture(self) -> None:
+        frozen = self.make_frozen()
+        done = self.run_shot("--area", str(frozen), "text", "0", "0", "400", "300")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((self.root / "clipboard").read_text(), "Hello world")
+        self.assertEqual(list(self.waiting.glob("*.png")), [])
+        self.assertIn("-l eng+fra --psm 6", self.log())
+        self.assertIn("Text copied", self.log())
+
+    def test_only_the_languages_that_are_installed_are_used(self) -> None:
+        frozen = self.make_frozen()
+        self.extra_env["WILLE_OCR_LANGS"] = "eng+deu+fra"
+        self.run_shot("--area", str(frozen), "text", "0", "0", "40", "30")
+        self.assertIn("-l eng+fra", self.log())
+        self.assertNotIn("deu", self.log())
+
+    def test_text_that_is_not_there_says_so_and_copies_nothing(self) -> None:
+        self.fake("tesseract", 'case "$1" in --list-langs) printf "eng\\n" ;; *) printf " \\n\\f" ;; esac')
+        frozen = self.make_frozen()
+        self.assertEqual(self.run_shot("--area", str(frozen), "text", "0", "0", "40", "30").returncode, 0)
+        self.assertIn("No text found", self.log())
+        self.assertFalse((self.root / "clipboard").exists())
+
+    def test_text_mode_needs_tesseract(self) -> None:
+        # A PATH with the tools the script needs, and no tesseract.
+        (self.bin / "tesseract").unlink()
+        tools = self.root / "tools"
+        tools.mkdir()
+        for name in ("bash", "env", "date", "mkdir", "chmod", "dirname", "readlink", "python3",
+                     "timeout", "cat", "rm", "mv", "grep", "sed", "tr", "head"):
+            found = shutil.which(name, path="/usr/bin:/bin")
+            if found:
+                (tools / name).symlink_to(found)
+        self.extra_env["PATH"] = f"{self.bin}:{tools}"
+        self.assertNotEqual(self.run_shot("text").returncode, 0)
+        self.assertIn("tesseract is not installed", self.log())
+        self.assertEqual(list(self.waiting.glob("*")) if self.waiting.exists() else [], [])
+
+    def test_a_rectangle_outside_the_picture_is_reported_and_cleaned_up(self) -> None:
+        frozen = self.make_frozen()
+        done = self.run_shot("--area", str(frozen), "region", "900", "900", "10", "10")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertFalse(frozen.exists())
+        self.assertIn("Nothing to capture", self.log())
+
+    def test_area_refuses_bad_numbers_modes_and_foreign_files(self) -> None:
+        for args in (("region", "1; rm -rf", "0", "10", "10"), ("region", "-5", "0", "10", "10"),
+                     ("region", "0", "0", "10")):
+            frozen = self.make_frozen()
+            self.assertNotEqual(self.run_shot("--area", str(frozen), *args).returncode, 0, args)
+        frozen = self.make_frozen()
+        self.assertEqual(self.run_shot("--area", str(frozen), "video", "0", "0", "10", "10").returncode, 2)
+        outside = self.root / "wille-frozen-x.png"
+        outside.write_text("x")
+        self.assertNotEqual(self.run_shot("--area", str(outside), "region", "0", "0", "10", "10").returncode, 0)
+        self.assertTrue(outside.exists())
+
+    def test_cancel_drops_the_frozen_file_and_only_that(self) -> None:
+        frozen = self.make_frozen()
+        self.assertEqual(self.run_shot("--cancel", str(frozen)).returncode, 0)
+        self.assertFalse(frozen.exists())
+        self.assertEqual(self.run_shot("--cancel", "/etc/passwd").returncode, 1)
+
 
 class WiringTests(unittest.TestCase):
     def test_keys_start_it_and_the_shell_has_the_panel(self) -> None:
@@ -143,6 +273,76 @@ class WiringTests(unittest.TestCase):
         packages = (REPO_ROOT / "packages/pacman.txt").read_text().split()
         for name in ("grim", "slurp", "wl-clipboard", "libnotify"):
             self.assertIn(name, packages)
+
+    def test_the_area_overlay_is_wired_and_draws_both_lines(self) -> None:
+        select = (REPO_ROOT / "config/quickshell/widgets/ShotSelect.qml").read_text()
+        self.assertIn("ShotSelect {}", (REPO_ROOT / "config/quickshell/shell.qml").read_text())
+        self.assertIn("ShotSelect 1.0 ShotSelect.qml", (REPO_ROOT / "config/quickshell/widgets/qmldir").read_text())
+        self.assertIn('target: "shotselect"', select)
+        # One line along each axis, following the pointer.
+        self.assertIn("x: root.mx; y: 0; width: 1; height: parent.height", select)
+        self.assertIn("x: 0; y: root.my; width: parent.width; height: 1", select)
+        self.assertIn("Qt.CrossCursor", select)
+        self.assertIn("Qt.Key_Tab", select)
+        self.assertIn("Qt.Key_Escape", select)
+        for argument in ('"--area"', '"--cancel"'):
+            self.assertIn(argument, select)
+        self.assertIn("WlrKeyboardFocus.Exclusive", select)
+        self.assertIn("ShotRect.label(", select)
+        self.assertNotRegex(select, r"#[0-9a-fA-F]{6}")
+
+    def test_the_text_key_and_the_packages(self) -> None:
+        lua = (REPO_ROOT / "config/hypr/hyprland.lua").read_text()
+        self.assertIn('hl.bind("CTRL + Print", exec(quickshell_script("scripts/wille-shot.sh") .. " text"))', lua)
+        packages = (REPO_ROOT / "packages/pacman.txt").read_text().split()
+        for name in ("tesseract", "tesseract-data-eng", "tesseract-data-fra"):
+            self.assertIn(name, packages)
+        self.assertIn("tesseract | tesseract | optional", (REPO_ROOT / "packages/commands.txt").read_text())
+
+
+class CropTests(unittest.TestCase):
+    CROP = REPO_ROOT / "config/quickshell/scripts/shot_crop.py"
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="wille-crop-")
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+
+    def crop(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["python3", str(self.CROP), *args], text=True, capture_output=True, timeout=30)
+
+    def picture(self, color: tuple[int, int, int]) -> Path:
+        from PIL import Image
+        path = self.root / "in.png"
+        Image.new("RGB", (200, 100), color).save(path)
+        return path
+
+    def test_the_rectangle_is_clipped_to_the_picture(self) -> None:
+        from PIL import Image
+        out = self.root / "out.png"
+        self.assertEqual(self.crop(str(self.picture((10, 20, 30))), str(out), "150", "60", "500", "500").returncode, 0)
+        with Image.open(out) as image:
+            self.assertEqual(image.size, (50, 40))
+
+    def test_nothing_to_cut_and_bad_arguments(self) -> None:
+        source = str(self.picture((0, 0, 0)))
+        self.assertEqual(self.crop(source, str(self.root / "o.png"), "300", "0", "10", "10").returncode, 1)
+        self.assertEqual(self.crop(source, str(self.root / "o.png"), "a", "0", "10", "10").returncode, 2)
+        self.assertEqual(self.crop(source).returncode, 2)
+
+    def test_text_for_reading_is_twice_as_large_and_dark_on_light(self) -> None:
+        from PIL import Image
+        out = self.root / "out.png"
+        # Light text on a dark ground: the cut is turned round and doubled.
+        from PIL import ImageDraw
+        path = self.root / "dark.png"
+        dark = Image.new("RGB", (60, 30), (10, 10, 10))
+        ImageDraw.Draw(dark).rectangle((10, 10, 20, 20), fill=(240, 240, 240))
+        dark.save(path)
+        self.assertEqual(self.crop(str(path), str(out), "0", "0", "60", "30", "--ocr").returncode, 0)
+        with Image.open(out) as image:
+            self.assertEqual(image.size, (120, 60))
+            self.assertGreater(image.convert("L").getpixel((2, 2)), 200)
 
 
 if __name__ == "__main__":

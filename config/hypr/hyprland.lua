@@ -397,6 +397,7 @@ hl.bind("XF86MonBrightnessDown", exec("brightnessctl set 5%-"))
 hl.bind("ALT + SHIFT + S", exec(quickshell_script("scripts/wille-shot.sh") .. " region"))
 hl.bind("Print", exec(quickshell_script("scripts/wille-shot.sh") .. " region"))
 hl.bind("SHIFT + Print", exec(quickshell_script("scripts/wille-shot.sh") .. " screen"))
+hl.bind("CTRL + Print", exec(quickshell_script("scripts/wille-shot.sh") .. " text"))
 
 -- Loaded last so machine-specific settings can override Wille defaults.
 -- The installer always creates and preserves this module.

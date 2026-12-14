@@ -23,6 +23,7 @@ ShellRoot {
 
     // After a screenshot: copy, save or open (scripts/wille-shot.sh). Small and idle until used.
     ShotPanel {}
+    ShotSelect {}
 
     // Keyboard layout, sounds, motion, lock limits and the maintenance tools. Always loaded:
     // it is where the loading of the others is changed, whatever goes wrong with them.

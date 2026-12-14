@@ -64,6 +64,9 @@ grim
 slurp
 hyprshot
 wl-clipboard
+tesseract
+tesseract-data-eng
+tesseract-data-fra
 
 # ─── Auto-mount removable media ────────────────────────
 udiskie
