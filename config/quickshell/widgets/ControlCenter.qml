@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import "../services"
 import "../services/Parse.js" as Parse
+import "../services/NotifGroups.js" as NotifGroups
 import "../components"
 import "../components/controlcenter"
 import "../theme"
@@ -240,8 +241,23 @@ Scope {
         }
         // Notifications History
         if (key === "right.history") {
+            // One block per application: a header with the count (click clears the block),
+            // its messages, and a "more" row when the block is long.
             var acts6 = []
-            for (var p = 0; p < notifications.length; p++) {
+            var blocks = NotifGroups.rows(notifications, openGroups)
+            for (var b = 0; b < blocks.length; b++) {
+                var row = blocks[b]
+                if (row.kind === "group") {
+                    acts6.push({key:"group:" + row.id, identity:"group:" + row.id, kind:"row",
+                                label: row.app + " · " + row.count, metadata:"CLEAR"})
+                    continue
+                }
+                if (row.kind === "more") {
+                    acts6.push({key:"more:" + row.id, identity:"more:" + row.id, kind:"row",
+                                label: row.open ? "Show less" : row.hidden + " more", metadata: row.open ? "FOLD" : "OPEN"})
+                    continue
+                }
+                var p = row.notifIdx
                 var n2 = notifications[p]
                 acts6.push({
                     key: "notif:" + p,
@@ -829,6 +845,7 @@ Scope {
     property bool dndEnabled: false
     property var notifications: []     // [{id, summary, body, app, ts}]
     property int expandedNotifIdx: -1  // expanded notification index (-1 = none)
+    property var openGroups: ({})      // applications whose long block is unfolded: { appKey: true }
 
     // Poll notification history from the Notifications.qml daemon via IPC.
     Timer {
@@ -882,6 +899,21 @@ Scope {
         list.splice(idx, 1)
         root.notifications = list
         root.expandedNotifIdx = -1
+    }
+    // Clear every message of one application, without running their actions.
+    function dismissGroup(key) {
+        notifActProc.command = ["qs", "ipc", "call", "notifs", "dismissApp", key]
+        notifActProc.running = true
+        var gone = NotifGroups.indexesOf(root.notifications, key)
+        var list = root.notifications.filter(function (n, i) { return gone.indexOf(i) < 0 })
+        root.notifications = list
+        root.expandedNotifIdx = -1
+    }
+    function toggleGroup(key) {
+        var next = Object.assign({}, openGroups)
+        if (next[key]) delete next[key]
+        else next[key] = true
+        openGroups = next
     }
     function dismissAllNotifs() {
         notifActProc.command = ["sh","-c","qs ipc call notifs clearAll"]
@@ -1432,6 +1464,12 @@ Scope {
         else if (slotKey === "right" && subKey === "history") {
             if (actionKey === "clear-all") {
                 dismissAllNotifs()
+                return
+            } else if (actionKey.indexOf("group:") === 0) {
+                dismissGroup(actionKey.substring(6))
+                return
+            } else if (actionKey.indexOf("more:") === 0) {
+                toggleGroup(actionKey.substring(5))
                 return
             } else if (actionKey.indexOf("notif:") === 0) {
                 var idx = parseInt(actionKey.substring(6))

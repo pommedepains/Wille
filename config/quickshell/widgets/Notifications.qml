@@ -17,6 +17,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import Quickshell.Wayland
+import "../services/NotifGroups.js" as NotifGroups
 import "../settings"
 import "../theme"
 
@@ -97,6 +98,14 @@ Scope {
 
     readonly property var tracked: notifServer.trackedNotifications
 
+    // A burst from one application shows its newest cards and a count (services/NotifGroups.js).
+    readonly property var popupRoles: {
+        const items = root.tracked && root.tracked.values ? root.tracked.values : []
+        const apps = []
+        for (let i = 0; i < items.length; i++) apps.push(items[i] ? items[i].appName : "")
+        return NotifGroups.collapse(apps, 2)
+    }
+
     // ─── Persistent in-memory history (max 50, FIFO) ───
     property var history: []
     property bool dndEnabled: false
@@ -145,6 +154,20 @@ Scope {
             }
             var list = root.history.slice()
             list.splice(idx, 1)
+            root.history = list
+        }
+
+        // Clear every message of one application (its appKey), without running their actions.
+        function dismissApp(key: string): void {
+            var list = []
+            for (var i = 0; i < root.history.length; i++) {
+                var h = root.history[i]
+                if (NotifGroups.appKey(h.app) === key) {
+                    if (h.ref) { try { h.ref.dismiss() } catch(e) {} }
+                } else {
+                    list.push(h)
+                }
+            }
             root.history = list
         }
 
@@ -283,7 +306,7 @@ Scope {
             for (let i = 0; i < parentItem.children.length; i++) {
                 const c = parentItem.children[i];
                 if (c === notif) break;
-                if (c && c.isNotifItem === true) {
+                if (c && c.isNotifItem === true && c.height > 0) {
                     acc += c.height + root.notifSpacing;
                 }
             }
@@ -294,7 +317,12 @@ Scope {
             NumberAnimation { duration: Theme.durMed; easing.type: Easing.OutCubic }
         }
 
-        implicitHeight: card.implicitHeight
+        // Older cards of a busy application wait out of sight; the newest one counts them.
+        readonly property var role: root.popupRoles[itemIndex] || ({ hidden: false, extra: 0 })
+        readonly property bool folded: role.hidden === true
+        visible: !folded
+
+        implicitHeight: folded ? 0 : card.implicitHeight
         height: implicitHeight
 
         state: "entering"
@@ -491,9 +519,9 @@ Scope {
 
                     Text {
                         Layout.fillWidth: true
-                        text: notif.notification
+                        text: (notif.notification
                               ? (notif.notification.appName || "SYSTEM").toUpperCase()
-                              : "SYSTEM"
+                              : "SYSTEM") + (notif.role.extra > 0 ? "  +" + notif.role.extra + " MORE" : "")
                         color: Theme.dim
                         font.family: "Iosevka"
                         font.pixelSize: 8

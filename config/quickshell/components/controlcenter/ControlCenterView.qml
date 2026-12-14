@@ -123,6 +123,7 @@ Item {
         function onGpuFailedChanged() { view.refresh() }
         function onGpuCanSaveChanged() { view.refresh() }
         function onNotificationsChanged() { view.refresh() }
+        function onOpenGroupsChanged() { view.refresh() }
         function onDndEnabledChanged() { view.refresh() }
         function onPendingFilePathChanged() { view.refresh() }
         function onQshareTunnelChanged() { view.refresh() }

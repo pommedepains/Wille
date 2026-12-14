@@ -32,7 +32,7 @@ Open the Control Center with `SUPER + Tab`. Its four areas provide:
 - **Connection:** Wi-Fi and Bluetooth
 - **Audio and display:** output selection, volume, mute, per-monitor brightness, the power profile and the GPU
 - **Quickshare and phone:** send or receive files using HTTP and QR codes, and the phone link (KDE Connect: ping, find, send a file or the clipboard)
-- **Notifications:** history, actions, Do Not Disturb, and Clear All
+- **Notifications:** history grouped by application, actions, Do Not Disturb, and Clear All
 
 See the [Quickshare guide](quickshare.md) for transfer steps, limits, and
 network-safety information.
@@ -418,6 +418,16 @@ and 45 % of its height under the bar. Press it again and the terminal slides awa
 running, with everything you typed. It is one window on Hyprland's special workspace
 `dropdown`, started the first time you ask. `scripts/dropdown_ctl.py toggle|status` does the
 work; the sliding is Hyprland's own workspace animation.
+
+## Notifications by application
+
+In the Control Center history, messages from the same application sit in one block. A block
+of two or more starts with a header (`SIGNAL · 4`, with CLEAR on its right): choosing it
+clears the whole block without running the actions of its messages. A block longer than three
+messages shows the latest three and a row `5 MORE`; choosing the row opens the rest, and
+`SHOW LESS` folds it again. Blocks are ordered by their newest message, and a lone message has
+no header. On screen, a burst from one application shows its two newest cards, and the newest
+one says `+3 MORE`; the older cards are not lost, they stay in the history.
 
 ## Screenshots
 
