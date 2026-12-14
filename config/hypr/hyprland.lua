@@ -205,6 +205,7 @@ hl.animation({ leaf = "windows", enabled = true, speed = 4, bezier = "wille", st
 hl.animation({ leaf = "windowsOut", enabled = true, speed = 3, bezier = "wille", style = "slide" })
 hl.animation({ leaf = "fade", enabled = true, speed = 4, bezier = "wille" })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 5, bezier = "wille", style = "slidevert" })
+hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 5, bezier = "wille", style = "slidevert" })
 
 -- A program may ask to be maximized when it opens (kitty does, from its saved
 -- window state). Ignore the request: windows open at their tiled size, and
@@ -238,6 +239,17 @@ hl.window_rule({
     match = { class = "^(Spotify)$" },
     workspace = "special:spotify",
     fullscreen = true,
+})
+
+-- The drop-down terminal (scripts/dropdown_ctl.py): kept on its own special workspace, which
+-- slides in from the top. The script gives it the width of the screen.
+hl.window_rule({
+    name = "wille-dropdown",
+    match = { class = "^(wille-dropdown)$" },
+    workspace = "special:dropdown",
+    float = true,
+    rounding = 0,
+    no_shadow = true,
 })
 
 hl.window_rule({
@@ -312,6 +324,8 @@ if options.vm_software_gl then
 end
 
 hl.bind(shortcut("terminal", "SUPER + T"), exec(kitty_command))
+-- The key under Esc (² on AZERTY, ` on QWERTY) slides a terminal in from the top.
+hl.bind(shortcut("dropdown", "SUPER + code:49"), exec(quickshell_script("scripts/dropdown_ctl.py") .. " toggle"))
 hl.bind("SUPER + M", function()
     if #hl.get_windows({ class = "Spotify" }) > 0 then
         hl.dispatch(hl.dsp.workspace.toggle_special("spotify"))

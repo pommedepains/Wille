@@ -57,6 +57,7 @@ keyboard|KEYBOARD|Keyboard layout|AZERTY or QWERTY, for the session, the lock an
 bind-browser|KEYBOARD|Browser|Opens the web browser; keys joined by +, as in SUPER + SHIFT + B|SUPER + B|@bind|now
 bind-files|KEYBOARD|File manager|Opens the file manager|SUPER + E|@bind|now
 bind-terminal|KEYBOARD|Terminal|Opens a terminal|SUPER + T|@bind|now
+bind-dropdown|KEYBOARD|Drop-down terminal|Slides a terminal in from the top (the key under Esc by default)|SUPER + code:49|@bind|now
 bind-settings|KEYBOARD|Settings menu|Opens this menu|SUPER + I|@bind|now
 bind-lock|KEYBOARD|Lock the session|Locks the screen|SUPER + L|@bind|now
 bind-notes|KEYBOARD|Quick notes|Opens the notes panel|SUPER + N|@bind|now

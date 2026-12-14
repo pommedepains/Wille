@@ -10,6 +10,7 @@
 | `SUPER + C` | Open or close clipboard history on the focused monitor |
 | `SUPER + L` | Lock the session |
 | `SUPER + T` | Open Kitty |
+| `SUPER + ²` (the key under Esc) | Slide the drop-down terminal in or out |
 | `SUPER + Return` | Show or hide the player |
 | `SUPER + R` | Restart only the desktop shell |
 | `SUPER + P` | Open the wallpaper picker |
@@ -408,6 +409,15 @@ Terminals (kitty) open tiled like any other window. Alone on a workspace, a tile
 fills the space left by the bar and the gaps; with a second window they share it.
 `SUPER + F` makes a window fullscreen, `SUPER + D` maximizes it.
 
+## Drop-down terminal
+
+The key under `Esc` (`²` on AZERTY, `` ` `` on QWERTY; `SUPER + code:49`, changeable in the
+KEYBOARD family) slides a kitty terminal in from the top of the screen, the width of the screen
+and 45 % of its height under the bar. Press it again and the terminal slides away; it keeps
+running, with everything you typed. It is one window on Hyprland's special workspace
+`dropdown`, started the first time you ask. `scripts/dropdown_ctl.py toggle|status` does the
+work; the sliding is Hyprland's own workspace animation.
+
 ## Screenshots
 
 `Print` (or `ALT + SHIFT + S`) lets you draw a rectangle; `SHIFT + Print` takes the whole
@@ -675,8 +685,8 @@ The bar refreshes at once (`wille-title.sh --refresh` sends Waybar signal 9).
 
 ## Shortcuts
 
-The KEYBOARD family of the settings menu lists ten keys you can change: browser, file
-manager, terminal, settings menu, lock, quick notes, clipboard history, minimize,
+The KEYBOARD family of the settings menu lists eleven keys you can change: browser, file
+manager, terminal, drop-down terminal, settings menu, lock, quick notes, clipboard history, minimize,
 restore and taskbar. Press Enter on a line, then press the new keys together (SUPER + SHIFT + H);
 the line shows what you hold, and the shortcut is saved as soon as you press the last key.
 Escape cancels. A combination already used by another action is refused with its name, and
