@@ -12,6 +12,8 @@ FocusScope {
     // started the lock (SUPER + L) or a bump of the mouse cannot wake it at once.
     property bool armed: false
     signal wakeRequested()
+    property string held: ""
+    property string track: ""
 
     readonly property color cyan: Theme.a1
     readonly property color ivory: Theme.fg
@@ -60,6 +62,13 @@ FocusScope {
         anchors.fill: parent
         topRight: "STANDBY"
         bottomLeft: "SESSION SECURED"
+    }
+    LockStatus {
+        x: view.inset + view.cut + 12 * view.unit
+        y: view.height - view.inset - 22 * view.unit - height - 26 * view.unit
+        unit: view.unit
+        held: view.held
+        track: view.track
     }
     Text {
         x: view.width - view.inset - view.cut - 12 * view.unit - width

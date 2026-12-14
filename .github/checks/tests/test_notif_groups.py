@@ -43,5 +43,34 @@ class NotifGroupsWiringTests(unittest.TestCase):
         self.assertIn("c && c.isNotifItem === true && c.height > 0", self.daemon)
 
 
+class LockScreenInfoTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.lock = (QS / "widgets/lockscreen.qml").read_text()
+
+    def test_the_lock_counts_messages_through_the_daemon_and_shows_no_content(self) -> None:
+        daemon = (QS / "widgets/Notifications.qml").read_text()
+        self.assertIn("function getReceived(): int", daemon)
+        self.assertIn("root.received++", daemon)
+        self.assertIn('"getReceived"', self.lock)
+        # Only the number reaches the lock: it never asks for the history.
+        self.assertNotIn("getHistory", self.lock)
+
+    def test_both_faces_of_the_lock_show_the_status(self) -> None:
+        for face in ("StandbyView", "PromptView"):
+            source = (QS / f"widgets/lockscreen/{face}.qml").read_text()
+            self.assertIn("LockStatus {", source, face)
+        self.assertEqual(self.lock.count("held: root.heldText"), 2)
+        self.assertEqual(self.lock.count("track: root.trackText"), 2)
+
+    def test_media_keys_act_without_waking_the_prompt(self) -> None:
+        for key in ("Media Play", "Media Pause", "Media Next", "Media Previous"):
+            self.assertIn(f'sequence: "{key}"', self.lock)
+        # They sit inside the lock surface, where shortcuts can fire.
+        self.assertGreater(self.lock.index('sequence: "Media Play"'), self.lock.index("WlSessionLockSurface"))
+
+    def test_no_fingerprint_code_touches_the_pam_conversation(self) -> None:
+        self.assertNotIn("fprint", self.lock.lower())
+
+
 if __name__ == "__main__":
     unittest.main()

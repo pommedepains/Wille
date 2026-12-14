@@ -33,6 +33,8 @@ FocusScope {
     signal submitted()
     signal cleared()
     signal powerRequested(string action)
+    property string held: ""
+    property string track: ""
 
     readonly property color cyan: Theme.a1
     readonly property color alert: Theme.alert
@@ -290,6 +292,14 @@ FocusScope {
                 }
             }
         }
+    }
+
+    LockStatus {
+        x: (28 + 36 + 12) * view.unit
+        y: view.height - (28 + 22) * view.unit - height - 26 * view.unit
+        unit: view.unit
+        held: view.held
+        track: view.track
     }
 
     Row {

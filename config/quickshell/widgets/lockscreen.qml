@@ -2,9 +2,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Mpris
 import Quickshell.Services.Pam
 import Quickshell.Wayland
 import "lockscreen"
+import "lockscreen/LockInfo.js" as LockInfo
 
 ShellRoot {
     id: root
@@ -68,6 +70,45 @@ ShellRoot {
     readonly property bool lockedOut: root.lockoutRemaining > 0
     property string logbook: xdgConfigHome + "/quickshell/wille-log.sh"
     property string soundHelper: xdgConfigHome + "/quickshell/scripts/wille-sound.sh"
+
+    // Messages that arrived since the lock started (their number only) and what is playing.
+    // The daemon of the main shell counts them; qs ipc reaches it, not this lock process.
+    property int receivedBaseline: -1
+    property int received: 0
+    readonly property string heldText: root.receivedBaseline < 0 ? ""
+        : LockInfo.heldLabel(LockInfo.held(root.received, root.receivedBaseline))
+    readonly property var activePlayer: LockInfo.pick(Mpris.players.values)
+    readonly property string trackText: LockInfo.trackLine(root.activePlayer)
+
+    Process {
+        id: receivedProc
+        command: ["qs", "ipc", "call", "notifs", "getReceived"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var n = parseInt(this.text.trim())
+                if (isNaN(n)) return
+                root.received = n
+                if (root.receivedBaseline < 0) root.receivedBaseline = n
+            }
+        }
+    }
+    Timer {
+        interval: 4000
+        running: !root.done && !root.hiding
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!receivedProc.running) receivedProc.running = true
+    }
+
+    // Media keys act on the player without waking the prompt.
+    function media(action) {
+        var p = root.activePlayer
+        if (!p || root.done || root.hiding) return
+        if (action === "toggle" && p.canTogglePlaying) p.togglePlaying()
+        else if (action === "next" && p.canGoNext) p.next()
+        else if (action === "previous" && p.canGoPrevious) p.previous()
+        else if (action === "pause" && p.canPause) p.pause()
+    }
 
     function logEvent(level, message) {
         Quickshell.execDetached([root.logbook, level, "LOCK", message])
@@ -348,6 +389,13 @@ ShellRoot {
 
                 HoverHandler { onPointChanged: root.touch() }
 
+                // Shortcuts belong to the window, so they live inside the lock surface.
+                Shortcut { sequence: "Media Play"; onActivated: root.media("toggle") }
+                Shortcut { sequence: "Toggle Media Play/Pause"; onActivated: root.media("toggle") }
+                Shortcut { sequence: "Media Pause"; onActivated: root.media("pause") }
+                Shortcut { sequence: "Media Next"; onActivated: root.media("next") }
+                Shortcut { sequence: "Media Previous"; onActivated: root.media("previous") }
+
                 PromptView {
                     anchors.fill: parent
                     visible: !root.done && !root.standby
@@ -368,6 +416,8 @@ ShellRoot {
                     powerError: root.powerError
                     hiding: root.hiding
                     now: root.clockDate
+                    held: root.heldText
+                    track: root.trackText
                     onPasswordEdited: value => { root.touch(); root.lockInput = value; root.lockError = false; root.powerError = "" }
                     onSubmitted: { root.touch(); root.doAuth() }
                     onCleared: { root.touch(); root.lockInput = ""; root.lockError = false; root.powerError = "" }
@@ -380,6 +430,8 @@ ShellRoot {
                     opacity: root.presentationProgress * (1 - root.wakeProgress)
                     armed: root.presentationProgress >= .96 && root.standby
                     now: root.clockDate
+                    held: root.heldText
+                    track: root.trackText
                     onWakeRequested: root.wake()
                 }
             }

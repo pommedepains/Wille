@@ -43,6 +43,7 @@ Scope {
 
         onNotification: (n) => {
             n.tracked = true;
+            root.received++;
 
             // PRIORITY and FLASH get a short tone; routine messages stay silent.
             if (Settings.uiSounds !== false && n.urgency !== 0)
@@ -109,6 +110,9 @@ Scope {
     // ─── Persistent in-memory history (max 50, FIFO) ───
     property var history: []
     property bool dndEnabled: false
+    // Every notification received since the shell started; the lock screen reads it to say
+    // how many arrived while it was locked.
+    property int received: 0
 
     // ─── IPC: expose history to the Control Center ───
     IpcHandler {
@@ -134,6 +138,10 @@ Scope {
                 })
             }
             return JSON.stringify(out)
+        }
+
+        function getReceived(): int {
+            return root.received
         }
 
         function getCount(): int {

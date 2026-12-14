@@ -138,6 +138,15 @@ The clipboard panel is solid black with a light-on-dark palette. The old
 `clipboardDark` option is gone; a leftover line in your `Settings.qml` is
 ignored.
 
+## Lock screen: messages and music
+
+While the session is locked, a line at the bottom left says `3 MESSAGES HELD` in orange when
+notifications arrived since the lock started: only the number, never their content. A second
+line shows what is playing (`PLAYING // ARTIST - TITLE`, or `PAUSED`). The media keys (play,
+pause, next, previous) act on that player without waking the password prompt. Fingerprint
+unlock is not built in: it changes the PAM stack that guards the session, and a reader that
+makes the password wait for its timeout is worse than none.
+
 ## Lock screen power controls
 
 The bottom-right RESTART and SHUT DOWN buttons require a second press to
