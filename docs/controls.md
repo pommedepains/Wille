@@ -287,7 +287,10 @@ desktop. It checks that exactly one copy of the desktop shell, Waybar and the id
 daemon are running, that automount, the wallpaper daemon and the polkit agent are
 up, that SDDM is enabled with a graphical boot target, that the stored keyboard
 layout is the one Hyprland uses, that the lock's files and its PAM service exist,
-and that no feature is in degraded mode.
+that every program Wille calls is installed (the list is `~/.config/quickshell/commands.txt`;
+a missing required program is an alert, missing optional ones are one advisory naming
+them and their packages, for example `tesseract` for text capture), and that no feature is
+in degraded mode.
 
 Findings are either an ALERT (the desktop or the lock cannot do its job: a missing
 shell, bar, idle daemon or lock file) or an ADVISORY (something is off, but the

@@ -993,9 +993,13 @@ deploy_configs() {
             kitty)
                 install -Dm644 "$src" "$dest/kitty.conf"
                 # The colours: both versions, and the one in use (dark until the colour scheme says otherwise).
-                install -Dm644 "$CLONE_DIR/config/kitty/wille-colors-dark.conf" "$dest/wille-colors-dark.conf"
-                install -Dm644 "$CLONE_DIR/config/kitty/wille-colors-light.conf" "$dest/wille-colors-light.conf"
-                install -Dm644 "$CLONE_DIR/config/kitty/wille-colors-dark.conf" "$dest/wille-colors.conf"
+                if [[ -f "$CLONE_DIR/config/kitty/wille-colors-dark.conf" && -f "$CLONE_DIR/config/kitty/wille-colors-light.conf" ]]; then
+                    install -Dm644 "$CLONE_DIR/config/kitty/wille-colors-dark.conf" "$dest/wille-colors-dark.conf"
+                    install -Dm644 "$CLONE_DIR/config/kitty/wille-colors-light.conf" "$dest/wille-colors-light.conf"
+                    install -Dm644 "$CLONE_DIR/config/kitty/wille-colors-dark.conf" "$dest/wille-colors.conf"
+                else
+                    warn "The Kitty colour files are missing from this checkout; Kitty keeps its own colours."
+                fi
                 ;;
             fastfetch) install -Dm644 "$src" "$dest/config.jsonc" ;;
             btop)
@@ -1226,6 +1230,14 @@ write_wille_options() {
 }
 
 # ─── Shell config (.bashrc with welcome banner) ────────────────────
+# The list of programs Wille calls, kept beside the shell so the health check can look for them.
+deploy_commands_list() {
+    local list="$CLONE_DIR/packages/commands.txt"
+    [[ -r "$list" ]] || return 0
+    install -Dm644 -- "$list" "$CONFIG_HOME/quickshell/commands.txt" \
+        || warn "Could not copy the list of programs; the health check will not look for them."
+}
+
 deploy_shell_config() {
     $INSTALL_BASHRC || { warn "Skipping .bashrc installation."; return; }
 
@@ -1849,6 +1861,7 @@ main() {
     deploy_sddm_theme
     enforce_sddm_login
     seed_keyboard_layout
+    deploy_commands_list
     deploy_shell_config
     setup_user_dirs
     deploy_qshare_symlink

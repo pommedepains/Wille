@@ -16,7 +16,8 @@
 #   ALERT     the desktop or the lock cannot do its job
 #   ADVISORY  something is off, but the desktop works
 #
-# Inputs that tests redirect: WILLE_HEALTH_FILE, WILLE_BOOT_ID_FILE, WILLE_PAM_DIR.
+# Inputs that tests redirect: WILLE_HEALTH_FILE, WILLE_BOOT_ID_FILE, WILLE_PAM_DIR,
+# WILLE_COMMANDS_FILE (the list of programs Wille calls, deployed by the installer).
 set -u
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 0
@@ -26,6 +27,7 @@ health_file="${WILLE_HEALTH_FILE:-$state_home/wille/health}"
 boot_id_file="${WILLE_BOOT_ID_FILE:-/proc/sys/kernel/random/boot_id}"
 pam_dir="${WILLE_PAM_DIR:-/etc/pam.d}"
 shell_qml="$config_home/quickshell/shell.qml"
+commands_file="${WILLE_COMMANDS_FILE:-$config_home/quickshell/commands.txt}"
 
 alerts=()
 advisories=()
@@ -119,6 +121,26 @@ check_degraded() {
     done < <("$script_dir/wille-degrade.sh" --list 2>/dev/null)
 }
 
+# Every program Wille calls is listed (program | package | required or optional). One that is
+# required and missing is an alert; the optional ones missing are one advisory that names them,
+# with the package to install.
+check_commands() {
+    local program package need required=() optional=()
+    [[ -r "$commands_file" ]] || return 0
+    checks=$((checks + 1))
+    while IFS='|' read -r program package need; do
+        program=${program//[[:space:]]/}; package=${package//[[:space:]]/}; need=${need//[[:space:]]/}
+        [[ -z "$program" || "$program" == \#* ]] && continue
+        command -v "$program" >/dev/null 2>&1 && continue
+        if [[ "$need" == required ]]; then required+=("$program"); else optional+=("$program ($package)"); fi
+    done < "$commands_file"
+    for program in "${required[@]}"; do alert "MISSING PROGRAM ${program}"; done
+    if (( ${#optional[@]} > 0 )); then
+        local IFS=,
+        advisory "OPTIONAL PROGRAMS MISSING ${optional[*]}"
+    fi
+}
+
 record() {
     local boot_id="" item
     [[ -r "$boot_id_file" ]] && IFS= read -r boot_id <"$boot_id_file"
@@ -148,6 +170,7 @@ run() {
     check_keyboard
     check_lock
     check_degraded
+    check_commands
     record
 
     local log="$script_dir/wille-log.sh" item summary=""

@@ -93,6 +93,31 @@ esac
         self.assertIn("checks nominal", self.log_lines()[0])
         self.assertIn("boot=boot-A", (self.root / "state/wille/health").read_text(encoding="utf-8"))
 
+    def commands(self, text: str) -> str:
+        path = self.root / "commands.txt"
+        path.write_text(text, encoding="utf-8")
+        return str(path)
+
+    def test_a_missing_required_program_is_an_alert_and_optional_ones_one_advisory(self) -> None:
+        self.write(self.bin / "present", "#!/bin/sh\n")
+        listing = self.commands("# program | package | need\npresent | present-pkg | required\n"
+                                "gone-one | pkg-one | required\ngone-two | pkg-two | optional\ngone-three | pkg-three | optional\n")
+        self.run_health(WILLE_COMMANDS_FILE=listing)
+        self.assertEqual(self.findings(), ["alert\tMISSING PROGRAM gone-one",
+                                           "advisory\tOPTIONAL PROGRAMS MISSING gone-two (pkg-two),gone-three (pkg-three)"])
+
+    def test_nothing_is_said_when_every_program_is_there_or_there_is_no_list(self) -> None:
+        self.write(self.bin / "present", "#!/bin/sh\n")
+        self.run_health(WILLE_COMMANDS_FILE=self.commands("present | pkg | required\n"))
+        self.assertEqual(self.findings(), [])
+        self.run_health(WILLE_COMMANDS_FILE=str(self.root / "no-such-file"))
+        self.assertEqual(self.findings(), [])
+
+    def test_the_installer_deploys_the_list_and_the_repository_has_it(self) -> None:
+        installer = (REPO_ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('"$CONFIG_HOME/quickshell/commands.txt"', installer)
+        self.assertIn("deploy_commands_list\n    deploy_shell_config", installer)
+
     def test_a_missing_bar_is_an_alert_with_a_flash_notification(self) -> None:
         self.run_health(COUNT_waybar="0")
         self.assertEqual(self.findings(), ["alert\tWAYBAR NOT RUNNING"])
