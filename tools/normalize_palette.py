@@ -23,10 +23,16 @@ PALETTE = {
     "dim": "#555c63", "muted": "#969ca2", "fg": "#e8e8e8",
     "a1": "#1ec8f0", "a1hi": "#81daf1", "alert": "#ff8a1f",
 }
+# The light version of the same names (Theme.qml, config/waybar/palette-light.css).
+LIGHT = {
+    "black": "#ffffff", "bg": "#f2f2f2", "surface": "#e6e6e6", "line": "#cfcfd0",
+    "dim": "#8a9096", "muted": "#5c6268", "fg": "#0a0a0a",
+    "a1": "#0a7d9a", "a1hi": "#0a6a84", "alert": "#c25a00",
+}
 NAME_OF = {value: name for name, value in PALETTE.items()}
 GREYS = ["black", "bg", "surface", "line", "dim", "muted", "fg"]
 SUFFIXES = {".qml", ".css", ".theme", ".conf", ".py", ".jsonc", ".js", ".lua", ".sh"}
-SKIP = {"tools/normalize_palette.py", "config/quickshell/theme/Theme.qml"}
+SKIP = {"tools/normalize_palette.py", "config/quickshell/theme/Theme.qml", "config/waybar/palette-light.css"}
 HEX6 = re.compile(r"#([0-9a-fA-F]{6})(?![0-9a-fA-F])")
 HYPR = re.compile(r"rgba\(([0-9a-fA-F]{6})([0-9a-fA-F]{2})\)")           # Hyprland: rgba(RRGGBBAA)
 TRIPLE = re.compile(r"rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,")  # CSS: rgba(r, g, b, a)

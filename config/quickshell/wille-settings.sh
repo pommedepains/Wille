@@ -43,7 +43,7 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 # key|group|label|note|default|values (value or value:LABEL, comma separated)|applies
 #   applies: now = at once, restart = after the shell restarts, lock = at the next lock
 read -r -d '' SCHEMA_TEXT <<'EOF' || true
-color-scheme|APPEARANCE|Color scheme|DARK tells applications that can ask (GTK, Firefox, Chromium, libadwaita, recent Qt) to use their dark theme; LIGHT the opposite; SYSTEM leaves it alone|system|system:SYSTEM,dark:DARK,light:LIGHT|now
+color-scheme|APPEARANCE|Color scheme|DARK tells applications that can ask (GTK, Firefox, Chromium, libadwaita, recent Qt) to use their dark theme; LIGHT the opposite and makes Wille's own panels and bar white; SYSTEM leaves it alone|system|system:SYSTEM,dark:DARK,light:LIGHT|now
 motion|APPEARANCE|Motion|Reduced shows each panel at once, without the curtain|full|full:FULL,reduced:REDUCED|restart
 cursor|APPEARANCE|Cursor|Angular is the Wille theme; CUSTOM uses the theme named below; system keeps your own (next login)|angular|angular:ANGULAR,custom:CUSTOM,system:SYSTEM|now
 cursor-name|APPEARANCE|Custom cursor theme|Name of an installed cursor theme (a folder in ~/.icons or /usr/share/icons); press Enter to type|Adwaita|@text:48|now

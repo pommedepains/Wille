@@ -32,7 +32,13 @@ class AppearanceTests(unittest.TestCase):
         self.gtk = self.root / "gtk"
         self.env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root),
                     "WILLE_SETTINGS_FILE": str(self.root / "wille.conf"),
-                    "WILLE_GTK_DIR": str(self.gtk), "XDG_CONFIG_HOME": str(self.root / "config")}
+                    "WILLE_GTK_DIR": str(self.gtk), "XDG_CONFIG_HOME": str(self.root / "config"),
+                    "WILLE_STATE_DIR": str(self.root / "state"), "WILLE_NO_RELOAD": "1"}
+        # A Waybar folder as the installer leaves it.
+        self.bar = self.gtk / "waybar"
+        self.bar.mkdir(parents=True)
+        for name in ("palette", "palette-dark", "palette-light"):
+            (self.bar / f"{name}.css").write_text((REPO_ROOT / "config/waybar" / f"{name}.css").read_text())
 
     def run_script(self, *args: object) -> subprocess.CompletedProcess[str]:
         return subprocess.run([str(a) for a in args], env=self.env, capture_output=True,
@@ -40,6 +46,39 @@ class AppearanceTests(unittest.TestCase):
 
     def log(self) -> str:
         return self.calls.read_text() if self.calls.exists() else ""
+
+    def state(self) -> str:
+        path = self.root / "state" / "appearance"
+        return path.read_text().strip() if path.exists() else ""
+
+    def test_light_makes_the_interface_white_for_the_shell_and_waybar(self) -> None:
+        done = self.run_script(SETTINGS, "--set", "color-scheme", "light")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.state(), "light")
+        self.assertEqual((self.bar / "palette.css").read_text(), (self.bar / "palette-light.css").read_text())
+
+    def test_dark_and_system_keep_the_interface_dark_and_switching_back_restores_it(self) -> None:
+        self.run_script(SETTINGS, "--set", "color-scheme", "light")
+        for choice in ("dark", "system"):
+            self.run_script(SETTINGS, "--set", "color-scheme", "light")
+            self.run_script(SETTINGS, "--set", "color-scheme", choice)
+            self.assertEqual(self.state(), "dark", choice)
+            self.assertEqual((self.bar / "palette.css").read_text(), (self.bar / "palette-dark.css").read_text())
+
+    def test_without_a_deployed_light_palette_only_the_state_is_written(self) -> None:
+        (self.bar / "palette-light.css").unlink()
+        before = (self.bar / "palette.css").read_text()
+        self.run_script(SETTINGS, "--set", "color-scheme", "light")
+        self.assertEqual(self.state(), "light")
+        self.assertEqual((self.bar / "palette.css").read_text(), before)
+
+    def test_theme_follows_the_state_file_and_the_lock_stays_dark(self) -> None:
+        theme = (REPO_ROOT / "config/quickshell/theme/Theme.qml").read_text()
+        self.assertIn('wille/appearance"', theme)
+        self.assertIn("watchChanges: true", theme)
+        self.assertIn('Quickshell.env("WILLE_THEME_DARK_ONLY") !== "1"', theme)
+        self.assertIn("WILLE_THEME_DARK_ONLY=1", (REPO_ROOT / "config/quickshell/lock.sh").read_text())
+        self.assertIn('@import "palette.css";', (REPO_ROOT / "config/waybar/style.css").read_text())
 
     def test_the_default_leaves_the_system_alone(self) -> None:
         self.assertEqual(self.run_script(APPEARANCE, "--print").stdout.strip(), "system")

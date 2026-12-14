@@ -12,6 +12,8 @@ handshake_helper="$config_home/quickshell/lock-handshake.sh"
 visual_dir="$config_home/quickshell/widgets/lockscreen"
 hyprlock_config="$config_home/hypr/hyprlock.conf"
 export XDG_CONFIG_HOME="$config_home"
+# The lock stays black, whatever the interface colour (see theme/Theme.qml).
+export WILLE_THEME_DARK_ONLY=1
 
 handshake_dir=""
 state_dir=""

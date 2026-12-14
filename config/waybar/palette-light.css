@@ -1,0 +1,9 @@
+/* The light palette: the same colours as theme/Theme.qml. */
+@define-color wille_bg #f2f2f2;
+@define-color wille_accent #0a7d9a;
+@define-color wille_text #0a0a0a;
+@define-color wille_muted #5c6268;
+@define-color wille_surface #e6e6e6;
+@define-color wille_line #cfcfd0;
+@define-color wille_dim #8a9096;
+@define-color wille_alert #c25a00;

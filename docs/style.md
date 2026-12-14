@@ -22,7 +22,30 @@ colour is off the palette.
 | `a1hi` | `#81daf1` | the accent on a dark ground, for small text |
 | `alert` | `#ff8a1f` | what needs attention |
 
-To add a colour, add it to the palette first (Theme.qml and the tool, then this table), and
+## The white interface
+
+Choose **Color scheme: LIGHT** in the settings and the interface turns white: the panels of
+the shell and Waybar, live, without a restart. DARK and SYSTEM keep it dark. Applications that
+read the desktop colour scheme follow too (see "Color scheme" in the controls guide).
+Every token has a light value; the roles stay the same, so a panel that reads well in one
+reads well in the other.
+
+| Token | Light | Token | Light |
+|---|---|---|---|
+| `black` | `#ffffff` | `muted` | `#5c6268` |
+| `bg` | `#f2f2f2` | `fg` | `#0a0a0a` |
+| `surface` | `#e6e6e6` | `a1` | `#0a7d9a` |
+| `line` | `#cfcfd0` | `a1hi` | `#0a6a84` |
+| `dim` | `#8a9096` | `alert` | `#c25a00` |
+
+The lock screen stays black on purpose: it is a resting screen, and a white one would light up
+a dark room. The login screen (SDDM), Kitty and the window borders keep their dark colours.
+Mechanics: `wille-appearance.sh --apply` writes `dark` or `light` to
+`~/.local/state/wille/appearance` (Theme.qml watches it) and copies `palette-dark.css` or
+`palette-light.css` over Waybar's `palette.css`. In QML, write colours as `Theme.<name>` and
+transparencies as `Qt.alpha(Theme.<name>, a)`, never as `Qt.rgba` of fixed numbers.
+
+To add a colour, add it to the palette first (Theme.qml, both versions, and the tool, then these tables), and
 only then use it. The test fails if the three disagree.
 
 ## Contrast, not colour

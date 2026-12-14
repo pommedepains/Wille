@@ -69,7 +69,7 @@ Item {
     readonly property color ink: Theme.fg
     readonly property color muted: Theme.muted
     readonly property color accent: Theme.a1
-    readonly property color paper: Qt.rgba(0, 0, 0, 0.92)
+    readonly property color paper: Qt.alpha(Theme.black, 0.92)
 
     readonly property int peek: 12                     // the handle's thickness
     readonly property int handleLength: 140
@@ -354,7 +354,7 @@ Item {
                                 elide: Text.ElideRight
                                 font.family: Theme.mono
                                 font.pixelSize: 9
-                                color: tile.lit ? Qt.rgba(10 / 255, 10 / 255, 10 / 255, 0.65) : root.muted
+                                color: tile.lit ? Qt.alpha(Theme.bg, 0.65) : root.muted
                             }
                         }
 

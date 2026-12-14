@@ -24,12 +24,41 @@ class PaletteTests(unittest.TestCase):
     def test_theme_and_the_normalizer_hold_the_same_values(self) -> None:
         text = THEME.read_text(encoding="utf-8")
         for name, value in normalize.PALETTE.items():
-            self.assertRegex(text, rf'readonly property color {name}:\s+"{value}"', name)
+            light = normalize.LIGHT[name]
+            self.assertRegex(text, rf'readonly property color {name}:\s+light \? "{light}" : "{value}"', name)
 
-    def test_the_style_guide_lists_every_colour(self) -> None:
+    def test_the_style_guide_lists_every_colour_in_both_versions(self) -> None:
         guide = (REPO_ROOT / "docs/style.md").read_text(encoding="utf-8")
-        for name, value in normalize.PALETTE.items():
-            self.assertIn(value, guide, f"docs/style.md does not list {name} {value}")
+        for palette in (normalize.PALETTE, normalize.LIGHT):
+            for name, value in palette.items():
+                self.assertIn(value, guide, f"docs/style.md does not list {name} {value}")
+
+    def test_the_light_palette_keeps_its_text_readable(self) -> None:
+        def luminance(hex_value: str) -> float:
+            channels = [int(hex_value[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+        def contrast(a: str, b: str) -> float:
+            high, low = sorted((luminance(a), luminance(b)), reverse=True)
+            return (high + 0.05) / (low + 0.05)
+
+        for palette, ground in ((normalize.PALETTE, "bg"), (normalize.LIGHT, "bg")):
+            for text, needed in (("fg", 7), ("muted", 4.5), ("a1", 4.0), ("alert", 3.5)):
+                self.assertGreaterEqual(contrast(palette[text], palette[ground]), needed,
+                                        f"{text} on {ground} in {'light' if palette is normalize.LIGHT else 'dark'}")
+        # Light ink on a dark accent, as on the dark side: the accent fill must carry bg-coloured text.
+        self.assertGreaterEqual(contrast(normalize.LIGHT["bg"], normalize.LIGHT["a1"]), 4.0)
+
+    def test_the_waybar_light_palette_matches(self) -> None:
+        css = (REPO_ROOT / "config/waybar/palette-light.css").read_text(encoding="utf-8")
+        names = {"wille_bg": "bg", "wille_accent": "a1", "wille_text": "fg", "wille_muted": "muted",
+                 "wille_surface": "surface", "wille_line": "line", "wille_dim": "dim", "wille_alert": "alert"}
+        for css_name, name in names.items():
+            self.assertIn(f"@define-color {css_name} {normalize.LIGHT[name]};", css)
+        dark = (REPO_ROOT / "config/waybar/palette.css").read_text(encoding="utf-8")
+        for css_name, name in names.items():
+            self.assertIn(f"@define-color {css_name} {normalize.PALETTE[name]};", dark)
 
     def test_nothing_in_the_repository_is_off_the_palette(self) -> None:
         done = subprocess.run([str(REPO_ROOT / "tools/normalize_palette.py"), "--check"],

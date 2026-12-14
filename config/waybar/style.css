@@ -1,14 +1,7 @@
 /* Wille: a console rail. Greys carry the hierarchy; cyan marks only what is active or under the
    pointer, orange only what needs attention. The blocks are bevelled: each one is a flat surface
    whose four corners are cut in the colour of the bar (see "Bevelled blocks" below). */
-@define-color wille_bg #0a0a0a;
-@define-color wille_accent #1ec8f0;
-@define-color wille_text #e8e8e8;
-@define-color wille_muted #969ca2;
-@define-color wille_surface #151515;
-@define-color wille_line #262627;
-@define-color wille_dim #555c63;
-@define-color wille_alert #ff8a1f;
+@import "palette.css";
 
 * {
   font-family: "IBM Plex Mono", "JetBrainsMono Nerd Font", monospace;

@@ -28,7 +28,7 @@ Item {
     readonly property color ink:       Theme.a1
     readonly property color inkStrong: Theme.fg
     readonly property color inkSoft:   Theme.muted
-    readonly property color lineSoft:  Qt.rgba(30/255,200/255,240/255,0.15)
+    readonly property color lineSoft:  Qt.alpha(Theme.a1, 0.15)
     readonly property color accent:    Theme.a1
 
     // Keep the app-list typography local to this widget.
@@ -373,7 +373,7 @@ Item {
                                 Rectangle {
                                     anchors { left:parent.left; right:parent.right; bottom:parent.bottom }
                                     height: 30
-                                    color: parent.isActive ? root.ink : (catMA.containsMouse ? Qt.rgba(232/255,232/255,232/255,0.05) : "transparent")
+                                    color: parent.isActive ? root.ink : (catMA.containsMouse ? Qt.alpha(Theme.fg, 0.05) : "transparent")
                                     Behavior on color { ColorAnimation { duration:Theme.durFast } }
                                 }
                                 Row {
@@ -398,7 +398,7 @@ Item {
                                     anchors { right:parent.right; rightMargin:12; bottom:parent.bottom; bottomMargin:(30 - implicitHeight) / 2 }
                                     text: String(root.counts[modelData] || 0).padStart(2,"0")
                                     font.family: Theme.mono; font.pixelSize:9; font.letterSpacing:1
-                                    color: parent.isActive ? Qt.rgba(30/255,200/255,240/255,0.20) : Qt.rgba(30/255,200/255,240/255,0.12)
+                                    color: parent.isActive ? Qt.alpha(Theme.a1, 0.20) : Qt.alpha(Theme.a1, 0.12)
                                 }
                                 MouseArea { id:catMA; anchors.fill:parent; hoverEnabled:true
                                     onClicked: { root.currentCat=modelData; root.focusIdx=-1; searchInput.forceActiveFocus() } }
@@ -547,7 +547,7 @@ Item {
                                     anchors { fill:parent; leftMargin:6; rightMargin:6; topMargin:5; bottomMargin:5 }
                                     color: "transparent"
                                     border.width: 1
-                                    border.color: Qt.rgba(10/255,10/255,10/255,0.38)
+                                    border.color: Qt.alpha(Theme.bg, 0.38)
                                     opacity: appDelegate.isFocused ? 1 : 0
                                     Behavior on opacity { NumberAnimation { duration:Theme.durFast } }
                                 }
@@ -676,7 +676,7 @@ Item {
                                             font.pixelSize: 9
                                             font.letterSpacing: [2.1, 1.1, 2.7, 1.5, 3.1, 1.8, 2.4, 1.3, 2.9][labelVariant]
                                             color: appRow.highlighted
-                                                   ? Qt.rgba(10/255,10/255,10/255,0.65)
+                                                   ? Qt.alpha(Theme.bg, 0.65)
                                                    : root.inkSoft
                                             Behavior on color { ColorAnimation { duration:Theme.durFast } }
                                         }
@@ -728,7 +728,7 @@ Item {
                                         font.family: root.listFont
                                         font.pixelSize: 11
                                         color: appRow.highlighted
-                                               ? Qt.rgba(10/255,10/255,10/255,0.6)
+                                               ? Qt.alpha(Theme.bg, 0.6)
                                                : root.inkSoft
                                         Behavior on color { ColorAnimation { duration:Theme.durFast } }
                                     }

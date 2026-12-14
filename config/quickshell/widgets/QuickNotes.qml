@@ -760,7 +760,7 @@ Scope {
             focusPolicy: Qt.StrongFocus
             Accessible.name: "Delete " + (rowControl.title.trim() || "Untitled note")
             background: Rectangle {
-                color: !rowControl.selected && deleteButton.hovered ? Qt.rgba(0, 0, 0, 0.12) : "transparent"
+                color: !rowControl.selected && deleteButton.hovered ? Qt.alpha(Theme.fg, 0.12) : "transparent"
                 Rectangle { width: 1; height: parent.height; color: rowControl.highlighted ? Qt.alpha(Theme.bg, 0.25) : Theme.line }
             }
             contentItem: Text {

@@ -14,10 +14,15 @@
 #     in use, so a theme you chose yourself is left alone.
 #   - gtk-application-prefer-dark-theme in the GTK 3 and 4 settings.ini, for programs that
 #     read the file and not the portal.
+#   - the colours of Wille itself: dark or light is written to $XDG_STATE_HOME/wille/appearance
+#     (Theme.qml follows that file live) and the Waybar palette is swapped (Waybar reloads its
+#     style). LIGHT makes the interface white; DARK and SYSTEM keep it dark.
 # "system" restores the neutral value (default) and removes the line it wrote, then stops
 # touching anything.
 #
-# Environment (tests): WILLE_GTK_DIR=dir  replaces ~/.config for the settings.ini files
+# Environment (tests): WILLE_GTK_DIR=dir    replaces ~/.config for the settings.ini files and Waybar
+#                      WILLE_STATE_DIR=dir  replaces $XDG_STATE_HOME/wille
+#                      WILLE_NO_RELOAD=1    do not signal Waybar
 set -u
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
@@ -49,6 +54,20 @@ write_ini() {
     rm -f -- "$tmp"
 }
 
+# Wille's own colours: the state file for the shell, the palette for Waybar.
+apply_interface() {
+    local mode=dark state_dir="${WILLE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/wille}" tmp bar="$config_dir/waybar"
+    [[ "$choice" == light ]] && mode=light
+    mkdir -p -- "$state_dir" || return 0
+    tmp=$(mktemp "$state_dir/appearance.XXXXXX") || return 0
+    printf '%s\n' "$mode" >"$tmp"
+    if cmp -s -- "$tmp" "$state_dir/appearance" 2>/dev/null; then rm -f -- "$tmp"; else mv -f -- "$tmp" "$state_dir/appearance"; fi
+    [[ -f "$bar/palette-$mode.css" ]] || return 0
+    cmp -s -- "$bar/palette-$mode.css" "$bar/palette.css" 2>/dev/null && return 0
+    cp -f -- "$bar/palette-$mode.css" "$bar/palette.css" || return 0
+    [[ "${WILLE_NO_RELOAD:-}" == 1 ]] || pkill -SIGUSR2 -x waybar >/dev/null 2>&1 || true
+}
+
 apply() {
     local scheme theme ini
     case "$choice" in
@@ -67,6 +86,7 @@ apply() {
     fi
     write_ini "$config_dir/gtk-3.0/settings.ini" "$ini"
     write_ini "$config_dir/gtk-4.0/settings.ini" "$ini"
+    apply_interface
 }
 
 case "${1:-}" in
