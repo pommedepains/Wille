@@ -50,6 +50,9 @@ ROLLBACK_MODE=false
 TEST_RESTORE_MODE=false
 TEST_RESTORE_DIR=""
 ASSUME_YES=false
+DRY_RUN=false               # --dry-run: say what would happen, change nothing
+SNAPSHOT_TOOL=""            # snapper or timeshift, when one is set up (offered)
+TAKE_SNAPSHOT=false
 
 while (( $# > 0 )); do
     arg="$1"; shift
@@ -59,6 +62,7 @@ while (( $# > 0 )); do
         --vm)     VM_GL_TWEAKS=true ;;
         --rollback) ROLLBACK_MODE=true ;;
         --yes|-y) ASSUME_YES=true ;;
+        --dry-run) DRY_RUN=true ;;
         --test-restore)
             TEST_RESTORE_MODE=true
             if (( $# > 0 )) && [[ "$1" != -* ]]; then TEST_RESTORE_DIR="$1"; shift; fi
@@ -72,6 +76,9 @@ Usage: install.sh [options]
              Requires packages/pinned-pacman.txt.
   --vm       VirtualBox / weak GPU: configure Quickshell + Kitty to use software OpenGL
              (llvmpipe), optional boot wallpaper. Or set env WILLE_VM=1.
+
+  --dry-run  Show what an installation would install, replace and change,
+             then stop. Nothing is installed, copied or asked of sudo.
 
   --rollback          Undo the last installation: put the backed-up configs back
                       (the current ones are moved aside, never deleted), remove the
@@ -179,12 +186,114 @@ preflight() {
     ok "All checks passed."
 }
 
+# ─── Snapshot ───────────────────────────────────────────────────────
+# A snapshot of the system before the first change. Only a tool that is already set up is
+# used (snapper with a root config, or timeshift); none is ever installed or configured here.
+detect_snapshot_tool() {
+    if command -v snapper >/dev/null 2>&1 && snapper list-configs 2>/dev/null | grep -qE '^root[[:space:]]'; then
+        printf 'snapper\n'
+    elif command -v timeshift >/dev/null 2>&1; then
+        printf 'timeshift\n'
+    else
+        return 1
+    fi
+}
+
+take_snapshot() {
+    log "Taking a snapshot with $SNAPSHOT_TOOL (needs sudo)…"
+    local taken=false
+    case "$SNAPSHOT_TOOL" in
+        snapper)   sudo snapper -c root create --description "Before Wille install" && taken=true ;;
+        timeshift) sudo timeshift --create --comments "Before Wille install" --tags O && taken=true ;;
+    esac
+    if $taken; then
+        ok "Snapshot taken: \"Before Wille install\"."
+        return 0
+    fi
+    warn "The snapshot failed."
+    ask_yn "Install without it?" n || fatal "Stopped before changing anything."
+}
+
+# ─── Dry run ────────────────────────────────────────────────────────
+# What an installation would do, from the same lists the installer uses. Reads the system, writes nothing
+# (the checkout it reads is a temporary copy, removed on exit) and never calls sudo.
+dry_run_report() {
+    log "Dry run: nothing will be installed, copied or changed."
+    clone_repo
+    local list="$CLONE_DIR/packages/pacman.txt" package
+    require_manifest "$list"
+    local all=() missing=()
+    mapfile -t all < <(grep -vE '^\s*(#|$)' "$list")
+    if command -v pacman >/dev/null 2>&1; then
+        for package in "${all[@]}"; do
+            pacman -T "$package" >/dev/null 2>&1 || missing+=("$package")
+        done
+    else
+        warn "pacman not found: this is not an Arch system, every package counts as missing."
+        missing=("${all[@]}")
+    fi
+    echo
+    printf '%sPackages%s  %d listed, %d already installed, %d to install\n' \
+        "$C_BOLD" "$C_RESET" "${#all[@]}" "$(( ${#all[@]} - ${#missing[@]} ))" "${#missing[@]}"
+    (( ${#missing[@]} == 0 )) || printf '  + %s\n' "${missing[@]}"
+    if $PINNED_MODE; then
+        echo "  pinned mode: exact versions from packages/pinned-pacman.txt"
+    else
+        echo "  latest mode: the system is updated first (pacman -Syu) if you accept"
+    fi
+
+    local program pkg need absent=()
+    if [[ -r "$CLONE_DIR/packages/commands.txt" ]]; then
+        while IFS='|' read -r program pkg need; do
+            program=${program//[[:space:]]/}; pkg=${pkg//[[:space:]]/}; need=${need//[[:space:]]/}
+            [[ -z "$program" || "$program" == \#* ]] && continue
+            command -v "$program" >/dev/null 2>&1 || absent+=("$program ($pkg, ${need:-optional})")
+        done < <(grep -vE '^\s*(#|$)' "$CLONE_DIR/packages/commands.txt")
+    fi
+    printf '%sPrograms%s  %d not found on this machine\n' "$C_BOLD" "$C_RESET" "${#absent[@]}"
+    (( ${#absent[@]} == 0 )) || printf '  - %s\n' "${absent[@]}"
+
+    echo
+    printf '%sConfiguration%s  in %s (the old copy goes to %s)\n' "$C_BOLD" "$C_RESET" "$CONFIG_HOME" "$BACKUP_DIR"
+    local dir
+    for dir in "${MANAGED_DIRS[@]}"; do
+        if [[ -e "$CONFIG_HOME/$dir" || -L "$CONFIG_HOME/$dir" ]]; then
+            printf '  replaced  %s\n' "$dir"
+        else
+            printf '  created   %s\n' "$dir"
+        fi
+    done
+    for dir in "${PRESERVED_FILES[@]}"; do
+        [[ -e "$CONFIG_HOME/$dir" ]] && printf '  kept      %s (yours, never overwritten)\n' "$dir"
+    done
+
+    echo
+    printf '%sSystem%s  what you can accept or decline when you install\n' "$C_BOLD" "$C_RESET"
+    echo "  - services: NetworkManager, pipewire"
+    echo "  - SDDM as the only login screen, starting Hyprland (sudo)"
+    if detect_firewall; then echo "  - KDE Connect ports in the $FIREWALL_KIND firewall"; fi
+    local tool
+    if tool=$(detect_snapshot_tool); then
+        echo "  - a snapshot first, with $tool"
+    else
+        echo "  - no snapshot: neither snapper (root config) nor timeshift is set up"
+    fi
+    echo
+    ok "Nothing was changed. Run the installer without --dry-run to install."
+}
+
 # ─── User prompts ───────────────────────────────────────────────────
 collect_choices() {
     echo
     log "I'll ask a few questions before starting."
     echo
     BACKUP_OLD=true;          ask_yn "Backup existing configs to $BACKUP_DIR?" y || BACKUP_OLD=false
+    if SNAPSHOT_TOOL=$(detect_snapshot_tool); then
+        TAKE_SNAPSHOT=true
+        ask_yn "Take a system snapshot first with $SNAPSHOT_TOOL, so the whole install can be undone?" y || TAKE_SNAPSHOT=false
+    else
+        SNAPSHOT_TOOL=""
+    fi
     INSTALL_WALLPAPERS=true;  ask_yn "Install default wallpapers to ~/Pictures/wallpapers?" y || INSTALL_WALLPAPERS=false
     INSTALL_BASHRC=true;      ask_yn "Install Wille .bashrc (welcome banner + Wille prompt)?" y || INSTALL_BASHRC=false
     INSTALL_NAUTILUS=true;    ask_yn "Install Nautilus and its matching file-dialog theme (builds a small GTK module)?" y || INSTALL_NAUTILUS=false
@@ -1707,9 +1816,11 @@ test_restore() {
 main() {
     if $ROLLBACK_MODE; then rollback_install; return; fi
     if $TEST_RESTORE_MODE; then test_restore; return; fi
+    if $DRY_RUN; then dry_run_report; return; fi
     preflight
     collect_choices
     inspect_legacy_user_config
+    ! $TAKE_SNAPSHOT || take_snapshot
     install_base
     clone_repo
     install_packages

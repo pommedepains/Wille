@@ -46,6 +46,7 @@ class InstallerLuaMigrationTests(unittest.TestCase):
         *,
         extra_env: dict[str, str] | None = None,
         drop_root_privileges: bool = False,
+        stdin: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
         env = self.env.copy()
         if extra_env:
@@ -68,6 +69,7 @@ class InstallerLuaMigrationTests(unittest.TestCase):
             text=True,
             capture_output=True,
             check=False,
+            input=stdin,
             **identity,
         )
 
@@ -1122,9 +1124,81 @@ exit 0
         self.assertIn("repo=https://example.invalid/Wille.git", result.stdout)
         self.assertIn("dirty=no", result.stdout)
 
+
+    # ── --dry-run and the snapshot offer ────────────────────────────
+
+    def fake_system(self) -> Path:
+        calls = self.root / "calls.log"
+        self.write_executable("sudo", f'echo "sudo $@" >> {calls}\nexec "$@"\n')
+        self.write_executable("pacman", 'if [ "$1" = -T ]; then [ "$2" = tesseract ] && exit 1; exit 0; fi\nexit 0\n')
+        return calls
+
+    def test_dry_run_reports_and_changes_nothing(self) -> None:
+        calls = self.fake_system()
+        (self.config_home / "hypr").mkdir()
+        (self.config_home / "hypr" / "user.lua").write_text("-- mine\n")
+        env = {**self.env, "PATH": f"{self.fake_bin}{os.pathsep}{self.env['PATH']}"}
+        before = sorted(p.name for p in self.root.iterdir())
+        done = subprocess.run(["/usr/bin/bash", str(INSTALLER), "--dry-run"], env=env, cwd=self.root,
+                              text=True, capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        out = done.stdout
+        self.assertIn("+ tesseract", out)
+        self.assertIn("replaced  hypr", out)
+        self.assertIn("created   waybar", out)
+        self.assertIn("kept      hypr/user.lua", out)
+        self.assertIn("Nothing was changed", out)
+        self.assertFalse(calls.exists(), "a dry run must never call sudo")
+        self.assertEqual(sorted(p.name for p in self.root.iterdir()), before)   # temp checkout removed too
+        self.assertEqual((self.config_home / "hypr" / "user.lua").read_text(), "-- mine\n")
+        self.assertFalse(list(self.home.glob(".config-backup-*")))
+
+    def test_dry_run_leaves_the_questions_and_checks_alone(self) -> None:
+        text = INSTALLER.read_text(encoding="utf-8")
+        main = text[text.index("main() {"):]
+        self.assertLess(main.index("dry_run_report"), main.index("preflight"))
+
+    def test_a_set_up_snapshot_tool_is_found_and_used_before_anything_else(self) -> None:
+        calls = self.fake_system()
+        self.write_executable("snapper", 'case "$1" in list-configs) echo "root  /" ;; *) echo "snapper $@" >> ' + str(calls) + ' ;; esac\n')
+        done = self.run_installer_shell(
+            """
+            detect_snapshot_tool
+            SNAPSHOT_TOOL=snapper
+            take_snapshot
+            """,
+            extra_env={"PATH": f"{self.fake_bin}{os.pathsep}{self.env['PATH']}"},
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("snapper", done.stdout)
+        self.assertIn("sudo snapper -c root create --description Before Wille install", calls.read_text())
+        text = INSTALLER.read_text(encoding="utf-8")
+        main = text[text.index("main() {"):]
+        self.assertLess(main.index("take_snapshot"), main.index("install_base"))
+
+    def test_without_snapper_or_timeshift_nothing_is_offered(self) -> None:
+        self.write_executable("snapper", 'exit 0\n')      # installed, but no root config
+        done = self.run_installer_shell(
+            "detect_snapshot_tool",
+            extra_env={"PATH": f"{self.fake_bin}:/usr/bin:/bin"},
+        )
+        # timeshift may exist on the machine running the tests; only snapper's lack of a config matters.
+        self.assertNotEqual(done.stdout.strip(), "snapper")
+
+    def test_a_failed_snapshot_stops_the_install_unless_you_accept(self) -> None:
+        self.fake_system()
+        self.write_executable("snapper", "exit 1\n")
+        for answer, code in (("n", 1), ("y", 0)):
+            done = self.run_installer_shell(
+                "SNAPSHOT_TOOL=snapper\ntake_snapshot",
+                extra_env={"PATH": f"{self.fake_bin}{os.pathsep}{self.env['PATH']}"},
+                stdin=answer + "\n",
+            )
+            self.assertEqual(done.returncode, code, (answer, done.stdout, done.stderr))
+
     def test_the_cli_flags_are_known(self) -> None:
         text = INSTALLER.read_text(encoding="utf-8")
-        for flag in ("--rollback", "--test-restore", "--yes"):
+        for flag in ("--rollback", "--test-restore", "--yes", "--dry-run"):
             self.assertIn(flag, text)
 
     def test_sddm_becomes_the_only_login_path(self) -> None:

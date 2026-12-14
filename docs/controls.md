@@ -350,6 +350,18 @@ the repository and lists the commits in between. It installs nothing. Exit statu
 cannot be reached, 4 the installed version is unknown (installed from an archive).
 To update, run the installer again; your `user.lua` and settings are kept.
 
+## Dry run and snapshot
+
+```sh
+./install.sh --dry-run           # what would be installed, replaced and changed; changes nothing
+```
+
+The report lists the packages still to install, the programs not found, which configuration
+folders are replaced or created (and which of your files are kept), and the system changes you
+can accept or decline. It never calls `sudo`. When `snapper` (with a `root` configuration) or
+`timeshift` is already set up, the installer also offers a snapshot before the first change; it
+never installs or configures either tool.
+
 ## Rollback and restore test
 
 ```sh
