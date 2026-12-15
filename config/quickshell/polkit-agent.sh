@@ -60,7 +60,7 @@ start_agent() {
     if [[ ! -w "$log_dir" ]]; then out=/dev/null; fi
     "$bin" >"$out" 2>&1 &
     local pid=$!
-    sleep 3
+    sleep "${WILLE_POLKIT_GRACE:-3}"       # how long it must stay up to count as started
     if kill -0 "$pid" 2>/dev/null; then
         log_event ROUTINE "agent started: ${bin##*/}"
         wait "$pid"

@@ -152,8 +152,9 @@ esac
     def test_polkit_agent_starts_the_first_installed_program(self) -> None:
         marker = self.root / "started"
         fake = self.root / "fake-agent"
-        self.write(fake, f'#!/bin/sh\necho up > "{marker}"\nsleep 5\n')
-        result = self.run_polkit("--start", COUNT_polkit="0", WILLE_POLKIT_CANDIDATES=f"/nonexistent:{fake}")
+        self.write(fake, f'#!/bin/sh\necho up > "{marker}"\nsleep 1\n')
+        result = self.run_polkit("--start", COUNT_polkit="0", WILLE_POLKIT_GRACE="0.3",
+                                 WILLE_POLKIT_CANDIDATES=f"/nonexistent:{fake}")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(marker.exists())
         self.assertIn("agent started: fake-agent", "\n".join(self.log_lines()))
@@ -172,7 +173,8 @@ esac
         self.assertIn("no polkit agent is installed", "\n".join(self.log_lines()))
         crash = self.root / "crash-agent"
         self.write(crash, "#!/bin/sh\necho boom >&2\nexit 1\n")
-        result = self.run_polkit("--start", COUNT_polkit="0", WILLE_POLKIT_CANDIDATES=str(crash))
+        result = self.run_polkit("--start", COUNT_polkit="0", WILLE_POLKIT_GRACE="0.3",
+                                 WILLE_POLKIT_CANDIDATES=str(crash))
         self.assertEqual(result.returncode, 1)
         self.assertIn("crash-agent stopped at once", "\n".join(self.log_lines()))
         self.assertIn("boom", (self.state / "wille/polkit-agent.log").read_text(encoding="utf-8"))

@@ -41,23 +41,23 @@
   },
 
   "hyprland/window": {
-    "format": "<span foreground='#555c63'>//</span> {title}",
+    "format": "<span alpha='45%'>//</span> {title}",
     "max-length": 32
   },
 
   "cpu": {
-    "format": "<span foreground='#e8e8e8'>CPU</span> <span weight='medium'>{usage:>3}</span><span foreground='#e8e8e8'>%</span>",
+    "format": "CPU <span weight='medium'>{usage:>3}</span>%",
     "interval": 3
   },
 
   "memory": {
-    "format": "<span foreground='#e8e8e8'>MEM</span> <span weight='medium'>{percentage:>3}</span><span foreground='#e8e8e8'>%</span>",
+    "format": "MEM <span weight='medium'>{percentage:>3}</span>%",
     "interval": 3
   },
 
   "network": {
-    "format-wifi": "<span foreground='#e8e8e8'>NET</span> {essid}",
-    "format-ethernet": "<span foreground='#e8e8e8'>ETH</span> {ifname}",
+    "format-wifi": "NET {essid}",
+    "format-ethernet": "ETH {ifname}",
     "format-disconnected": "NET --",
     "max-length": 14,
     "tooltip-format": "{ipaddr}",
@@ -101,7 +101,7 @@
     "return-type": "json",
     "interval": "once",
     "signal": 9,
-    "format": "<span foreground='#e8e8e8' letter_spacing='2048' weight='medium'>{}</span>",
+    "format": "<span letter_spacing='2048' weight='medium'>{}</span>",
     "tooltip": false
   },
 

@@ -50,6 +50,12 @@ class PaletteTests(unittest.TestCase):
         # Light ink on a dark accent, as on the dark side: the accent fill must carry bg-coloured text.
         self.assertGreaterEqual(contrast(normalize.LIGHT["bg"], normalize.LIGHT["a1"]), 4.0)
 
+    def test_waybar_markup_carries_no_colour_of_its_own(self) -> None:
+        # Pango markup cannot read the palette, so a colour written there stays dark on a light bar.
+        markup = (REPO_ROOT / "config/waybar/config.jsonc").read_text(encoding="utf-8")
+        self.assertNotRegex(markup, r"#[0-9a-fA-F]{6}")
+        self.assertNotIn("foreground=", markup)
+
     def test_the_kitty_palettes_use_only_palette_colours(self) -> None:
         for version, palette in (("dark", normalize.PALETTE), ("light", normalize.LIGHT)):
             text = (REPO_ROOT / f"config/kitty/wille-colors-{version}.conf").read_text(encoding="utf-8")
