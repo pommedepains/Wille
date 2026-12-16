@@ -217,23 +217,6 @@ Scope {
             color: root.paper; border.color: root.line
             clip: true; enabled: root.opened
             MouseArea { anchors.fill: parent }
-            Item {
-                id: contentGridBackground
-                // Keep the original grid alignment, but only draw behind the content.
-                x: clipboardContent.x
-                y: clipboardContent.y + contentArea.y
-                width: clipboardContent.width
-                height: contentArea.height
-                clip: true
-                Repeater {
-                    model: Math.max(0, Math.ceil(drawer.width / (24 * root.s)))
-                    Rectangle { required property int index; x: index * 24 * root.s - contentGridBackground.x; width: 1; height: contentGridBackground.height; color: Qt.alpha(root.accent, root.dark ? 0.18 : 0.16) }
-                }
-                Repeater {
-                    model: Math.max(0, Math.ceil(contentGridBackground.height / (24 * root.s)) + 1)
-                    Rectangle { required property int index; y: index * 24 * root.s - contentGridBackground.y % (24 * root.s); height: 1; width: contentGridBackground.width; color: Qt.alpha(root.accent, root.dark ? 0.18 : 0.16) }
-                }
-            }
             FocusScope {
                 id: clipboardContent
                 anchors.fill: parent; anchors.margins: 1

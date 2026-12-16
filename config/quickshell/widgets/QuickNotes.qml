@@ -210,18 +210,6 @@ Scope {
 
             // Keep clicks inside the frame from reaching outside dismissal.
             MouseArea { anchors.fill: parent }
-            Item {
-                anchors.fill: parent
-                clip: true
-                Repeater {
-                    model: Math.max(0, Math.ceil(drawer.width / (20 * drawer.s)))
-                    Rectangle { required property int index; x: index * 20 * drawer.s; width: 1; height: drawer.height; color: Qt.alpha(Theme.a1, 0.08) }
-                }
-                Repeater {
-                    model: Math.max(0, Math.ceil(drawer.height / (20 * drawer.s)))
-                    Rectangle { required property int index; y: index * 20 * drawer.s; height: 1; width: drawer.width; color: Qt.alpha(Theme.a1, 0.08) }
-                }
-            }
             Rectangle { anchors.fill: parent; anchors.margins: 4 * drawer.s; color: "transparent"; border.color: Theme.line }
             Rectangle { x: -1; y: 16 * drawer.s; width: 4 * drawer.s; height: 40 * drawer.s; color: Theme.a1 }
             Repeater {

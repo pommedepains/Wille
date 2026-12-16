@@ -474,29 +474,6 @@ Scope {
                 z: 2
             }
 
-            // Decorative inner grid.
-            Canvas {
-                anchors.fill: parent
-                anchors.leftMargin: 3
-                opacity: 0.18
-                z: 0
-                onPaint: {
-                    const ctx = getContext("2d");
-                    ctx.strokeStyle = "rgba(38, 38, 39, 0.25)";
-                    ctx.lineWidth = 1;
-                    for (let x = 0; x < width; x += 16) {
-                        ctx.beginPath();
-                        ctx.moveTo(x, 0); ctx.lineTo(x, height);
-                        ctx.stroke();
-                    }
-                    for (let y = 0; y < height; y += 16) {
-                        ctx.beginPath();
-                        ctx.moveTo(0, y); ctx.lineTo(width, y);
-                        ctx.stroke();
-                    }
-                }
-            }
-
             ColumnLayout {
                 id: contentCol
                 anchors.left: parent.left

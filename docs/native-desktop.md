@@ -19,8 +19,8 @@ SYSTEM-03 clock label. Its CPU, memory, network, and process panels remain nativ
 Player, Quick Notes, Clipboard, and Quickshare share the cyan illustrated
 curtain. The player's opening and closing timing is 25% longer. Quick Notes
 has a COPY/COPIED button beside its save status, sized to match the new-note
-button, and copies only the body. Clipboard keeps the grid inside its content area, leaves its header
-and footer plain, and stops keyboard selection at the list boundaries.
+button, and copies only the body. Clipboard leaves its header and footer plain and stops keyboard
+selection at the list boundaries. No panel draws a grid behind its content.
 
 The application menu has a redesigned header, search field, selection markers,
 and animated footer buttons. IBM Plex Mono is bundled for the menu and Waybar.

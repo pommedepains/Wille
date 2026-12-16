@@ -221,32 +221,12 @@ Item {
                     readonly property int horizontalInset: root.s(root.narrow ? 16 : root.compact ? 12 : 18)
                     readonly property int verticalInset: root.s(root.compact ? 12 : 14)
                     readonly property real naturalHeight: details.implicitHeight + 2 * verticalInset
-                    readonly property int gridStep: Math.max(1, root.s(24))
                     x: root.narrow ? 0 : matrixArea.width
                     y: root.narrow ? matrixArea.height : 0
                     width: root.narrow ? parent.width : parent.width - matrixArea.width
                     height: root.narrow ? naturalHeight : mainRow.height
                     clip: true
 
-                    // The approved design keeps a faint grid only behind the metadata.
-                    Repeater {
-                        model: Math.max(0, Math.ceil(copyArea.width / copyArea.gridStep))
-                        Rectangle {
-                            required property int index
-                            x: index * copyArea.gridStep
-                            width: 1; height: copyArea.height
-                            color: Theme.a1; opacity: 0.035
-                        }
-                    }
-                    Repeater {
-                        model: Math.max(0, Math.ceil(copyArea.height / copyArea.gridStep))
-                        Rectangle {
-                            required property int index
-                            y: index * copyArea.gridStep
-                            width: copyArea.width; height: 1
-                            color: Theme.a1; opacity: 0.035
-                        }
-                    }
                     Column {
                         id: details
                         x: copyArea.horizontalInset; y: copyArea.verticalInset

@@ -24,6 +24,25 @@ class ComputedModelTests(unittest.TestCase):
         self.assertEqual(unclamped, [])
 
 
+class NoGridBackgroundTests(unittest.TestCase):
+    """No panel draws a grid of thin lines behind its content."""
+
+    GRID = re.compile(r"Repeater\s*\{[^{}]*model:[^{}]*(?:width|height)[^{}]*Rectangle\s*\{[^{}]*?\b(?:width|height):\s*1\s*[;\n}]", re.S)
+
+    def test_no_repeater_draws_hairlines_across_a_panel(self) -> None:
+        found = []
+        for path in sorted((REPO_ROOT / "config/quickshell").rglob("*.qml")):
+            text = path.read_text(encoding="utf-8")
+            if self.GRID.search(text):
+                found.append(str(path.relative_to(REPO_ROOT)))
+        self.assertEqual(found, [])
+
+    def test_the_old_grids_are_gone(self) -> None:
+        text = "".join(p.read_text(encoding="utf-8") for p in (REPO_ROOT / "config/quickshell").rglob("*.qml"))
+        for word in ("contentGridBackground", "gridStep", "Decorative inner grid", "Fine grid"):
+            self.assertNotIn(word, text)
+
+
 class ClosuresOnDestroyedObjectsTests(unittest.TestCase):
     """Cards, glyphs and note editors are created and destroyed all the time. A closure handed to
     Qt.callLater can run after its object is gone, and Qt logs "Attempted to evaluate an
