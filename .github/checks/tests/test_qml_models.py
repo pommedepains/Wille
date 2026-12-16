@@ -1,0 +1,28 @@
+"""A Repeater whose model is computed from a size must never be negative.
+
+A panel that is still sliding in (or not laid out yet) can have a negative width or height, and
+Quickshell logs "Model size of -6 is less than 0" for every one of them.
+"""
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+COMPUTED = re.compile(r"^\s*model:\s*(?P<expr>.*(?:Math\.(?:ceil|floor|round)|\bwidth\b|\bheight\b|\brows\b).*)$")
+
+
+class ComputedModelTests(unittest.TestCase):
+    def test_sized_models_are_clamped_at_zero(self) -> None:
+        unclamped = []
+        for path in sorted((REPO_ROOT / "config/quickshell").rglob("*.qml")):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                match = COMPUTED.match(line)
+                if match and not match.group("expr").strip().startswith("Math.max(0,"):
+                    unclamped.append(f"{path.relative_to(REPO_ROOT)}:{number}: {line.strip()}")
+        self.assertEqual(unclamped, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

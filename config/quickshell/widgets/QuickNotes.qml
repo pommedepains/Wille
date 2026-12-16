@@ -214,11 +214,11 @@ Scope {
                 anchors.fill: parent
                 clip: true
                 Repeater {
-                    model: Math.ceil(drawer.width / (20 * drawer.s))
+                    model: Math.max(0, Math.ceil(drawer.width / (20 * drawer.s)))
                     Rectangle { required property int index; x: index * 20 * drawer.s; width: 1; height: drawer.height; color: Qt.alpha(Theme.a1, 0.08) }
                 }
                 Repeater {
-                    model: Math.ceil(drawer.height / (20 * drawer.s))
+                    model: Math.max(0, Math.ceil(drawer.height / (20 * drawer.s)))
                     Rectangle { required property int index; y: index * 20 * drawer.s; height: 1; width: drawer.width; color: Qt.alpha(Theme.a1, 0.08) }
                 }
             }

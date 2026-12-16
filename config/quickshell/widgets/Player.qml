@@ -230,7 +230,7 @@ Item {
 
                     // The approved design keeps a faint grid only behind the metadata.
                     Repeater {
-                        model: Math.ceil(copyArea.width / copyArea.gridStep)
+                        model: Math.max(0, Math.ceil(copyArea.width / copyArea.gridStep))
                         Rectangle {
                             required property int index
                             x: index * copyArea.gridStep
@@ -239,7 +239,7 @@ Item {
                         }
                     }
                     Repeater {
-                        model: Math.ceil(copyArea.height / copyArea.gridStep)
+                        model: Math.max(0, Math.ceil(copyArea.height / copyArea.gridStep))
                         Rectangle {
                             required property int index
                             y: index * copyArea.gridStep

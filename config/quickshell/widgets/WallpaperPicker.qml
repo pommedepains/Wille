@@ -408,7 +408,7 @@ ShellRoot {
             active: field.gpuRendering
             sourceComponent: Item {
                 Repeater {
-                    model: field.rows * field.batches
+                    model: Math.max(0, field.rows * field.batches)
                     PhaseLines {
                         required property int index
                         vertexShader: field.vertexShaderUrl
