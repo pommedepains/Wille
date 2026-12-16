@@ -34,7 +34,6 @@ sddm | sddm | required
 fastfetch | fastfetch | optional
 btop | btop | optional
 lspci | pciutils | optional
-cloudflared | cloudflared | optional
 powerprofilesctl | power-profiles-daemon | optional
 kdeconnect-cli | kdeconnect | optional
 pw-play | pipewire | optional

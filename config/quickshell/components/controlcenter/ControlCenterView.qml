@@ -25,7 +25,7 @@ Item {
     property real spread: controller.open && !controller.closing ? 1 : 0
     readonly property var slots: [
         {key:"top",number:"01",title:"Connection"},
-        {key:"left",number:"02",title:"Quickshare"},
+        {key:"left",number:"02",title:"Phone Link"},
         {key:"right",number:"03",title:"Notifications"},
         {key:"bottom",number:"04",title:"Audio / Display"},
         {key:"center",number:"00",title:"Menu"}
@@ -125,11 +125,6 @@ Item {
         function onNotificationsChanged() { view.refresh() }
         function onOpenGroupsChanged() { view.refresh() }
         function onDndEnabledChanged() { view.refresh() }
-        function onPendingFilePathChanged() { view.refresh() }
-        function onQshareTunnelChanged() { view.refresh() }
-        function onQshareKeepAliveChanged() { view.refresh() }
-        function onQshareOutputDirChanged() { view.refresh() }
-        function onQshareUrlChanged() { view.refresh() }
     }
     ListModel { id: actionModel; dynamicRoles: true }
 

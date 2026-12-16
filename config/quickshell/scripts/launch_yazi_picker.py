@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Launch the qshare Yazi picker using a private per-user chooser file."""
+"""Launch the Yazi file picker using a private per-user chooser file."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ def main() -> int:
 
 
     subprocess.run(
-        ["notify-send", "qshare", "No supported terminal found (foot/alacritty/kitty/wezterm)"],
+        ["notify-send", "Wille", "No supported terminal found (foot/alacritty/kitty/wezterm)"],
         check=False,
     )
     return 1

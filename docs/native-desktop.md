@@ -16,7 +16,7 @@ Fastfetch uses a compact glyph beside native system and hardware readings.
 btop uses charcoal frames, cyan activity and selection, square corners, and a
 SYSTEM-03 clock label. Its CPU, memory, network, and process panels remain native.
 
-Player, Quick Notes, Clipboard, and Quickshare share the cyan illustrated
+Player, Quick Notes, and Clipboard share the cyan illustrated
 curtain. The player's opening and closing timing is 25% longer. Quick Notes
 has a COPY/COPIED button beside its save status, sized to match the new-note
 button, and copies only the body. Clipboard leaves its header and footer plain and stops keyboard
@@ -35,9 +35,8 @@ backlight power. Runtime state remains outside the repository.
 Volume and mute are available in the Control Center and through the volume
 keys. There is no separate left-edge volume popup or hover area.
 
-Quickshare uses a charcoal, light, and cyan glyph-style QR image. Tests check
-module centres and protected QR regions. These checks do not replace scanning
-the displayed result with a phone.
+The Control Center's left slot is the phone link (KDE Connect). Quick Share
+and its QR window were removed.
 
 ## Native lock and wallpaper picker
 

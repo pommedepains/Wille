@@ -1308,7 +1308,7 @@ enable_services() {
 }
 
 
-# Short commands for the helpers, next to qshare.
+# Short commands for the helpers.
 deploy_cli_links() {
     local pair name target link
     mkdir -p "$HOME/.local/bin"
@@ -1319,33 +1319,15 @@ deploy_cli_links() {
         [[ -L "$link" || -e "$link" ]] && rm -f "$link"
         ln -s "$target" "$link" && ok "Symlinked $name: $link"
     done
-}
+    # Quick Share is gone (KDE Connect replaced it): drop its old command link.
+    if [[ -L "$HOME/.local/bin/qshare" ]]; then rm -f "$HOME/.local/bin/qshare"; fi
 
-# ─── qshare CLI symlink ────────────────────────────────────────────
-deploy_qshare_symlink() {
-    local script="$CONFIG_HOME/quickshell/scripts/qshare.py"
-    local link="$HOME/.local/bin/qshare"
-
-    if [[ ! -f "$script" ]]; then
-        warn "qshare.py not found in quickshell/scripts/, skipping symlink."
-        return
-    fi
-
-    mkdir -p "$HOME/.local/bin"
-    if [[ -L "$link" || -e "$link" ]]; then
-        rm -f "$link"
-    fi
-    ln -s "$script" "$link"
-    ok "Symlinked qshare CLI: $link → $script"
-
-    # Check that ~/.local/bin is in PATH
     if ! echo "$PATH" | tr ':' '\n' | grep -qFx "$HOME/.local/bin"; then
-        warn "~/.local/bin is not in your PATH."
+        warn "\$HOME/.local/bin is not in your PATH."
         warn "Add this line to ~/.bashrc.local:"
         warn "  export PATH=\"\$HOME/.local/bin:\$PATH\""
     fi
 }
-
 
 # ─── Final message ─────────────────────────────────────────────────
 finalize() {
@@ -1864,7 +1846,6 @@ main() {
     deploy_commands_list
     deploy_shell_config
     setup_user_dirs
-    deploy_qshare_symlink
     deploy_cli_links
     enable_services
     open_phone_ports

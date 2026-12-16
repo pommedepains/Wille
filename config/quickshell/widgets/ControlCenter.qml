@@ -57,9 +57,7 @@ Scope {
                   {key:"brightness",label:"Brightness"},
                   {key:"power",     label:"Power"},
                   {key:"gpu",       label:"GPU"} ],
-        left:   [ {key:"send",      label:"Send"},
-                  {key:"receive",   label:"Receive"},
-                  {key:"phone",     label:"Phone"} ],
+        left:   [ {key:"phone",     label:"Phone"} ],
         right:  [ {key:"history",   label:"History"},
                   {key:"dnd",       label:"Do Not Disturb"} ]
     })
@@ -75,10 +73,6 @@ Scope {
                               actions:[{key:"placeholder",label:"Sub-menu coming"}]},
         "bottom.brightness":{h3:"Brightness",          status:"—",    on:false,
                               actions:[]},
-        "left.send":        {h3:"Send Files",          status:"Ready", on:false,
-                              actions:[{key:"placeholder",label:"Sub-menu coming"}]},
-        "left.receive":     {h3:"Receive Files",       status:"—",    on:false,
-                              actions:[{key:"placeholder",label:"Sub-menu coming"}]},
         "right.history":    {h3:"Notification History",status:"—",    on:false,
                               actions:[{key:"placeholder",label:"Sub-menu coming"}]},
         "right.dnd":        {h3:"Do Not Disturb",      status:"—",    on:false,
@@ -99,8 +93,11 @@ Scope {
                 "BRT " + (brightnessAvailable ? Math.round(brightnessLevel * 100) + "%" : "—")]
         }
         if (key === "right") return [notifications.length + " notifications", "HISTORY", "DND " + (dndEnabled ? "ON" : "OFF")]
-        if (key === "left") return [qshareUrl ? "Transfer active" : "Send / receive", qshareUrl ? "ACTIVE" : "READY",
-            phoneLinkedCount > 0 ? "PHONE LINKED" : (qshareTunnel ? "INTERNET" : "LOCAL")]
+        if (key === "left") {
+            var current = phoneCurrent()
+            return [current ? current.name : "No phone", phoneLinkedCount > 0 ? "LINKED" : "NO LINK",
+                phoneLinkedCount > 0 ? "PHONE LINKED" : "NO PHONE"]
+        }
         return ["", "", ""]
     }
 
@@ -186,36 +183,6 @@ Scope {
             gpuActions.push({key:"refresh", label:"Refresh GPUs", disabled:gpuBusy})
             return gpuActions
         }
-        // Quickshare Send (qshare.py)
-        if (key === "left.send") {
-            var acts4 = []
-            acts4.push({key:"pick-file", label: pendingFilePath
-                ? pendingFilePath.split("/").pop()
-                : "Pick file with Yazi", primary:true})
-            if (pendingFilePath !== "") {
-                acts4.push({key:"clear-file", label: "Cancel selection"})
-            }
-            acts4.push({key:"toggle-tunnel",
-                label:"Internet tunnel", metadata:qshareTunnel ? "ON" : "OFF"})
-            acts4.push({key:"toggle-keepalive",
-                label:"Keep alive", metadata:qshareKeepAlive ? "ON" : "OFF"})
-            if (pendingFilePath !== "") {
-                acts4.push({key:"start-send", label: "Generate QR", primary:true})
-            }
-            return acts4
-        }
-        // Quickshare Receive (qshare.py)
-        if (key === "left.receive") {
-            var acts5 = []
-            var dirShort = qshareOutputDir.replace(home, "~")
-            acts5.push({key:"cycle-output", label: "Output: " + dirShort})
-            acts5.push({key:"toggle-tunnel",
-                label:"Internet tunnel", metadata:qshareTunnel ? "ON" : "OFF"})
-            acts5.push({key:"toggle-keepalive",
-                label:"Keep alive", metadata:qshareKeepAlive ? "ON" : "OFF"})
-            acts5.push({key:"start-recv", label: "Open receiver", primary:true})
-            return acts5
-        }
         // Phone link (KDE Connect, through scripts/phone_ctl.py): the phones, then what the chosen one can do.
         if (key === "left.phone") {
             var phoneActs = []
@@ -294,8 +261,6 @@ Scope {
         if (key === "bottom.brightness") return "Brightness"
         if (key === "bottom.power")      return "Power Profile"
         if (key === "bottom.gpu")        return "GPU / Primary Renderer"
-        if (key === "left.send")         return "Send Files"
-        if (key === "left.receive")      return "Receive Files"
         if (key === "left.phone")        return "Phone Link"
         if (key === "right.history")     return "Notifications"
         if (key === "right.dnd")         return "Do Not Disturb"
@@ -343,14 +308,6 @@ Scope {
             else if (gpuStatus.pending) gpuSummary += "\nNext login · " + gpuLabel(gpuStatus.saved)
             return gpuSummary
         }
-        if (key === "left.send") {
-            if (pendingFilePath === "") return "Ready · pick a file"
-            return qshareTunnel ? "Tunnel mode" : "LAN mode"
-        }
-        if (key === "left.receive") {
-            return qshareTunnel ? "Tunnel · " + qshareOutputDir.replace(home, "~")
-                                : "LAN · " + qshareOutputDir.replace(home, "~")
-        }
         if (key === "left.phone") {
             if (phoneNote !== "") return phoneNote
             var shown = phoneCurrent()
@@ -375,8 +332,6 @@ Scope {
         if (key === "bottom.brightness") return brightnessAvailable
         if (key === "bottom.power")      return powerStatus.available && !powerFailed
         if (key === "bottom.gpu")        return gpuActiveId !== ""
-        if (key === "left.send")         return pendingFilePath !== ""
-        if (key === "left.receive")      return qshareUrl !== ""
         if (key === "left.phone")        return phoneLinkedCount > 0
         if (key === "right.history")     return notifications.length > 0
         if (key === "right.dnd")         return dndEnabled
@@ -931,32 +886,8 @@ Scope {
         dndEnabled = state
     }
 
-    // ── System data: Quickshare (qshare.py) ──
-    property string pendingFilePath: ""   // selected file path waiting to be sent
-
-    // ── qshare state ──
-    property bool   qshareTunnel:    false
-    property bool   qshareKeepAlive: false
-    property string qshareOutputDir: home + "/Downloads"
-    property string qshareUrl:       ""     // active URL (modal visible when non-empty)
-    property string qshareQrPath:    ""     // QR PNG path
-    property string qshareLabel:     ""     // e.g. "sending: photo.jpg" or "receiving → ~/Downloads"
-    property string qshareLastTick:  ""     // last file transferred (for feedback)
-    property bool   qshareCancelled: false
-    property string qshareRunId:     "idle"
-    readonly property string qshareScriptPath: xdgConfigHome + "/quickshell/scripts/qshare.py"
     readonly property string networkScriptPath: xdgConfigHome + "/quickshell/scripts/network_ctl.py"
     readonly property string yaziScriptPath: xdgConfigHome + "/quickshell/scripts/launch_yazi_picker.py"
-    readonly property string qshareEventFile: runtimeDir + "/qshare-events-" + qshareRunId
-    readonly property string qshareQrFile: runtimeDir + "/qshare-qr-" + qshareRunId + ".png"
-
-    readonly property var qshareOutputDirs: [
-        home + "/Downloads",
-        home + "/Pictures",
-        home + "/Documents",
-        "/tmp"
-    ]
-
     // Opens the panel again where it was left (after yazi, which hides it).
     function reopenAt(slotKey, subKey) {
         curtainCover.stop()
@@ -1003,7 +934,7 @@ Scope {
             onStreamFinished: {
                 var path = this.text.trim()
                 if (path && root.phoneFileFor !== "") {
-                    // The file was picked for a phone, not for Quickshare.
+                    // The file was picked for a phone.
                     yaziCheckTimer.running = false
                     yaziCheckTimer.count = 0
                     var target = root.phoneDevices.filter(function(d) { return d.id === root.phoneFileFor })[0]
@@ -1013,139 +944,6 @@ Scope {
                     phoneShare.running = true
                     root.phoneFileFor = ""
                     if (!root.open) root.reopenAt("left", "phone")
-                } else if (path && path !== root.pendingFilePath) {
-                    root.pendingFilePath = path
-                    yaziCheckTimer.running = false
-                    yaziCheckTimer.count = 0
-                    // Reopen the Control Center on left.send with the selected file.
-                    if (!root.open) {
-                        curtainCover.stop()
-                        root.curtainFrac = root.reducedMotion ? 0 : 1
-                        if (!root.reducedMotion) curtainReveal.restart()
-                        root.open = true
-                        root.closing = false
-                        root.level = 3
-                        root.slot = "left"
-                        root.sub = "send"
-                        root.action = root.firstAction()
-                    }
-                }
-            }
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════════
-    //   qshare.py — process, event polling, start/stop
-    // ═══════════════════════════════════════════════════════════════════
-
-    function startQshare(mode, filePath) {
-        // Keep the active process bound to the run-specific event and QR files.
-        if (qshareProc.running)
-            return
-
-        // Reset state
-        root.qshareRunId = Date.now().toString()
-        root.qshareUrl = ""
-        root.qshareQrPath = ""
-        root.qshareLastTick = ""
-        root.qshareCancelled = false
-
-        // Build the command.
-        var args = ["python3", qshareScriptPath, mode]
-        if (mode === "send") {
-            args.push(filePath)
-            qshareLabel = "sending: " + filePath.split("/").pop()
-        } else {
-            args.push("-o"); args.push(qshareOutputDir)
-            qshareLabel = "receiving → " + qshareOutputDir.replace(home, "~")
-        }
-        if (qshareTunnel)    args.push("--tunnel")
-        if (qshareKeepAlive) args.push("--keep-alive")
-        args.push("--qr-out");     args.push(qshareQrFile)
-        args.push("--event-file"); args.push(qshareEventFile)
-
-        qshareProc.command = args
-        qshareProc.running = true
-        qshareEventPoll.running = true
-    }
-
-    function stopQshare() {
-        qshareCancelled = true
-        qshareProc.running = false   // SIGTERM
-        qshareEventPoll.running = false
-        qshareUrl = ""
-        qshareQrPath = ""
-        // Reset pendingFilePath after a send.
-        pendingFilePath = ""
-    }
-
-    Process {
-        id: qshareProc
-        running: false
-        command: ["sh","-c","true"]
-        // stdout/stderr ignored — rely on the event file.
-        onRunningChanged: {
-            if (!running) {
-                // Process finished → close the modal after a short delay to
-                // Give the final tick time to appear.
-                qshareEventPoll.running = false
-                qshareCloseTimer.restart()
-            }
-        }
-    }
-
-    Timer {
-        id: qshareCloseTimer
-        interval: qshareCancelled ? 0 : 600
-        repeat: false
-        onTriggered: {
-            qshareUrl = ""
-            qshareQrPath = ""
-            qshareLastTick = ""
-            qshareCleanupProc.command = ["rm", "-f", root.qshareEventFile, root.qshareQrFile]
-            qshareCleanupProc.running = true
-            // Reset pendingFilePath after a successful send transfer.
-            if (!qshareCancelled && root.sub === "send") {
-                pendingFilePath = ""
-            }
-        }
-    }
-
-    Process {
-        id: qshareCleanupProc
-        running: false
-    }
-
-    // Poll the event file for URL/QR/TICK/DONE.
-    Timer {
-        id: qshareEventPoll
-        interval: 500
-        repeat: true
-        running: false
-        onTriggered: qshareEventReader.running = true
-    }
-
-    Process {
-        id: qshareEventReader
-        running: false
-        command: ["cat", root.qshareEventFile]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var lines = this.text.split("\n")
-                for (var i = 0; i < lines.length; i++) {
-                    var line = lines[i].trim()
-                    if (!line) continue
-                    if (line.indexOf("URL ") === 0) {
-                        root.qshareUrl = line.substring(4)
-                    } else if (line.indexOf("QR ") === 0) {
-                        root.qshareQrPath = line.substring(3)
-                    } else if (line.indexOf("TICK ") === 0) {
-                        root.qshareLastTick = line.substring(5)
-                    } else if (line === "DONE") {
-                        // The process stops on its own; onRunningChanged handles it.
-                    } else if (line === "CANCELLED") {
-                        root.qshareCancelled = true
-                    }
                 }
             }
         }
@@ -1411,52 +1209,6 @@ Scope {
             } else if (actionKey.indexOf("set-volume:") === 0) {
                 var vol = actionKey.substring(11)
                 root.setAudioPercent(Number(vol))
-                return
-            }
-        }
-        // ── Quickshare Send (qshare.py) ──
-        else if (slotKey === "left" && subKey === "send") {
-            if (actionKey === "pick-file") {
-                // Launch the floating terminal with Yazi.
-                // 1) Wait ~350ms for the Control Center to release exclusive focus
-                //    (the close animation lasts 290ms).
-                // 2) Launch Yazi in the background.
-                // 3) Force focus with hyprctl if Hyprland did not assign it
-                //    automatically (a race condition is possible).
-                yaziProc.running = true
-                // Close the Control Center so the Yazi window can receive focus.
-                close()
-                return
-            } else if (actionKey === "clear-file") {
-                pendingFilePath = ""
-                return
-            } else if (actionKey === "toggle-tunnel") {
-                qshareTunnel = !qshareTunnel
-                return
-            } else if (actionKey === "toggle-keepalive") {
-                qshareKeepAlive = !qshareKeepAlive
-                return
-            } else if (actionKey === "start-send") {
-                if (pendingFilePath === "") return
-                root.startQshare("send", pendingFilePath)
-                return
-            }
-        }
-        // ── Quickshare Receive (qshare.py) ──
-        else if (slotKey === "left" && subKey === "receive") {
-            if (actionKey === "toggle-tunnel") {
-                qshareTunnel = !qshareTunnel
-                return
-            } else if (actionKey === "toggle-keepalive") {
-                qshareKeepAlive = !qshareKeepAlive
-                return
-            } else if (actionKey === "cycle-output") {
-                var dirs = qshareOutputDirs
-                var idx = dirs.indexOf(qshareOutputDir)
-                qshareOutputDir = dirs[(idx + 1) % dirs.length]
-                return
-            } else if (actionKey === "start-recv") {
-                root.startQshare("recv", "")
                 return
             }
         }
@@ -1754,11 +1506,6 @@ Scope {
 
                 Keys.onPressed: function(e) {
                     var k = e.key
-                    if (root.qshareUrl !== "" || qrOverlay.blocking) {
-                        if (k === Qt.Key_Escape && root.qshareUrl !== "") root.stopQshare()
-                        e.accepted = true
-                        return
-                    }
                     if (k === Qt.Key_Escape)                          { root.back();          e.accepted = true }
                     else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) {
                         root.activateCurrent(); e.accepted = true
@@ -1772,7 +1519,6 @@ Scope {
                 ControlCenterView {
                     id: controlView
                     controller: root
-                    enabled: !qrOverlay.blocking
                     width: Math.max(280, Math.min(936, parent.width - 80))
                     height: implicitHeight
                     availableHeight: parent.height - 80
@@ -1790,20 +1536,6 @@ Scope {
                     visible: width > 0
                 }
 
-                // ═══════════════════════════════════════════════════════
-                //   qshare QR modal (visible when qshareUrl !== "")
-                // ═══════════════════════════════════════════════════════
-                QuickshareOverlay {
-                    id: qrOverlay
-                    controller: root
-                    anchors.fill: parent
-                    z: 100
-                    requestedOpen: root.qshareUrl !== "" && controlPanel.isActive && root.open && !root.closing
-                    onBlockingChanged: {
-                        if (!blocking && root.open && !root.closing && controlPanel.isActive && root.wifiPromptSSID === "")
-                            keyHandler.forceActiveFocus()
-                    }
-                }
             }
         }
     }

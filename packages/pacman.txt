@@ -83,11 +83,8 @@ noto-fonts
 noto-fonts-cjk
 noto-fonts-emoji
 
-# ─── Python dependencies for Quickshare and clipboard ─
+# ─── Python dependencies for the clipboard and screenshots ─
 python-pillow
-python-qrcode
-
-cloudflared
 
 # ─── XDG ───────────────────────────────────────────────
 xdg-user-dirs

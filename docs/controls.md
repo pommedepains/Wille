@@ -31,11 +31,8 @@ Open the Control Center with `SUPER + Tab`. Its four areas provide:
 
 - **Connection:** Wi-Fi and Bluetooth
 - **Audio and display:** output selection, volume, mute, per-monitor brightness, the power profile and the GPU
-- **Quickshare and phone:** send or receive files using HTTP and QR codes, and the phone link (KDE Connect: ping, find, send a file or the clipboard)
+- **Phone link:** KDE Connect (ping, find, send a file or the clipboard)
 - **Notifications:** history grouped by application, actions, Do Not Disturb, and Clear All
-
-See the [Quickshare guide](quickshare.md) for transfer steps, limits, and
-network-safety information.
 
 Use `W`, `A`, `S`, `D` or the arrow keys to move. Press `Enter` or `Space` to
 open the selected item, and press `Esc` to go back or close the menu.
@@ -59,8 +56,8 @@ offering buttons that do nothing. From a terminal: `scripts/power_ctl.py status`
 
 ## Phone link
 
-The phone link lives in the Control Center (`SUPER + Tab`), on the left, next to Quickshare:
-Send, Receive, **Phone**. It uses [KDE Connect](https://kdeconnect.kde.org/) in the
+The phone link lives in the Control Center (`SUPER + Tab`), on the left, alone in
+its slot (it replaced Quick Share). It uses [KDE Connect](https://kdeconnect.kde.org/) in the
 background; none of its windows is opened. The phones on the network are listed with their
 link state and battery; choose one, then:
 

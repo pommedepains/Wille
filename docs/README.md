@@ -2,7 +2,6 @@
 
 - [Customize the desktop](customize.md)
 - [Controls and keybindings](controls.md)
-- [Send and receive files with Quickshare](quickshare.md)
 - [Wille Home for Android phones](android.md)
 - [Common problems and recovery](help.md)
 - [Tested software versions](versions.md)

@@ -61,3 +61,26 @@ class ClosuresOnDestroyedObjectsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QuickShareRemovedTests(unittest.TestCase):
+    """KDE Connect replaced Quick Share in the Control Center."""
+
+    CC = REPO_ROOT / "config/quickshell/widgets/ControlCenter.qml"
+    VIEW = REPO_ROOT / "config/quickshell/components/controlcenter/ControlCenterView.qml"
+
+    def test_no_quick_share_code_is_left(self) -> None:
+        for path in (self.CC, self.VIEW):
+            text = path.read_text(encoding="utf-8").lower()
+            self.assertNotIn("qshare", text, path.name)
+            self.assertNotIn("quickshare", text, path.name)
+        for gone in ("scripts/qshare.py", "components/controlcenter/QuickshareDialog.qml",
+                     "components/controlcenter/QuickshareOverlay.qml", "docs/quickshare.md"):
+            self.assertFalse((REPO_ROOT / gone).exists(), gone)
+
+    def test_left_slot_holds_only_the_phone_link(self) -> None:
+        text = self.CC.read_text(encoding="utf-8")
+        self.assertRegex(text, r'left:\s*\[\s*\{key:"phone",\s*label:"Phone"\}\s*\]')
+        self.assertNotIn("left.send", text)
+        self.assertNotIn("left.receive", text)
+        self.assertIn('title:"Phone Link"', self.VIEW.read_text(encoding="utf-8"))

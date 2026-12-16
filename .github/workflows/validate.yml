@@ -24,7 +24,7 @@ jobs:
       - name: Install target-platform validation tools
         run: >-
           pacman -Syu --noconfirm --needed
-          git hyprland lua mpv python python-pillow python-qrcode quickshell qt6-declarative
+          git hyprland lua mpv python python-pillow quickshell qt6-declarative
           qt6-shadertools ripgrep shellcheck
 
       - name: Check out repository
@@ -34,7 +34,7 @@ jobs:
         run: bash .github/checks/validate.sh
 
   # Arch ships the newest Python, so the job above cannot catch code that needs
-  # a recent standard library. Quickshare once relied on an HTTPStatus name that
+  # a recent standard library. The scripts once relied on an HTTPStatus name that
   # only exists from Python 3.13; this matrix keeps older interpreters honest.
   python-compat:
     runs-on: ubuntu-latest
@@ -56,7 +56,7 @@ jobs:
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pillow "qrcode[pil]"
+          python -m pip install pillow
           sudo apt-get update
           sudo apt-get install -y mpv lua5.4 shellcheck
 

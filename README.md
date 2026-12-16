@@ -59,7 +59,7 @@ phone link.
 - A Control Center with a NERV-console look: chamfered panels, cyan telemetry
 - Quickshell launcher with ranked search (names, keywords, initials, most-used first), lock screen, power menu (shut down, restart, sleep, hybrid sleep, hibernate, log out, lock), settings menu (cursor, bar title, shortcuts, lock delay), angular cursor theme, notifications, player, and wallpaper picker
 - Minimize with `SUPER + H`: windows go to a retractable taskbar on the screen edge of your choice; keep applications in it and reorder the tiles with a right click
-- Wi-Fi, Bluetooth, audio, per-monitor brightness, and Quickshare controls
+- Wi-Fi, Bluetooth, audio, per-monitor brightness, and phone link (KDE Connect) controls
 - Standalone quick notes drawer on `SUPER + N`, with local autosave and deletion Undo
 - Clipboard history on `SUPER + C`, with search, image previews, pins, and deletion Undo
 - Compact music player with an artwork glyph matrix, hover colour reveal, and local track drawer

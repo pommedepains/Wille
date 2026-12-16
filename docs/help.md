@@ -27,11 +27,11 @@ separate secure lock process.
 Place JPG, PNG, or WebP files in `~/Pictures/wallpapers/`, then open the picker
 with `SUPER + P`.
 
-## Quickshare does not connect
+## The phone does not appear
 
-Both devices must be able to reach each other for a local transfer. Use a
-trusted local network or enable tunnel mode. See the
-[Quickshare guide](quickshare.md) for transfer limits and security information.
+The phone link needs KDE Connect on both devices, on the same network, and the
+phone paired once. Open the Control Center (`SUPER + Tab`), choose **Phone**
+and press Refresh. If it says `KDE Connect missing`, install `kdeconnect`.
 
 ## Quick notes cannot save or load
 
