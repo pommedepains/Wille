@@ -353,6 +353,21 @@ the repository and lists the commits in between. It installs nothing. Exit statu
 cannot be reached, 4 the installed version is unknown (installed from an archive).
 To update, run the installer again; your `user.lua` and settings are kept.
 
+## When the shell misbehaves
+
+The health check (`wille-health.sh --run`, also run 30 seconds after login) now reads what
+Quickshell says about itself and puts the findings in the bar's readiness tooltip:
+
+| Finding | What it means | What to do |
+|---|---|---|
+| `QUICKSHELL BUILT FOR QT 6.12.0, SYSTEM HAS 6.12.1` | The system's Qt was updated and Quickshell was not rebuilt. Crashes are likely. | Update the system (`sudo pacman -Syu`) to get the rebuilt package; if it is not published yet, build `quickshell-git` from the AUR, or wait. |
+| `SHELL LOG HAS n ERRORS (qs log)` | Something in the QML failed at run time. | `qs log` shows the lines. |
+
+To ask for help, run `~/.config/quickshell/wille-report.sh`. It writes one text file in your home
+folder (`wille-report-DATE-TIME.txt`): versions, the last health check, your settings, the end of the
+Quickshell log and of the logbook. Your user name, home folder and machine name are replaced and
+the text of the bar is left out. Read it, then send it. `--stdout` prints it instead.
+
 ## Dry run and snapshot
 
 ```sh

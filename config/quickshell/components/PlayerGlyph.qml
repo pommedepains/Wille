@@ -113,7 +113,13 @@ Item {
     function scheduleSync() {
         if (!completed || syncQueued) return
         syncQueued = true
-        Qt.callLater(function() { root.syncQueued = false; root.syncMedia() })
+        syncSoon.restart()
+    }
+    // A timer, not a closure for Qt.callLater: it cannot fire after the glyph is destroyed.
+    Timer {
+        id: syncSoon
+        interval: 0
+        onTriggered: { root.syncQueued = false; root.syncMedia() }
     }
     function syncMedia() {
         var key = mediaKey + "\u0000" + String(mediaAvailable)

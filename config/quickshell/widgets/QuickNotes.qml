@@ -286,7 +286,12 @@ Scope {
                     target: root.store
                     function onActiveIdChanged() { editor.syncNote() }
                     function onReadyChanged() { editor.syncNote(); if (root.opened) Qt.callLater(editor.restoreFocus) }
-                    function onFocusTitleRequested() { Qt.callLater(function() { if (root.opened) titleField.forceActiveFocus() }) }
+                    function onFocusTitleRequested() { titleFocus.restart() }
+                }
+                Timer {
+                    id: titleFocus
+                    interval: 0
+                    onTriggered: if (root.opened) titleField.forceActiveFocus()
                 }
                 Component.onCompleted: syncNote()
 

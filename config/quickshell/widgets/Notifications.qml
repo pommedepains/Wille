@@ -420,9 +420,13 @@ Scope {
             onTriggered: notif.state = "closing"
         }
 
-        // Transition from entering → visible on mount.
-        Component.onCompleted: {
-            Qt.callLater(() => { if (notif.state === "entering") notif.state = "visible"; });
+        // Transition from entering → visible on mount. A timer belongs to the card and dies with
+        // it; a closure handed to Qt.callLater could run after the card is gone, which Qt reports
+        // as "Attempted to evaluate an expression in an invalid context".
+        Timer {
+            interval: 0
+            running: true
+            onTriggered: if (notif.state === "entering") notif.state = "visible"
         }
 
         Rectangle {

@@ -17,7 +17,8 @@
 #   ADVISORY  something is off, but the desktop works
 #
 # Inputs that tests redirect: WILLE_HEALTH_FILE, WILLE_BOOT_ID_FILE, WILLE_PAM_DIR,
-# WILLE_COMMANDS_FILE (the list of programs Wille calls, deployed by the installer).
+# WILLE_COMMANDS_FILE (the list of programs Wille calls, deployed by the installer),
+# WILLE_QS_LOG_FILE (a Quickshell log to read instead of asking `qs log`).
 set -u
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 0
@@ -141,6 +142,32 @@ check_commands() {
     fi
 }
 
+# What Quickshell itself says about the running shell. A Quickshell built for another Qt than the
+# system's crashes in odd ways; that is the one line worth an advisory of its own, with the fix in
+# docs/controls.md ("When the shell misbehaves"). Errors are counted, not listed: qs log lists them.
+shell_log() {
+    if [[ -n "${WILLE_QS_LOG_FILE:-}" ]]; then
+        cat -- "$WILLE_QS_LOG_FILE" 2>/dev/null
+    else
+        command -v qs >/dev/null 2>&1 || return 1
+        timeout 5 qs log 2>/dev/null
+    fi | sed 's/\x1b\[[0-9;]*m//g'
+}
+
+check_shell_log() {
+    local log errors=0 line
+    log=$(shell_log) || return 0
+    [[ -n "$log" ]] || return 0
+    checks=$((checks + 1))
+    if [[ "$log" =~ built\ against\ Qt\ ([0-9][0-9.]*)\ but\ the\ system\ has\ updated\ to\ Qt\ ([0-9][0-9.]*) ]]; then
+        advisory "QUICKSHELL BUILT FOR QT ${BASH_REMATCH[1]}, SYSTEM HAS ${BASH_REMATCH[2]}"
+    fi
+    while IFS= read -r line; do
+        [[ "$line" =~ ^[[:space:]]*ERROR ]] && errors=$((errors + 1))
+    done <<<"$log"
+    (( errors == 0 )) || advisory "SHELL LOG HAS ${errors} ERRORS (qs log)"
+}
+
 record() {
     local boot_id="" item
     [[ -r "$boot_id_file" ]] && IFS= read -r boot_id <"$boot_id_file"
@@ -171,6 +198,7 @@ run() {
     check_lock
     check_degraded
     check_commands
+    check_shell_log
     record
 
     local log="$script_dir/wille-log.sh" item summary=""

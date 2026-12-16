@@ -24,5 +24,21 @@ class ComputedModelTests(unittest.TestCase):
         self.assertEqual(unclamped, [])
 
 
+class ClosuresOnDestroyedObjectsTests(unittest.TestCase):
+    """Cards, glyphs and note editors are created and destroyed all the time. A closure handed to
+    Qt.callLater can run after its object is gone, and Qt logs "Attempted to evaluate an
+    expression in an invalid context". A Timer that belongs to the object cannot."""
+
+    FILES = ("widgets/Notifications.qml", "components/PlayerGlyph.qml", "widgets/QuickNotes.qml")
+
+    def test_no_closure_is_deferred_from_a_short_lived_object(self) -> None:
+        found = []
+        for name in self.FILES:
+            for number, line in enumerate((REPO_ROOT / "config/quickshell" / name).read_text(encoding="utf-8").splitlines(), 1):
+                if re.search(r"Qt\.callLater\(\s*(\(\)\s*=>|function)", line):
+                    found.append(f"{name}:{number}: {line.strip()}")
+        self.assertEqual(found, [])
+
+
 if __name__ == "__main__":
     unittest.main()

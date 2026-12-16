@@ -118,6 +118,34 @@ esac
         self.assertIn('"$CONFIG_HOME/quickshell/commands.txt"', installer)
         self.assertIn("deploy_commands_list\n    deploy_shell_config", installer)
 
+    def log(self, text: str) -> str:
+        path = self.root / "shell.log"
+        path.write_text(text, encoding="utf-8")
+        return str(path)
+
+    def test_a_quickshell_built_for_another_qt_is_an_advisory_with_both_versions(self) -> None:
+        text = ("  WARN: Quickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1 "
+                "without rebuilding the package.\n  INFO: Configuration Loaded\n")
+        self.run_health(WILLE_QS_LOG_FILE=self.log(text))
+        self.assertEqual(self.findings(), ["advisory\tQUICKSHELL BUILT FOR QT 6.12.0, SYSTEM HAS 6.12.1"])
+
+    def test_errors_in_the_shell_log_are_counted_not_listed(self) -> None:
+        text = "  INFO: Configuration Loaded\n  ERROR: bad thing\n  ERROR qml: another\n  WARN: Model size of -6\n"
+        self.run_health(WILLE_QS_LOG_FILE=self.log(text))
+        self.assertEqual(self.findings(), ["advisory\tSHELL LOG HAS 2 ERRORS (qs log)"])
+
+    def test_a_log_with_only_warnings_and_info_is_quiet(self) -> None:
+        text = "  INFO: Configuration Loaded\n  WARN qt.qpa.services: Failed to register with host portal\n"
+        self.run_health(WILLE_QS_LOG_FILE=self.log(text))
+        self.assertEqual(self.findings(), [])
+        self.run_health(WILLE_QS_LOG_FILE=str(self.root / "no-such-log"))
+        self.assertEqual(self.findings(), [])
+
+    def test_colour_codes_in_the_log_do_not_hide_the_mismatch(self) -> None:
+        text = "\x1b[33m  WARN: Quickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1\x1b[0m\n"
+        self.run_health(WILLE_QS_LOG_FILE=self.log(text))
+        self.assertEqual(len(self.findings()), 1)
+
     def test_a_missing_bar_is_an_alert_with_a_flash_notification(self) -> None:
         self.run_health(COUNT_waybar="0")
         self.assertEqual(self.findings(), ["alert\tWAYBAR NOT RUNNING"])
