@@ -24,7 +24,7 @@ class WaybarScriptTests(unittest.TestCase):
         self.env = {
             "PATH": "/usr/bin:/bin", "HOME": str(self.root), "WILLE_STATE_DIR": str(self.state),
             "XDG_STATE_HOME": str(self.root / "xdg"), "WILLE_WAYBAR": str(self.fake),
-            "WILLE_WAYBAR_SETTLE": "0", "WILLE_LOG_FILE": str(self.root / "logbook.log"),
+            "WILLE_LOG_FILE": str(self.root / "logbook.log"),
         }
 
     def run_script(self, *args: str) -> subprocess.CompletedProcess:
@@ -51,27 +51,29 @@ class WaybarScriptTests(unittest.TestCase):
         result = self.run_script("--start")
         self.assertIn("started 2", result.stdout)
 
-    def test_watch_starts_waybar_again_and_says_so_when_it_is_gone(self) -> None:
-        pgrep = self.root / "bin"
-        pgrep.mkdir()
-        (pgrep / "pgrep").write_text("#!/bin/sh\nexit 1\n")
-        (pgrep / "pgrep").chmod(0o755)
-        self.env["PATH"] = f"{pgrep}:/usr/bin:/bin"
-        self.assertEqual(self.run_script("--watch").returncode, 0)
+    def fake_bin(self, pkill_status: int) -> None:
+        bindir = self.root / "bin"
+        bindir.mkdir(exist_ok=True)
+        (bindir / "pkill").write_text(f"#!/bin/sh\necho \"pkill $@\" >> {self.root / 'signals'}\nexit {pkill_status}\n")
+        (bindir / "pgrep").write_text("#!/bin/sh\nexit 1\n")
+        for name in ("pkill", "pgrep"):
+            (bindir / name).chmod(0o755)
+        self.env["PATH"] = f"{bindir}:/usr/bin:/bin"
+
+    def test_restart_stops_waybar_with_a_plain_kill_and_starts_it_again(self) -> None:
+        self.fake_bin(0)
+        self.assertEqual(self.run_script("--restart").returncode, 0)
+        self.assertEqual((self.root / "signals").read_text().strip(), "pkill -x waybar")
         for _ in range(50):
             if (self.state / "waybar.log").exists() and (self.state / "waybar.log").read_text():
                 break
             subprocess.run(["sleep", "0.1"])
         self.assertIn("started 2", (self.state / "waybar.log").read_text())
-        self.assertIn("did not survive a reload", (self.root / "logbook.log").read_text())
+        self.assertIn("restarted", (self.root / "logbook.log").read_text())
 
-    def test_watch_leaves_a_running_waybar_alone(self) -> None:
-        pgrep = self.root / "bin"
-        pgrep.mkdir()
-        (pgrep / "pgrep").write_text("#!/bin/sh\nexit 0\n")
-        (pgrep / "pgrep").chmod(0o755)
-        self.env["PATH"] = f"{pgrep}:/usr/bin:/bin"
-        self.run_script("--watch")
+    def test_restart_does_nothing_when_waybar_is_not_running(self) -> None:
+        self.fake_bin(1)
+        self.run_script("--restart")
         self.assertFalse((self.state / "waybar.log").exists())
 
     def test_hyprland_starts_waybar_through_the_script(self) -> None:
@@ -81,8 +83,9 @@ class WaybarScriptTests(unittest.TestCase):
 
     def test_the_appearance_swap_watches_waybar_after_the_signal(self) -> None:
         text = (QS / "scripts/wille-appearance.sh").read_text()
-        self.assertIn("pkill -SIGUSR2 -x waybar", text)
+        self.assertNotIn("SIGUSR2", text)   # a reload signal kills Waybar 0.16
         self.assertIn("wille-waybar.sh", text)
+        self.assertIn("--restart", text)
 
     def test_the_report_shows_the_waybar_log_and_its_version_line(self) -> None:
         text = (QS / "wille-report.sh").read_text()

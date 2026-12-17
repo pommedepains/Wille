@@ -81,10 +81,8 @@ apply_interface() {
     swap_palette "$config_dir/waybar" palette css "$mode" && bar=true
     swap_palette "$config_dir/kitty" wille-colors conf "$mode" && term=true
     [[ "${WILLE_NO_RELOAD:-}" == 1 ]] && return 0
-    # A reload has been known to kill Waybar: when it was running, check on it a moment later.
-    if $bar && pkill -SIGUSR2 -x waybar >/dev/null 2>&1 && [[ "${WILLE_NO_WATCH:-}" != 1 ]]; then
-        "$(dirname "${BASH_SOURCE[0]}")/wille-waybar.sh" --watch >/dev/null 2>&1 &
-    fi
+    # Not a reload signal: it kills Waybar 0.16. Waybar is stopped and started again.
+    ! $bar || "$(dirname "${BASH_SOURCE[0]}")/wille-waybar.sh" --restart >/dev/null 2>&1 || true
     ! $term || pkill -SIGUSR1 -x kitty >/dev/null 2>&1 || true
     # Hyprland reads the colour of its borders when its configuration loads.
     if $changed && command -v hyprctl >/dev/null 2>&1; then timeout 3 hyprctl reload >/dev/null 2>&1 || true; fi
