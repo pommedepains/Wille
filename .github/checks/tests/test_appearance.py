@@ -91,6 +91,7 @@ class AppearanceTests(unittest.TestCase):
         for name in ("pkill", "hyprctl"):
             (self.bin / name).chmod(0o755)
         env = {k: v for k, v in self.env.items() if k != "WILLE_NO_RELOAD"}
+        env["WILLE_NO_WATCH"] = "1"
         run = lambda: subprocess.run([str(APPEARANCE), "--apply"], env=env, capture_output=True, text=True, timeout=30)
         subprocess.run([str(SETTINGS), "--set", "color-scheme", "light"], env={**env, "WILLE_NO_RELOAD": "1"}, capture_output=True, timeout=30)
         signals.unlink(missing_ok=True)

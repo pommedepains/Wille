@@ -50,6 +50,11 @@ check_program() {
     local label="$1" name="$2" required="$3" n
     checks=$((checks + 1))
     n=$(running "$name")
+    # A program that is just starting (or restarting after a reload) is given a moment.
+    if (( n == 0 )) && [[ "${WILLE_HEALTH_GRACE:-3}" != 0 ]]; then
+        sleep "${WILLE_HEALTH_GRACE:-3}"
+        n=$(running "$name")
+    fi
     if (( n == 0 )); then
         "$required" "${label} NOT RUNNING"
     elif (( n > 1 )); then

@@ -200,7 +200,8 @@ class NativeIntegrationTests(unittest.TestCase):
     def test_less_memory_for_the_long_running_programs(self) -> None:
         lua = (REPO / "config/hypr/hyprland.lua").read_text(encoding="utf-8")
         self.assertIn('local quickshell_command = "env MALLOC_ARENA_MAX=2 "', lua)
-        self.assertIn('once("waybar", "env MALLOC_ARENA_MAX=2 /usr/bin/waybar")', lua)
+        self.assertIn('once("waybar", quickshell_script("scripts/wille-waybar.sh") .. " --start")', lua)
+        self.assertIn("MALLOC_ARENA_MAX=2", (SHELL / "scripts/wille-waybar.sh").read_text())
 
     def test_settings_menu_is_wired_everywhere(self) -> None:
         menu = (SHELL / "widgets/SettingsMenu.qml").read_text(encoding="utf-8")

@@ -362,11 +362,13 @@ Scope {
                             Layout.fillHeight: true
                             Layout.minimumHeight: 40 * drawer.s
                             clip: true
-                            contentWidth: availableWidth
+                            contentWidth: width
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                             TextArea {
                                 id: bodyField
-                                width: bodyScroll.availableWidth
+                                // Not availableWidth: it shrinks when the scroll bar appears, which
+                                // re-wraps the text, which moves the scroll bar (a binding loop).
+                                width: bodyScroll.width
                                 font.family: Theme.mono; font.pixelSize: 16 * drawer.s
                                 wrapMode: TextEdit.Wrap
                                 textFormat: TextEdit.PlainText

@@ -60,7 +60,7 @@ esac
         env = {
             "PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root),
             "XDG_CONFIG_HOME": str(self.root / "config"), "XDG_STATE_HOME": str(self.root / "state"),
-            "WILLE_PAM_DIR": str(self.pam), "WILLE_BOOT_ID_FILE": str(self.root / "boot_id"),
+            "WILLE_PAM_DIR": str(self.pam), "WILLE_HEALTH_GRACE": "0", "WILLE_BOOT_ID_FILE": str(self.root / "boot_id"),
         }
         env.update(env_extra)
         return subprocess.run(["bash", str(self.scripts / "wille-health.sh"), *(args or ("--run",))],

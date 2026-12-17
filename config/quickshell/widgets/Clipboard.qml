@@ -378,10 +378,10 @@ Scope {
                                         id: textPreview
                                         anchors.fill: parent; clip: true
                                         visible: root.store.selectedEntry && root.store.selectedEntry.kind !== "IMAGE"
-                                        contentWidth: availableWidth
+                                        contentWidth: width
                                         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                                         TextArea {
-                                            width: textPreview.availableWidth
+                                            width: textPreview.width
                                             text: root.store.detail.clipId === root.store.selectedId ? root.store.detail.body : ""
                                             readOnly: true; selectByMouse: true; textFormat: TextEdit.PlainText
                                             wrapMode: TextEdit.Wrap; padding: 0

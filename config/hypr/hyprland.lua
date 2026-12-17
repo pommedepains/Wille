@@ -305,7 +305,7 @@ hl.on("hyprland.start", function()
     -- wille-idle.sh runs hypridle with the delay chosen in the settings menu.
     once("hypridle", quickshell_script("wille-idle.sh") .. " --start")
     once("udiskie", "udiskie")
-    once("waybar", "env MALLOC_ARENA_MAX=2 /usr/bin/waybar")
+    once("waybar", quickshell_script("scripts/wille-waybar.sh") .. " --start")
     -- Starts whichever polkit agent is installed, unless one already runs; if none
     -- can start, the reason goes to the logbook (wille-log.sh --show).
     hl.exec_cmd(quickshell_script("polkit-agent.sh") .. " --start")

@@ -1602,6 +1602,11 @@ record_installed_version() {
             found=$(git -C "$src" symbolic-ref --short HEAD 2>/dev/null) && branch="$found"
         fi
     fi
+    # An archive (zip) has no git history; it carries its commit in the COMMIT file.
+    if [[ "$commit" == unknown && -r "$src/COMMIT" ]]; then
+        found=$(head -n 1 "$src/COMMIT" 2>/dev/null)
+        [[ "$found" =~ ^[0-9a-f]{40}$ ]] && commit="$found"
+    fi
     mkdir -p -- "$STATE_DIR" || return 0
     {
         printf 'commit=%s\n' "$commit"

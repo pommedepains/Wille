@@ -50,7 +50,12 @@ report() {
     probe "kernel" uname -sr
     probe "hyprland" hyprctl version
     probe "quickshell" qs --version
-    probe "waybar" waybar --version
+    # Waybar prints a log line before its version.
+    if command -v waybar >/dev/null 2>&1; then
+        printf 'waybar: %s\n' "$(waybar --version 2>&1 | grep -m1 -i 'waybar' || echo '(version not printed)')"
+    else
+        printf 'waybar: not installed\n'
+    fi
     if command -v pacman >/dev/null 2>&1; then
         printf 'packages: '
         pacman -Q qt6-base qt6-declarative quickshell hyprland waybar 2>/dev/null | paste -sd' ' -
@@ -71,6 +76,11 @@ report() {
     else
         echo "qs not installed"
     fi
+
+    section "WAYBAR LOG (this run, last 40 lines; the run before follows)"
+    waybar_log="${WILLE_WAYBAR_LOG:-$state_home/wille/waybar.log}"
+    if [[ -r "$waybar_log" ]]; then tail -n 40 -- "$waybar_log"; else echo "no waybar log (Waybar was not started by Wille)"; fi
+    if [[ -r "$waybar_log.1" ]]; then echo "-- previous run --"; tail -n 20 -- "$waybar_log.1"; fi
 
     section "LOGBOOK (last 40 lines)"
     logbook=$("$script_dir/wille-log.sh" --path 2>/dev/null) || logbook="$state_home/wille/logbook.log"
