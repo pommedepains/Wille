@@ -43,13 +43,12 @@ window#waybar {
   background-color: @wille_accent;
   background-image:
     url("assets/workspace-marker.svg"),
-    linear-gradient(135deg, @wille_bg 4px, transparent 4px),
     linear-gradient(225deg, @wille_bg 4px, transparent 4px),
-    linear-gradient(315deg, @wille_bg 4px, transparent 4px),
-    linear-gradient(45deg, @wille_bg 4px, transparent 4px);
+    linear-gradient(315deg, @wille_bg 4px, transparent 4px);
+  /* Only the two corners on the inside are cut; the left edge (top and bottom) stays square. */
   background-repeat: no-repeat;
-  background-size: 9px 9px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
-  background-position: 7px center, 0 0, 0 0, 0 0, 0 0;
+  background-size: 9px 9px, 100% 100%, 100% 100%;
+  background-position: 7px center, 0 0, 0 0;
   color: @wille_bg;
 }
 

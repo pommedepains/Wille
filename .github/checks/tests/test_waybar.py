@@ -103,3 +103,14 @@ class InstalledCommitFromAnArchiveTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ActiveWorkspaceCornersTests(unittest.TestCase):
+    def test_the_marker_keeps_its_left_corners_square(self) -> None:
+        css = (REPO_ROOT / "config/waybar/style.css").read_text()
+        start = css.index("#workspaces button.active,")
+        block = css[start:css.index("}", start)]
+        self.assertNotIn("135deg", block)   # top left
+        self.assertNotIn("45deg", block.replace("225deg", "").replace("315deg", ""))   # bottom left
+        self.assertIn("225deg", block)
+        self.assertIn("315deg", block)
