@@ -25,6 +25,9 @@ ShellRoot {
     ShotPanel {}
     ShotSelect {}
 
+    // The shortcut sheet (SUPER + F1): opens over the desktop, reads from wille-binds.sh.
+    Shortcuts {}
+
     // Keyboard layout, sounds, motion, lock limits and the maintenance tools. Always loaded:
     // it is where the loading of the others is changed, whatever goes wrong with them.
     SettingsMenu {}

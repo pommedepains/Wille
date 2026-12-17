@@ -238,8 +238,8 @@ package_set = set(packages)
 duplicates = sorted({package for package in packages if packages.count(package) > 1})
 if duplicates:
     raise SystemExit(f"{manifest}: duplicate packages: {', '.join(duplicates)}")
-if len(packages) != 57:
-    raise SystemExit(f"{manifest}: expected 57 direct packages, found {len(packages)}")
+if len(packages) != 59:
+    raise SystemExit(f"{manifest}: expected 59 direct packages, found {len(packages)}")
 obsolete_manifests = [Path("packages/" "aur.txt"), Path("packages/pinned-" "aur.txt")]
 present_obsolete = [str(path) for path in obsolete_manifests if path.exists()]
 if present_obsolete:

@@ -1,7 +1,6 @@
 """Waybar starts with a log, is brought back after a reload that kills it, and the report shows both."""
 from __future__ import annotations
 
-import os
 import subprocess
 import tempfile
 import unittest

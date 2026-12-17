@@ -42,6 +42,9 @@ kitty
 yazi
 fastfetch
 btop
+# Command suggestions: ble.sh is built from a pinned commit by the installer.
+make
+gawk
 
 # ─── Audio ─────────────────────────────────────────────
 pipewire

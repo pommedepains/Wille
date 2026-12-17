@@ -81,8 +81,11 @@ class MotionTests(unittest.TestCase):
 class NumbersTests(unittest.TestCase):
     def test_waybar_numbers_are_padded_to_a_fixed_width(self) -> None:
         config = read(REPO_ROOT / "config/waybar/config.jsonc")
-        for field in ("{usage:>3}", "{percentage:>3}", "{volume:>3}", "{capacity:>3}"):
+        for field in ("{volume:>3}", "{capacity:>3}"):
             self.assertIn(field, config)
+        # CPU and memory come from wille-top.sh, which pads them the same way.
+        top = read(REPO_ROOT / "config/quickshell/scripts/wille-top.sh")
+        self.assertIn("%3d", top)
 
     def test_every_counter_is_in_the_mono_font(self) -> None:
         for name, needle in (("Menu.qml", "root.counts[modelData] || 0"), ("Player.qml", 'String(root.trackCount).padStart(2, "0")')):
@@ -97,7 +100,7 @@ class NumbersTests(unittest.TestCase):
 class BevelTests(unittest.TestCase):
     def test_waybar_blocks_are_bevelled_with_a_fallback_that_stays_square(self) -> None:
         css = read(REPO_ROOT / "config/waybar/style.css")
-        for selector in ("#cpu", "#memory", "#network", "#pulseaudio", "#battery", "#clock", "#custom-alert"):
+        for selector in ("#custom-cpu", "#custom-memory", "#network", "#pulseaudio", "#battery", "#clock", "#custom-alert"):
             self.assertIn(selector + ",", css.split("/* Bevelled blocks: four corner")[1].split("{")[0].replace(" ", "") + ",", selector)
         for angle in ("135deg", "225deg", "315deg", "45deg"):
             self.assertIn(f"linear-gradient({angle}, @wille_bg 4px, transparent 4px)", css)

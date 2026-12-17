@@ -252,6 +252,12 @@ dry_run_report() {
     fi
     printf '%sPrograms%s  %d not found on this machine\n' "$C_BOLD" "$C_RESET" "${#absent[@]}"
     (( ${#absent[@]} == 0 )) || printf '  - %s\n' "${absent[@]}"
+    if [[ -r "${XDG_DATA_HOME:-$HOME/.local/share}/blesh/.wille-pin" ]]; then
+        printf '%sSuggestions%s  ble.sh is installed (terminal command suggestions)\n' "$C_BOLD" "$C_RESET"
+    else
+        printf '%sSuggestions%s  ble.sh %s would be built for the terminal (needs git, make, gawk and the network)\n' \
+            "$C_BOLD" "$C_RESET" "${BLESH_COMMIT:0:7}"
+    fi
 
     echo
     printf '%sConfiguration%s  in %s (the old copy goes to %s)\n' "$C_BOLD" "$C_RESET" "$CONFIG_HOME" "$BACKUP_DIR"
@@ -1308,6 +1314,46 @@ enable_services() {
 }
 
 
+# Command suggestions in the terminal, like fish or Garuda: ble.sh, built from one pinned commit
+# so that what runs is what was read. It lives in ~/.local/share/blesh and is loaded by .bashrc.
+# A failure here only costs the suggestions: the terminal works as before.
+BLESH_URL="https://github.com/akinomyoga/ble.sh.git"
+BLESH_COMMIT="152942758f567e51fd17bdc7b3783d27b3c476aa"
+
+install_blesh() {
+    [[ "${WILLE_SKIP_BLESH:-0}" != 1 ]] || return 0
+    local dest="${XDG_DATA_HOME:-$HOME/.local/share}/blesh" tool work
+    if [[ -r "$dest/ble.sh" && "$(cat -- "$dest/.wille-pin" 2>/dev/null)" == "$BLESH_COMMIT" ]]; then
+        ok "Command suggestions (ble.sh) are already installed"
+        return 0
+    fi
+    for tool in git make gawk; do
+        if ! command -v "$tool" >/dev/null 2>&1; then
+            warn "Command suggestions skipped: $tool is missing."
+            return 0
+        fi
+    done
+    log "Installing command suggestions (ble.sh ${BLESH_COMMIT:0:7})…"
+    work=$(mktemp -d) || return 0
+    if (
+        set -e
+        cd "$work"
+        git init -q src
+        cd src
+        git remote add origin "$BLESH_URL"
+        git fetch -q --depth 1 origin "$BLESH_COMMIT"
+        git checkout -q FETCH_HEAD
+        git submodule update -q --init --depth 1
+        make -s install INSDIR="$dest"
+    ) >/dev/null 2>&1; then
+        printf '%s\n' "$BLESH_COMMIT" >"$dest/.wille-pin"
+        ok "Command suggestions installed (turn them off with terminal-suggest = off in wille.conf)"
+    else
+        warn "Command suggestions could not be installed (no network?). The terminal works without them."
+    fi
+    rm -rf -- "$work"
+}
+
 # Short commands for the helpers.
 deploy_cli_links() {
     local pair name target link
@@ -1850,6 +1896,7 @@ main() {
     seed_keyboard_layout
     deploy_commands_list
     deploy_shell_config
+    install_blesh
     setup_user_dirs
     deploy_cli_links
     enable_services

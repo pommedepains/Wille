@@ -108,19 +108,41 @@ end
 ------------------
 
 -- See https://wiki.hypr.land/Configuring/Basics/Monitors/
-hl.monitor({
-    output   = "DP-1",
-    mode     = "highres,highrr",
-    position = "0x0",
-    scale    = "1",
-})
+-- The defaults below are replaced, screen by screen, by the choices made in the Control
+-- Center (Screens): ~/.config/wille/monitors.conf, one "name|mode|position|scale" per line.
+local monitors = {
+    ["DP-1"]     = { mode = "highres,highrr", position = "0x0", scale = "1" },
+    ["HDMI-A-1"] = { mode = "1920x1080@100Hz", position = "auto", scale = "1" },
+}
+local monitor_order = { "DP-1", "HDMI-A-1" }
 
-hl.monitor({
-    output   = "HDMI-A-1",
-    mode     = "1920x1080@100Hz",
-    position = "auto",
-    scale    = "1",
-})
+local function read_monitor_choices()
+    local file = io.open(config_home .. "/wille/monitors.conf", "r")
+    if not file then
+        return
+    end
+    for line in file:lines() do
+        local name, mode, position, scale = line:match("^([%w%-_:%.]+)|([%w%.@,]+)|([%w%-]+)|([%d%.]+)$")
+        if name then
+            if not monitors[name] then
+                table.insert(monitor_order, name)
+            end
+            monitors[name] = { mode = mode, position = position, scale = scale }
+        end
+    end
+    file:close()
+end
+read_monitor_choices()
+
+for _, name in ipairs(monitor_order) do
+    local choice = monitors[name]
+    hl.monitor({
+        output   = name,
+        mode     = choice.mode,
+        position = choice.position,
+        scale    = choice.scale,
+    })
+end
 
 hl.workspace_rule({ 
     workspace = "1", 
@@ -306,6 +328,8 @@ hl.on("hyprland.start", function()
     once("hypridle", quickshell_script("wille-idle.sh") .. " --start")
     once("udiskie", "udiskie")
     once("waybar", quickshell_script("scripts/wille-waybar.sh") .. " --start")
+    -- Automatic night (setting night-mode): one watcher, started once.
+    hl.exec_cmd("pgrep -u \"$(id -u)\" -f \"wille-night.sh --watch\" >/dev/null || exec setsid " .. quickshell_script("scripts/wille-night.sh") .. " --watch")
     -- Starts whichever polkit agent is installed, unless one already runs; if none
     -- can start, the reason goes to the logbook (wille-log.sh --show).
     hl.exec_cmd(quickshell_script("polkit-agent.sh") .. " --start")
@@ -353,6 +377,7 @@ end)
 hl.bind("SUPER + R", exec(quickshell_script("restart.sh")))
 hl.bind("SUPER + P", exec(quickshell_script("wallpaper.sh")))
 hl.bind(shortcut("settings", "SUPER + I"), exec("qs ipc call settings toggle"))
+hl.bind(shortcut("shortcuts", "SUPER + F1"), exec("qs ipc call shortcuts toggle"))
 -- Minimize: Hyprland has none, so the window is kept on a hidden workspace and listed in
 -- the taskbar (dock.py, widgets/Dock.qml).
 hl.bind(shortcut("minimize", "SUPER + H"), exec(quickshell_script("dock.py") .. " minimize"))

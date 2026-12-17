@@ -13,8 +13,8 @@
   ],
   "modules-right": [
     "custom/alert",
-    "cpu",
-    "memory",
+    "custom/cpu",
+    "custom/memory",
     "network",
     "pulseaudio",
     "battery",
@@ -45,14 +45,18 @@
     "max-length": 32
   },
 
-  "cpu": {
-    "format": "CPU <span weight='medium'>{usage:>3}</span>%",
-    "interval": 3
+  "custom/cpu": {
+    "exec": "bash \"$HOME/.config/quickshell/scripts/wille-top.sh\" cpu",
+    "return-type": "json",
+    "interval": 3,
+    "tooltip": true
   },
 
-  "memory": {
-    "format": "MEM <span weight='medium'>{percentage:>3}</span>%",
-    "interval": 3
+  "custom/memory": {
+    "exec": "bash \"$HOME/.config/quickshell/scripts/wille-top.sh\" mem",
+    "return-type": "json",
+    "interval": 3,
+    "tooltip": true
   },
 
   "network": {

@@ -6,6 +6,7 @@
 |---|---|
 | `SUPER` | Open the application menu |
 | `SUPER + Tab` | Open the Control Center |
+| `SUPER + F1` | Show every shortcut (the sheet; the ones you changed are marked) |
 | `SUPER + N` | Open or close quick notes on the focused monitor |
 | `SUPER + C` | Open or close clipboard history on the focused monitor |
 | `SUPER + L` | Lock the session |
@@ -30,7 +31,7 @@
 Open the Control Center with `SUPER + Tab`. Its four areas provide:
 
 - **Connection:** Wi-Fi and Bluetooth
-- **Audio and display:** output selection, volume, mute, per-monitor brightness, the power profile and the GPU
+- **Audio and display:** output selection, volume, mute, per-monitor brightness, the power profile, the GPU and the screens
 - **Phone link:** KDE Connect (ping, find, send a file or the clipboard)
 - **Notifications:** history grouped by application, actions, Do Not Disturb, and Clear All
 
@@ -454,6 +455,49 @@ and 45 % of its height under the bar. Press it again and the terminal slides awa
 running, with everything you typed. It is one window on Hyprland's special workspace
 `dropdown`, started the first time you ask. `scripts/dropdown_ctl.py toggle|status` does the
 work; the sliding is Hyprland's own workspace animation.
+
+## Screens
+
+Control Center, bottom slot, **Screens**: for each monitor three lines, Resolution, Scale and
+Place. Enter on a line goes to the next choice and applies it at once (Hyprland reloads). Resolution
+lists one mode per size, the fastest refresh rate of each; Place puts the screen automatically, or
+right of, left of, above or below the first other screen. A change is **undone by itself after
+15 seconds** unless you choose `Keep these settings`: a mode a screen cannot show never leaves you
+without a picture. The helper does the undoing, so it works even if the shell is stuck. The choices are
+written to `~/.config/wille/monitors.conf` (`name|mode|position|scale`, one line per screen) and
+read by `hyprland.lua`, so they hold after a login and travel with `wille-settings.sh --export`.
+`scripts/monitors_ctl.py list|cycle|keep|revert` does the work.
+
+## Automatic night
+
+Settings, APPEARANCE: `Automatic night` AUTOMATIC turns the interface DARK at `Night starts`
+(20:00 by default) and LIGHT at `Night ends` (07:00). It acts only at those two hours: a scheme
+you pick by hand stays until the next one. A watcher (`scripts/wille-night.sh --watch`, started
+by Hyprland, one minute between looks) does it; `--tick` and `--period` show what it would do now.
+
+## Shortcut sheet
+
+`SUPER + F1` (changeable) opens a list of every keyboard shortcut over the desktop; `Esc` closes
+it. Keys you changed in the settings menu are marked `YOURS`. The list is `wille-binds.sh`; a test
+checks that every key bound in `hyprland.lua` is on it.
+
+## Export and import of your settings
+
+`wille-settings.sh --export [FILE]` puts everything that is yours in one archive (default
+`~/wille-settings-<date>.tar.gz`): the settings file, the keyboard layout and the screen layout.
+`--import FILE` puts it back, after keeping the present settings as `pre-restore-*.conf`. An
+archive may hold only those three files under their own names; anything else, or a path that
+climbs out, is refused.
+
+## Command suggestions in the terminal
+
+Like fish or Garuda: as you type, the rest of the command appears in grey, taken from your history.
+`→` or `End` takes all of it, `Ctrl + →` the next word; `Tab` completes the word and a second
+`Tab` opens a menu of the choices. The installer builds [ble.sh](https://github.com/akinomyoga/ble.sh)
+from one pinned commit into `~/.local/share/blesh` (it needs `git`, `make`, `gawk` and the network;
+without them the terminal works as before). `.bashrc` loads it first and attaches it last.
+Turn it off with `terminal-suggest = off` in `wille.conf` (settings menu, DESKTOP) and open a new
+terminal. The colours are in `~/.config/quickshell/wille-blerc.sh`; your own go in `~/.blerc`.
 
 ## Notifications by application
 

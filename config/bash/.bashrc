@@ -15,6 +15,17 @@ alias grep='grep --color=auto'
 
 # ─── Wille terminal ────────────────────────────────────────────
 _wille_shell_dir="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell"
+
+# Command suggestions: ble.sh (installed by the installer) shows the rest of the command in grey
+# as you type, from your history; Right arrow takes it, Tab completes. Loaded first and attached
+# last, as ble.sh asks. Turned off by the setting terminal-suggest = off in wille.conf.
+_wille_ble="${XDG_DATA_HOME:-$HOME/.local/share}/blesh/ble.sh"
+if [[ -r "$_wille_ble" ]] \
+    && ! grep -qs '^[[:space:]]*terminal-suggest[[:space:]]*=[[:space:]]*off' \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/wille/wille.conf"; then
+    # shellcheck disable=SC1090
+    source "$_wille_ble" --noattach --rcfile "$_wille_shell_dir/wille-blerc.sh"
+fi
 if [[ -r "$_wille_shell_dir/wille-prompt.sh" ]]; then
     . "$_wille_shell_dir/wille-prompt.sh"
 fi
@@ -31,3 +42,7 @@ unset _wille_shell_dir
 
 # Add user-local executables to PATH
 export PATH="$HOME/.local/bin:$PATH"
+
+# Last: ble.sh takes over the line editor (see the top of this file).
+[[ ${BLE_VERSION-} ]] && ble-attach
+unset _wille_ble

@@ -13,6 +13,11 @@
 #   wille-settings.sh --backups           the backups, newest first
 #   wille-settings.sh --restore [FILE]    put the newest backup (or FILE) back; undoable
 #   wille-settings.sh --restore-ui        the same, choosing from a list in a terminal
+#   wille-settings.sh --export [FILE]     everything that is yours in one archive: the settings,
+#                                         the keyboard layout and the screen layout (default:
+#                                         ~/wille-settings-<date>.tar.gz)
+#   wille-settings.sh --import FILE       put such an archive back (the present settings are kept
+#                                         as pre-restore-*.conf first)
 #
 # The file is $XDG_CONFIG_HOME/wille/wille.conf (normally ~/.config/wille/wille.conf):
 # "key = value" lines, "#" for comments. The installer never replaces it, so it stays
@@ -44,6 +49,9 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 #   applies: now = at once, restart = after the shell restarts, lock = at the next lock
 read -r -d '' SCHEMA_TEXT <<'EOF' || true
 color-scheme|APPEARANCE|Color scheme|DARK tells applications that can ask (GTK, Firefox, Chromium, libadwaita, recent Qt) to use their dark theme; LIGHT the opposite and makes Wille's own panels and bar white; SYSTEM leaves it alone|system|system:SYSTEM,dark:DARK,light:LIGHT|now
+night-mode|APPEARANCE|Automatic night|DARK from the evening hour to the morning hour and LIGHT the rest of the day; your choice above is replaced at each of those two hours, not in between|off|off:OFF,auto:AUTOMATIC|now
+night-from|APPEARANCE|Night starts|The hour when the interface turns DARK|20|18:18:00,19:19:00,20:20:00,21:21:00,22:22:00,23:23:00|now
+night-until|APPEARANCE|Night ends|The hour when the interface turns LIGHT|7|5:05:00,6:06:00,7:07:00,8:08:00,9:09:00|now
 motion|APPEARANCE|Motion|Reduced shows each panel at once, without the curtain|full|full:FULL,reduced:REDUCED|restart
 cursor|APPEARANCE|Cursor|Angular is the Wille theme; CUSTOM uses the theme named below; system keeps your own (next login)|angular|angular:ANGULAR,custom:CUSTOM,system:SYSTEM|now
 cursor-name|APPEARANCE|Custom cursor theme|Name of an installed cursor theme (a folder in ~/.icons or /usr/share/icons); press Enter to type|Adwaita|@text:48|now
@@ -52,6 +60,7 @@ bar-title|DESKTOP|Bar title|Text in the middle of the top bar; CUSTOM shows the 
 bar-text|DESKTOP|Bar text|Your words in the middle of the bar, up to 24 characters; type with Enter|WILLE|@text:24|now
 dock-edge|DESKTOP|Taskbar edge|The screen edge where minimized windows are kept|bottom|bottom:BOTTOM,top:TOP,left:LEFT,right:RIGHT|now
 dock-mode|DESKTOP|Taskbar|Retracts out of the way, or stays open while a window is minimized|auto|auto:RETRACTS,always:ALWAYS OPEN|now
+terminal-suggest|DESKTOP|Command suggestions|The rest of a command shown in grey as you type in the terminal, from your history; Right arrow takes it|on|on:ON,off:OFF|restart
 panels|DESKTOP|Panel loading|When the control center, power menu and notes are built; on demand is lighter, first open slower|background|background:BACKGROUND,demand:ON DEMAND,eager:AT START|restart
 keyboard|KEYBOARD|Keyboard layout|AZERTY or QWERTY, for the session, the lock and the login screen|us|fr:AZERTY,us:QWERTY|now
 bind-browser|KEYBOARD|Browser|Opens the web browser; keys joined by +, as in SUPER + SHIFT + B|SUPER + B|@bind|now
@@ -59,6 +68,7 @@ bind-files|KEYBOARD|File manager|Opens the file manager|SUPER + E|@bind|now
 bind-terminal|KEYBOARD|Terminal|Opens a terminal|SUPER + T|@bind|now
 bind-dropdown|KEYBOARD|Drop-down terminal|Slides a terminal in from the top (the key under Esc by default)|SUPER + code:49|@bind|now
 bind-settings|KEYBOARD|Settings menu|Opens this menu|SUPER + I|@bind|now
+bind-shortcuts|KEYBOARD|Shortcut sheet|Shows every keyboard shortcut, with the ones you changed|SUPER + F1|@bind|now
 bind-lock|KEYBOARD|Lock the session|Locks the screen|SUPER + L|@bind|now
 bind-notes|KEYBOARD|Quick notes|Opens the notes panel|SUPER + N|@bind|now
 bind-clipboard|KEYBOARD|Clipboard history|Opens the clipboard panel|SUPER + C|@bind|now
@@ -176,6 +186,9 @@ tell_dock() {
             ;;
         bar-*)
             [[ -x "$script_dir/scripts/wille-title.sh" ]] && "$script_dir/scripts/wille-title.sh" --refresh >/dev/null 2>&1
+            ;;
+        night-*)
+            [[ -x "$script_dir/scripts/wille-night.sh" ]] && "$script_dir/scripts/wille-night.sh" --tick >/dev/null 2>&1
             ;;
         color-scheme)
             [[ -x "$script_dir/scripts/wille-appearance.sh" ]] && "$script_dir/scripts/wille-appearance.sh" --apply >/dev/null 2>&1
@@ -387,7 +400,7 @@ cmd_reset() {
 # Tell every program that reads a setting to read it again.
 apply_everything() {
     local prefix
-    for prefix in dock- idle- bar- bind- cursor color-scheme; do
+    for prefix in dock- idle- bar- bind- cursor color-scheme night-; do
         tell_dock "$prefix"
     done
 }
@@ -505,6 +518,60 @@ cmd_restore_ui() {
     cmd_restore "${names[choice - 1]}" && printf 'The settings you had before are kept as pre-restore-*.conf.\n'
 }
 
+# ── Export and import ──
+# An archive holds at most three plain files, under fixed names: wille.conf, keyboard-layout and
+# monitors.conf. Anything else in an archive is refused, so a file from someone else can not write
+# outside these three places.
+state_dir="$state_home/wille"
+monitors_file="$config_home/wille/monitors.conf"
+keyboard_file="$state_dir/keyboard-layout"
+
+cmd_export() {
+    local dest="${1:-$HOME/wille-settings-$(date '+%Y%m%d').tar.gz}" work member
+    ensure_file || return 1
+    work=$(mktemp -d) || return 1
+    cp -- "$settings_file" "$work/wille.conf"
+    [[ -r "$keyboard_file" ]] && cp -- "$keyboard_file" "$work/keyboard-layout"
+    [[ -r "$monitors_file" ]] && cp -- "$monitors_file" "$work/monitors.conf"
+    member=$(cd -- "$work" && ls -1)
+    # shellcheck disable=SC2086
+    (cd -- "$work" && tar -czf "$dest" $member) || { rm -rf -- "$work"; return 1; }
+    rm -rf -- "$work"
+    chmod 600 "$dest" 2>/dev/null
+    log_event "settings exported to $dest"
+    printf '%s\n' "$dest"
+}
+
+cmd_import() {
+    local src="${1:-}" work name
+    [[ -n "$src" && -f "$src" && -r "$src" ]] || { printf 'cannot read %s\n' "${src:-(no file)}" >&2; return 1; }
+    [[ "$(stat -c %s -- "$src")" -le 262144 ]] || { printf '%s is too big to be a settings archive\n' "$src" >&2; return 1; }
+    while IFS= read -r name; do
+        case "$name" in
+            wille.conf|keyboard-layout|monitors.conf) ;;
+            *) printf 'refused: %s holds %s, which is not a setting\n' "$src" "$name" >&2; return 1 ;;
+        esac
+    done < <(tar -tzf "$src" 2>/dev/null)
+    tar -tzf "$src" >/dev/null 2>&1 || { printf '%s is not a settings archive\n' "$src" >&2; return 1; }
+    work=$(mktemp -d) || return 1
+    tar -xzf "$src" -C "$work" --no-same-owner --no-same-permissions 2>/dev/null \
+        || { rm -rf -- "$work"; printf 'could not open %s\n' "$src" >&2; return 1; }
+    if [[ -f "$work/wille.conf" ]]; then
+        cmd_restore "$work/wille.conf" >/dev/null || { rm -rf -- "$work"; return 1; }
+    fi
+    if [[ -f "$work/keyboard-layout" ]]; then
+        name=$(head -n 1 "$work/keyboard-layout")
+        case "$name" in us|fr) "$script_dir/wille-keyboard.sh" --set "$name" >/dev/null 2>&1 ;; esac
+    fi
+    if [[ -f "$work/monitors.conf" ]]; then
+        mkdir -p -- "$(dirname -- "$monitors_file")" && cp -- "$work/monitors.conf" "$monitors_file"
+        command -v hyprctl >/dev/null 2>&1 && timeout 3 hyprctl reload >/dev/null 2>&1
+    fi
+    rm -rf -- "$work"
+    log_event "settings imported from $src"
+    printf 'imported %s\n' "$src"
+}
+
 # Only keys that were chosen become environment: an untouched setting leaves whatever
 # hyprland.lua or the user's own environment says.
 cmd_env() {
@@ -545,5 +612,7 @@ case "${1:---list}" in
     --backups)    cmd_backups ;;
     --restore)    shift; cmd_restore "$@" ;;
     --restore-ui) cmd_restore_ui ;;
-    *) printf 'usage: wille-settings.sh [--list|--get KEY|--set KEY VALUE|--reset [KEY]|--env|--exec CMD...|--path|--init|--backup [FILE]|--backups|--restore [FILE]|--restore-ui]\n' >&2; exit 2 ;;
+    --export)     shift; cmd_export "$@" ;;
+    --import)     shift; cmd_import "$@" ;;
+    *) printf 'usage: wille-settings.sh [--list|--get KEY|--set KEY VALUE|--reset [KEY]|--env|--exec CMD...|--path|--init|--backup [FILE]|--backups|--restore [FILE]|--restore-ui|--export [FILE]|--import FILE]\n' >&2; exit 2 ;;
 esac

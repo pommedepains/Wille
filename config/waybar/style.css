@@ -67,8 +67,8 @@ window#waybar {
 }
 
 /* Readings: a flat surface block with bevelled corners. */
-#cpu,
-#memory,
+#custom-cpu,
+#custom-memory,
 #network,
 #pulseaudio,
 #battery {
@@ -81,8 +81,8 @@ window#waybar {
 
 /* Bevelled blocks: four corner triangles in the colour of the bar, laid over each block's fill.
    If a GTK version refuses the gradients the blocks stay square; nothing else changes. */
-#cpu,
-#memory,
+#custom-cpu,
+#custom-memory,
 #network,
 #pulseaudio,
 #battery,

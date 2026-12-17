@@ -56,7 +56,8 @@ Scope {
                   {key:"volume",    label:"Volume"},
                   {key:"brightness",label:"Brightness"},
                   {key:"power",     label:"Power"},
-                  {key:"gpu",       label:"GPU"} ],
+                  {key:"gpu",       label:"GPU"},
+                  {key:"screens",   label:"Screens"} ],
         left:   [ {key:"phone",     label:"Phone"} ],
         right:  [ {key:"history",   label:"History"},
                   {key:"dnd",       label:"Do Not Disturb"} ]
@@ -168,6 +169,28 @@ Scope {
             powerActions.push({key:"refresh", label:"Refresh", disabled:powerBusy})
             return powerActions
         }
+        // Screens: three rows per monitor (resolution, scale, place); a change waits to be kept.
+        if (key === "bottom.screens") {
+            var screenActs = []
+            var shownScreens = screensStatus.monitors || []
+            for (var m = 0; m < shownScreens.length; ++m) {
+                var mon = shownScreens[m]
+                screenActs.push({key:"mode:" + mon.name, identity:"mode:" + mon.name, kind:"row",
+                    label:mon.name + " / Resolution", metadata:mon.modeLabel, disabled:screensBusy || mon.modes < 2})
+                screenActs.push({key:"scale:" + mon.name, identity:"scale:" + mon.name, kind:"row",
+                    label:mon.name + " / Scale", metadata:mon.scale + "X", disabled:screensBusy})
+                screenActs.push({key:"position:" + mon.name, identity:"position:" + mon.name, kind:"row",
+                    label:mon.name + " / Place", metadata:mon.positionLabel, disabled:screensBusy || shownScreens.length < 2})
+            }
+            if (shownScreens.length === 0)
+                screenActs.push({key:"none", label:screensLoaded ? "No screen found" : "Looking for screens…"})
+            if (screensLeft > 0) {
+                screenActs.push({key:"keep", label:"Keep these settings · " + screensLeft + " S", primary:true})
+                screenActs.push({key:"revert", label:"Revert now"})
+            }
+            screenActs.push({key:"refresh", label:"Refresh", disabled:screensBusy})
+            return screenActs
+        }
         // GPU choices are staged until explicitly saved for the next login.
         if (key === "bottom.gpu") {
             var gpuActions = [{key:"select:auto", label:"Automatic", kind:"row",
@@ -261,6 +284,7 @@ Scope {
         if (key === "bottom.brightness") return "Brightness"
         if (key === "bottom.power")      return "Power Profile"
         if (key === "bottom.gpu")        return "GPU / Primary Renderer"
+        if (key === "bottom.screens")    return "Screens"
         if (key === "left.phone")        return "Phone Link"
         if (key === "right.history")     return "Notifications"
         if (key === "right.dnd")         return "Do Not Disturb"
@@ -300,6 +324,12 @@ Scope {
             if (!powerStatus.available) return powerFailed ? "Failed" : "Not available"
             return powerLabel(powerStatus.active) + (powerStatus.degraded ? "\nPerformance limited · " + powerStatus.degraded : "")
         }
+        if (key === "bottom.screens") {
+            var found = screensStatus.monitors || []
+            if (screensLeft > 0) return "Changed · keep or it is undone in " + screensLeft + " S"
+            if (found.length === 0) return screensLoaded ? "No screen" : "Looking…"
+            return found.map(function(mon) { return mon.name + " " + mon.modeLabel }).join("\n")
+        }
         if (key === "bottom.gpu") {
             if (gpuBusy) return "Reading / saving GPU settings…"
             var gpuSummary = "Active · " + gpuActiveLabel()
@@ -332,6 +362,7 @@ Scope {
         if (key === "bottom.brightness") return brightnessAvailable
         if (key === "bottom.power")      return powerStatus.available && !powerFailed
         if (key === "bottom.gpu")        return gpuActiveId !== ""
+        if (key === "bottom.screens")    return (screensStatus.monitors || []).length > 0
         if (key === "left.phone")        return phoneLinkedCount > 0
         if (key === "right.history")     return notifications.length > 0
         if (key === "right.dnd")         return dndEnabled
@@ -373,6 +404,63 @@ Scope {
             }
         }
         onExited: exitCode => { if (exitCode !== 0) root.powerFailed = true }
+    }
+
+    // ── Screens (scripts/monitors_ctl.py) ──
+    // A change is applied at once and undone by the helper itself after 15 s unless it is kept.
+    property var screensStatus: ({ monitors: [], pending: false })
+    property bool screensLoaded: false
+    property int screensLeft: 0
+    readonly property bool screensBusy: screensProc.running
+    readonly property string screensScriptPath: xdgConfigHome + "/quickshell/scripts/monitors_ctl.py"
+
+    function screensRequest(args) {
+        if (screensBusy) return
+        screensProc.isList = args[0] === "list"
+        screensProc.command = ["python3", "-S", screensScriptPath].concat(args)
+        screensProc.running = true
+    }
+    function screensAct(actionKey) {
+        if (screensBusy) return
+        if (actionKey === "refresh") { screensRequest(["list"]); return }
+        if (actionKey === "keep") { screensLeft = 0; screensRequest(["keep"]); return }
+        if (actionKey === "revert") { screensLeft = 0; screensRequest(["revert"]); return }
+        var parts = actionKey.split(":")
+        if (parts.length < 2) return
+        var field = parts[0]
+        var name = parts.slice(1).join(":")
+        if (field !== "mode" && field !== "scale" && field !== "position") return
+        screensLeft = 15
+        screensRequest(["cycle", name, field])
+    }
+    Process {
+        id: screensProc
+        property bool isList: true
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (screensProc.isList) {
+                    var result
+                    try { result = JSON.parse(this.text) } catch (error) { result = null }
+                    if (result && Array.isArray(result.monitors)) {
+                        root.screensStatus = result
+                        if (!result.pending) root.screensLeft = 0
+                    }
+                    root.screensLoaded = true
+                } else {
+                    screensAgain.restart()
+                }
+            }
+        }
+    }
+    Timer { id: screensAgain; interval: 1500; onTriggered: root.screensRequest(["list"]) }
+    // The wait: the helper puts the screens back by itself when it ends.
+    Timer {
+        interval: 1000; repeat: true; running: root.screensLeft > 0
+        onTriggered: {
+            root.screensLeft -= 1
+            if (root.screensLeft <= 0) screensAgain.restart()
+        }
     }
 
     // ── Phone link (KDE Connect, through scripts/phone_ctl.py) ──
@@ -1046,6 +1134,7 @@ Scope {
         if (slot === "bottom") {
             pollAudio.running = true
             root.loadBrightness()
+            root.screensRequest(["list"])
         }
         if (slot === "left")   phoneRequest(["status"])
         if (slot === "right")  {
@@ -1084,6 +1173,7 @@ Scope {
         var cmd = ""
 
         if (slotKey === "left" && subKey === "phone") { phoneAct(actionKey); return }
+        if (slotKey === "bottom" && subKey === "screens") { screensAct(actionKey); return }
         if (slotKey === "bottom" && subKey === "power") {
             if (powerBusy) return
             if (actionKey === "refresh") powerRequest(["status"])

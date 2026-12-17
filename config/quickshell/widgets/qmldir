@@ -12,3 +12,4 @@ DockBar 1.0 DockBar.qml
 Dock 1.0 Dock.qml
 ShotPanel 1.0 ShotPanel.qml
 ShotSelect 1.0 ShotSelect.qml
+Shortcuts 1.0 Shortcuts.qml

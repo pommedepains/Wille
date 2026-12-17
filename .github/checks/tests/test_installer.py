@@ -27,6 +27,7 @@ class InstallerLuaMigrationTests(unittest.TestCase):
         self.fake_bin.mkdir()
 
         self.env = os.environ.copy()
+        self.env["WILLE_SKIP_BLESH"] = "1"   # no network in tests
         self.env.update(
             {
                 "HOME": str(self.home),
