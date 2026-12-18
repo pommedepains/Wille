@@ -224,3 +224,15 @@ class RescueBindTests(unittest.TestCase):
 
     def test_rescue_bind_is_documented(self):
         self.assertIn("CTRL + ALT + SHIFT + R", (REPO_ROOT / "docs/controls.md").read_text())
+
+
+class BootChecksDocsTests(unittest.TestCase):
+    def test_sheet_explains_a_locked_super_key(self):
+        qml = (REPO_ROOT / "config/quickshell/widgets/Shortcuts.qml").read_text()
+        self.assertIn("FN + WIN LOCK", qml)
+        self.assertIn("CTRL+ALT+SHIFT+R", qml)
+
+    def test_boot_checks_are_documented(self):
+        docs = (REPO_ROOT / "docs/controls.md").read_text()
+        for phrase in ("UNCLEAN SHUTDOWN", "BOOTS IN THE LAST", "PREVIOUS BOOT"):
+            self.assertIn(phrase, docs)

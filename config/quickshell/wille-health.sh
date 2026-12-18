@@ -18,7 +18,8 @@
 #
 # Inputs that tests redirect: WILLE_HEALTH_FILE, WILLE_BOOT_ID_FILE, WILLE_PAM_DIR,
 # WILLE_COMMANDS_FILE (the list of programs Wille calls, deployed by the installer),
-# WILLE_QS_LOG_FILE (a Quickshell log to read instead of asking `qs log`).
+# WILLE_QS_LOG_FILE (a Quickshell log to read instead of asking `qs log`), WILLE_JOURNALCTL (the
+# journal reader), WILLE_BOOTLOOP_WINDOW and WILLE_BOOTLOOP_LIMIT (seconds and count).
 set -u
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 0
@@ -173,6 +174,32 @@ check_shell_log() {
     (( errors == 0 )) || advisory "SHELL LOG HAS ${errors} ERRORS (qs log)"
 }
 
+# After a forced power-off the kernel flags the FAT filesystem (the EFI partition) as dirty and says
+# so at the next boot. The fix is one command, run from a console with the partition unmounted.
+check_unclean_shutdown() {
+    local reader="${WILLE_JOURNALCTL:-journalctl}" line dev
+    command -v "$reader" >/dev/null 2>&1 || return 0
+    checks=$((checks + 1))
+    line=$("$reader" -b -k --no-pager 2>/dev/null | grep -m1 'FAT-fs.*not properly unmounted') || return 0
+    dev=$(printf '%s' "$line" | sed -n 's/.*FAT-fs (\([^)]*\)).*/\1/p')
+    advisory "UNCLEAN SHUTDOWN ${dev:-FAT} NEEDS FSCK"
+}
+
+# Many boots in a short time: a desktop that cannot be used and is being forced off again and again.
+check_boot_loop() {
+    local reader="${WILLE_JOURNALCTL:-journalctl}" window="${WILLE_BOOTLOOP_WINDOW:-3600}"
+    local limit="${WILLE_BOOTLOOP_LIMIT:-4}" now n=0 line ts
+    command -v "$reader" >/dev/null 2>&1 || return 0
+    checks=$((checks + 1))
+    now=$(date +%s)
+    while IFS= read -r line; do
+        [[ "$line" =~ ([0-9]{4}-[0-9]{2}-[0-9]{2})\ ([0-9]{2}:[0-9]{2}:[0-9]{2}) ]] || continue
+        ts=$(date -d "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}" +%s 2>/dev/null) || continue
+        (( now - ts <= window )) && n=$((n + 1))
+    done < <("$reader" --list-boots --no-pager 2>/dev/null)
+    (( n < limit )) || advisory "${n} BOOTS IN THE LAST $((window / 60)) MIN (wille report)"
+}
+
 record() {
     local boot_id="" item
     [[ -r "$boot_id_file" ]] && IFS= read -r boot_id <"$boot_id_file"
@@ -204,6 +231,8 @@ run() {
     check_degraded
     check_commands
     check_shell_log
+    check_unclean_shutdown
+    check_boot_loop
     record
 
     local log="$script_dir/wille-log.sh" item summary=""

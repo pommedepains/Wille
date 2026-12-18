@@ -40,6 +40,11 @@ class ReportTests(unittest.TestCase):
                     "XDG_STATE_HOME": str(self.root / "state"), "WILLE_SETTINGS_FILE": str(self.settings),
                     "WILLE_QS_LOG_FILE": str(self.qslog), "WILLE_REPORT_DIR": str(self.root / "out"),
                     "WILLE_HEALTH_FILE": str(self.root / "health")}
+        stub = self.bin / "journalctl"
+        stub.write_text('#!/bin/sh\ncase "$*" in\n  *--list-boots*) cat "${FAKE_BOOTS:-/dev/null}" ;;\n  *"-k -p err"*) cat "${FAKE_KERNEL_ERR:-/dev/null}" ;;\n  *"-b -k"*) cat "${FAKE_KERNEL:-/dev/null}" ;;\n  *"-u sddm"*) cat "${FAKE_SDDM:-/dev/null}" ;;\n  *_UID=*) cat "${FAKE_USER:-/dev/null}" ;;\n  *) echo entry ;;\nesac\n', encoding="utf-8")
+        stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
+        self.env["WILLE_JOURNALCTL"] = str(stub)
+        self.env["WILLE_COREDUMPCTL"] = str(self.bin / "no-coredumpctl")
         (self.root / "health").write_text("boot=x\nadvisory\tSOMETHING OFF\n", encoding="utf-8")
 
     def run_report(self, *args: str) -> subprocess.CompletedProcess[str]:
@@ -92,3 +97,28 @@ class ReportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_the_previous_boot_says_whether_the_desktop_ever_started(self) -> None:
+        self.assertIn("== PREVIOUS BOOT ==", self.run_report("--stdout").stdout)
+        self.assertIn("desktop session: NEVER STARTED", self.run_report("--stdout").stdout)
+        user = self.root / "user.txt"
+        user.write_text("Dec 18 hyprland started\n", encoding="utf-8")
+        self.env["FAKE_USER"] = str(user)
+        self.assertIn("desktop session: started", self.run_report("--stdout").stdout)
+
+    def test_the_previous_boot_lists_login_manager_and_kernel_complaints(self) -> None:
+        sddm = self.root / "sddm.txt"
+        sddm.write_text("sddm-greeter: Process crashed\n", encoding="utf-8")
+        kernel = self.root / "kernel-err.txt"
+        kernel.write_text("kernel: xhci_hcd: HC died\n", encoding="utf-8")
+        self.env.update({"FAKE_SDDM": str(sddm), "FAKE_KERNEL_ERR": str(kernel)})
+        out = self.run_report("--stdout").stdout
+        self.assertIn("sddm-greeter: Process crashed", out)
+        self.assertIn("xhci_hcd: HC died", out)
+
+    def test_a_missing_journal_is_said_not_fatal(self) -> None:
+        self.env["WILLE_JOURNALCTL"] = str(self.root / "absent")
+        result = self.run_report("--stdout")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("journalctl not installed", result.stdout)
+

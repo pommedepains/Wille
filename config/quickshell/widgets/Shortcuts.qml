@@ -127,10 +127,21 @@ Scope {
                     precedence: "ROUTINE"
                 }
 
+                // The commonest reason for dead shortcuts is not Wille: many keyboards lock the SUPER key.
+                Text {
+                    id: hint
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                              leftMargin: 24 * root.s; rightMargin: 24 * root.s; bottomMargin: 10 * root.s }
+                    text: "SUPER KEYS SILENT? CHECK THE FN + WIN LOCK ON YOUR KEYBOARD. CTRL+ALT+SHIFT+R RESTARTS THE SHELL."
+                    wrapMode: Text.WordWrap
+                    font.family: Theme.mono; font.pixelSize: 9 * root.s
+                    color: Theme.muted
+                }
+
                 ListView {
                     id: list
                     anchors { top: header.bottom; bottom: parent.bottom; left: parent.left; right: parent.right
-                              topMargin: 8 * root.s; bottomMargin: 12 * root.s }
+                              topMargin: 8 * root.s; bottomMargin: hint.height + 16 * root.s }
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     model: Math.max(0, root.rows.length)

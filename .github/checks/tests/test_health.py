@@ -50,6 +50,7 @@ case "$1" in
 esac
 """)
         (self.root / "boot_id").write_text("boot-A\n", encoding="utf-8")
+        self.write(self.bin / "journalctl", '#!/bin/sh\ncase "$*" in\n  *--list-boots*) cat "${FAKE_BOOTS:-/dev/null}" ;;\n  *"-k -p err"*) cat "${FAKE_KERNEL_ERR:-/dev/null}" ;;\n  *"-b -k"*) cat "${FAKE_KERNEL:-/dev/null}" ;;\n  *"-u sddm"*) cat "${FAKE_SDDM:-/dev/null}" ;;\n  *_UID=*) cat "${FAKE_USER:-/dev/null}" ;;\n  *) echo entry ;;\nesac\n')
 
     @staticmethod
     def write(path: Path, text: str) -> None:
@@ -61,6 +62,7 @@ esac
             "PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root),
             "XDG_CONFIG_HOME": str(self.root / "config"), "XDG_STATE_HOME": str(self.root / "state"),
             "WILLE_PAM_DIR": str(self.pam), "WILLE_HEALTH_GRACE": "0", "WILLE_BOOT_ID_FILE": str(self.root / "boot_id"),
+            "WILLE_JOURNALCTL": str(self.bin / "journalctl"),
         }
         env.update(env_extra)
         return subprocess.run(["bash", str(self.scripts / "wille-health.sh"), *(args or ("--run",))],
@@ -245,6 +247,38 @@ esac
         text = (REPO_ROOT / "config/quickshell/wille-health.sh").read_text(encoding="utf-8")
         for forbidden in ("pkill", "kill ", "systemctl start", "systemctl restart", "systemctl enable", "exec_cmd"):
             self.assertNotIn(forbidden, text)
+
+
+    def test_an_unclean_shutdown_is_one_advisory_naming_the_partition(self) -> None:
+        kernel = self.root / "kernel.txt"
+        kernel.write_text("déc. 18 11:57:52 host kernel: FAT-fs (nvme0n1p1): Volume was not properly unmounted. "
+                          "Some data may be corrupt. Please run fsck.\n", encoding="utf-8")
+        self.run_health(FAKE_KERNEL=str(kernel))
+        self.assertEqual(self.findings(), ["advisory\tUNCLEAN SHUTDOWN nvme0n1p1 NEEDS FSCK"])
+
+    def test_a_clean_boot_says_nothing_about_shutdowns(self) -> None:
+        kernel = self.root / "kernel.txt"
+        kernel.write_text("host kernel: nvme0n1: p1 p2 p3\n", encoding="utf-8")
+        self.run_health(FAKE_KERNEL=str(kernel))
+        self.assertEqual(self.findings(), [])
+
+    def boots(self, minutes_ago: list[int]) -> str:
+        import time
+        lines = []
+        for i, m in enumerate(minutes_ago):
+            when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - m * 60))
+            lines.append(f"{-i:>3} {i:032x} Fri {when} CET Fri {when} CET")
+        path = self.root / "boots.txt"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return str(path)
+
+    def test_many_boots_in_a_short_time_is_an_advisory(self) -> None:
+        self.run_health(FAKE_BOOTS=self.boots([1, 5, 12, 20, 33]))
+        self.assertEqual(self.findings(), ["advisory\t5 BOOTS IN THE LAST 60 MIN (wille report)"])
+
+    def test_a_few_or_old_boots_are_not_a_loop(self) -> None:
+        self.run_health(FAKE_BOOTS=self.boots([1, 5, 600, 700, 800, 900]))
+        self.assertEqual(self.findings(), [])
 
 
 if __name__ == "__main__":

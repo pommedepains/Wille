@@ -9,7 +9,8 @@
 # name, your home folder and the name of the machine are replaced, and the text of the bar
 # (bar-text) is left out, so the file can be shared as it is. Read it before sending anyway.
 #
-# Inputs that tests redirect: WILLE_REPORT_DIR, WILLE_QS_LOG_FILE, WILLE_SETTINGS_FILE.
+# Inputs that tests redirect: WILLE_REPORT_DIR, WILLE_QS_LOG_FILE, WILLE_SETTINGS_FILE,
+# WILLE_JOURNALCTL, WILLE_COREDUMPCTL.
 set -u
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
@@ -42,6 +43,33 @@ probe() {
 
 section() { printf '\n== %s ==\n' "$1"; }
 
+# What the boot before this one did: how many boots lately, whether a desktop session ever started
+# (a user with no journal entries never got past the login screen), what the login manager and the
+# kernel complained about, and any crash dump. Needs the journal; says so when it is not there.
+previous_boot() {
+    local reader="${WILLE_JOURNALCTL:-journalctl}" dumps="${WILLE_COREDUMPCTL:-coredumpctl}" uid
+    command -v "$reader" >/dev/null 2>&1 || { echo "journalctl not installed"; return 0; }
+    uid=$(id -u 2>/dev/null || echo 0)
+    printf 'boots on record: %s\n' "$("$reader" --list-boots --no-pager 2>/dev/null | grep -c .)"
+    if ! "$reader" -b -1 --no-pager -n 1 >/dev/null 2>&1; then
+        echo "no previous boot in the journal"
+        return 0
+    fi
+    if [[ -n "$("$reader" -b -1 --no-pager -n 1 "_UID=${uid}" 2>/dev/null | grep -v '^-- ')" ]]; then
+        echo "desktop session: started (it left entries in the journal)"
+    else
+        echo "desktop session: NEVER STARTED (nothing from this user; the login screen was the last thing shown)"
+    fi
+    echo "-- login manager, warnings and above (last 15) --"
+    "$reader" -b -1 -u sddm -p warning --no-pager 2>/dev/null | tail -n 15
+    echo "-- kernel, errors (last 15) --"
+    "$reader" -b -1 -k -p err --no-pager 2>/dev/null | tail -n 15
+    if command -v "$dumps" >/dev/null 2>&1; then
+        echo "-- crash dumps, last 3 days (last 5) --"
+        "$dumps" list --no-pager --since "-3days" 2>/dev/null | tail -n 5
+    fi
+}
+
 report() {
     local logbook
     printf 'WILLE REPORT %s\n' "$(date '+%d%H%MZ %b %Y' -u | tr '[:lower:]' '[:upper:]')"
@@ -61,6 +89,9 @@ report() {
         pacman -Q qt6-base qt6-declarative quickshell hyprland waybar 2>/dev/null | paste -sd' ' -
     fi
     printf 'session: %s / %s\n' "${XDG_SESSION_TYPE:-?}" "${XDG_CURRENT_DESKTOP:-?}"
+
+    section "PREVIOUS BOOT"
+    previous_boot
 
     section "HEALTH (last check)"
     if [[ -x "$script_dir/wille-health.sh" ]]; then "$script_dir/wille-health.sh" --status 2>&1; else echo "wille-health.sh not found"; fi

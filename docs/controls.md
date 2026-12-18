@@ -291,6 +291,21 @@ a missing required program is an alert, missing optional ones are one advisory n
 them and their packages, for example `tesseract` for text capture), and that no feature is
 in degraded mode.
 
+Two boot findings help when a machine has been forced off or cannot be used:
+
+| Finding | What it means | What to do |
+|---|---|---|
+| `UNCLEAN SHUTDOWN nvme0n1p1 NEEDS FSCK` | After a forced power-off the kernel flagged a FAT partition (usually the EFI one) as dirty. | From a console, with the partition unmounted, run `sudo fsck.vfat -a /dev/nvme0n1p1` (use the name shown). |
+| `5 BOOTS IN THE LAST 60 MIN` | Four or more boots in an hour: something stops the desktop from being used and the machine is being forced off again and again. | Run `wille report`, then read its `PREVIOUS BOOT` section. |
+
+`wille report` has a `PREVIOUS BOOT` section: how many boots are on record, whether a
+desktop session ever started in the boot before this one (a user with no journal entries
+never got past the login screen), the login manager's warnings, the kernel's errors and any
+crash dump of the last three days. It reads the journal and changes nothing.
+
+The shortcut sheet (`SUPER + F1`) ends with a reminder: when every `SUPER` shortcut is
+silent, check the `Fn + Win` lock on the keyboard before anything else.
+
 Findings are either an ALERT (the desktop or the lock cannot do its job: a missing
 shell, bar, idle daemon or lock file) or an ADVISORY (something is off, but the
 desktop works: a copy running twice, a missing automount). They show in the
