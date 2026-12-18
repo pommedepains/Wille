@@ -32,7 +32,8 @@ class WilleCommandTests(unittest.TestCase):
         self.calls = self.root / "calls"
         for name in ("sudo", "pacman", "git"):
             script(self.bin / name, f'#!/bin/sh\necho "{name} $@" >> {self.calls}\nexit 0\n')
-        self.env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root),
+        script(self.bin / "findmnt", "#!/bin/sh\necho ext4\n")
+        self.env = {"WILLE_FINDMNT": str(self.bin / "findmnt"), "PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root),
                     "XDG_CONFIG_HOME": str(self.root / "c"), "XDG_STATE_HOME": str(self.root / "s"),
                     "WILLE_LOG_FILE": str(self.root / "log"), "WILLE_HEALTH_GRACE": "0",
                     "WILLE_REPO_URL": "https://example.invalid/Wille.git", "WILLE_CLONE_DIR": str(self.root / "clone")}

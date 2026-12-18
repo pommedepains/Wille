@@ -1531,6 +1531,12 @@ deploy_sddm_theme() {
     printf '[Theme]\nCurrent=wille\n' | sudo tee "$conf_dir/10-wille.conf" >/dev/null \
         || { warn "SDDM theme copied, but the drop-in could not be written."; return 0; }
     REC_SDDM_THEME=yes
+    # A copy beside the shell: the health check compares the installed theme with it, and
+    # `wille sddm` installs from it (the clone is gone by then).
+    for file in Main.qml Dtg.js theme.conf metadata.desktop; do
+        install -Dm644 -- "$src/$file" "$CONFIG_HOME/wille/sddm-theme/$file" \
+            || warn "Could not keep a copy of $file for the health check."
+    done
 
     # A later or higher-priority setting wins over the drop-in.
     local other
@@ -1769,6 +1775,7 @@ rollback_install() {
         themes=$(record_value sddm_themes_dir); conf=$(record_value sddm_conf_dir)
         sudo rm -rf -- "${themes:?}/wille" && sudo rm -f -- "${conf:?}/10-wille.conf" \
             && ok "Removed the Wille SDDM theme." || warn "Could not remove the SDDM theme."
+        rm -rf -- "${CONFIG_HOME:?}/wille/sddm-theme"   # the health check's copy goes with it
     fi
     if [[ -n "$prev_target" ]]; then
         target_now=$(systemctl get-default 2>/dev/null || true)

@@ -19,7 +19,8 @@
 # Inputs that tests redirect: WILLE_HEALTH_FILE, WILLE_BOOT_ID_FILE, WILLE_PAM_DIR,
 # WILLE_COMMANDS_FILE (the list of programs Wille calls, deployed by the installer),
 # WILLE_QS_LOG_FILE (a Quickshell log to read instead of asking `qs log`), WILLE_JOURNALCTL (the
-# journal reader), WILLE_BOOTLOOP_WINDOW and WILLE_BOOTLOOP_LIMIT (seconds and count).
+# journal reader), WILLE_SDDM_THEMES_DIR, WILLE_SDDM_CONF_DIR and WILLE_SDDM_REF_DIR (the login
+# theme), WILLE_BOOTLOOP_WINDOW and WILLE_BOOTLOOP_LIMIT (seconds and count).
 set -u
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 0
@@ -66,6 +67,8 @@ check_program() {
 check_shell() {
     local n=0 list
     checks=$((checks + 1))
+    # In safe mode the shell is left out on purpose; check_safe_mode says so.
+    [[ -e "$state_home/wille/safe-mode" ]] && return 0
     if command -v qs >/dev/null 2>&1 && [[ -r "$shell_qml" ]]; then
         list=$(qs list --json --path "$shell_qml" 2>/dev/null) || list=""
         n=$(printf '%s\n' "$list" | grep -c '"pid"')
@@ -200,6 +203,38 @@ check_boot_loop() {
     (( n < limit )) || advisory "${n} BOOTS IN THE LAST $((window / 60)) MIN (wille report)"
 }
 
+# Safe mode is a state to know about, not a fault: the shell was left out on purpose.
+check_safe_mode() {
+    local flag="$state_home/wille/safe-mode" why
+    [[ -e "$flag" ]] || return 0
+    checks=$((checks + 1))
+    why=$(sed -n '1s/^[^ ]* //p' "$flag" 2>/dev/null)
+    advisory "SAFE MODE ON${why:+ (${why})}: SUPER + R OR wille safe off"
+}
+
+# The login theme installed in the system against the copy the installer kept beside the shell.
+# The theme lives outside the home folder and is only replaced by `wille sddm` (or the installer),
+# so a login screen can go on running an older version than the desktop.
+check_sddm_theme() {
+    local ref="${WILLE_SDDM_REF_DIR:-$config_home/wille/sddm-theme}"
+    local themes="${WILLE_SDDM_THEMES_DIR:-/usr/share/sddm/themes}/wille"
+    local conf="${WILLE_SDDM_CONF_DIR:-/etc/sddm.conf.d}/10-wille.conf" file
+    [[ -d "$ref" ]] || return 0
+    checks=$((checks + 1))
+    if [[ ! -d "$themes" ]]; then
+        advisory "SDDM THEME MISSING (wille sddm)"
+        return 0
+    fi
+    for file in "$ref"/*; do
+        [[ -f "$file" ]] || continue
+        if ! cmp -s -- "$file" "$themes/$(basename -- "$file")"; then
+            advisory "SDDM THEME OUTDATED (wille sddm)"
+            return 0
+        fi
+    done
+    [[ -r "$conf" ]] || advisory "SDDM THEME NOT SELECTED (wille sddm)"
+}
+
 record() {
     local boot_id="" item
     [[ -r "$boot_id_file" ]] && IFS= read -r boot_id <"$boot_id_file"
@@ -233,6 +268,8 @@ run() {
     check_shell_log
     check_unclean_shutdown
     check_boot_loop
+    check_safe_mode
+    check_sddm_theme
     record
 
     local log="$script_dir/wille-log.sh" item summary=""

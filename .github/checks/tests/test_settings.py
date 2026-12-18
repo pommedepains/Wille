@@ -104,7 +104,7 @@ class SettingsTests(unittest.TestCase):
     def test_the_list_describes_every_setting_for_the_menu(self) -> None:
         self.run_script("--set", "lock-seconds", "60")
         rows = [line.split("\t") for line in self.run_script("--list").stdout.splitlines()]
-        self.assertEqual([r[0] for r in rows], ["color-scheme", "night-mode", "night-from", "night-until", "motion", "cursor", "cursor-name", "cursor-size", "bar-title", "bar-text", "dock-edge", "dock-mode", "terminal-suggest", "panels", "keyboard", "bind-browser", "bind-files", "bind-terminal", "bind-dropdown", "bind-settings", "bind-shortcuts", "bind-lock", "bind-notes", "bind-clipboard", "bind-minimize", "bind-restore", "bind-taskbar", "sounds", "bt-reconnect", "idle-lock", "lock-attempts", "lock-seconds"])
+        self.assertEqual([r[0] for r in rows], ["color-scheme", "night-mode", "night-from", "night-until", "motion", "cursor", "cursor-name", "cursor-size", "bar-title", "bar-text", "dock-edge", "dock-mode", "terminal-suggest", "safe-mode", "upgrade-snapshot", "panels", "keyboard", "bind-browser", "bind-files", "bind-terminal", "bind-dropdown", "bind-settings", "bind-shortcuts", "bind-lock", "bind-notes", "bind-clipboard", "bind-minimize", "bind-restore", "bind-taskbar", "sounds", "bt-reconnect", "idle-lock", "lock-attempts", "lock-seconds"])
         for row in rows:
             self.assertEqual(len(row), 7, row)
         by_key = {r[0]: r for r in rows}

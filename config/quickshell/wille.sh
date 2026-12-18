@@ -13,18 +13,23 @@
 #   wille night [--period]       the automatic night: what it does now
 #   wille shortcuts              every keyboard shortcut
 #   wille screens                the screens, as the Control Center sees them
-#   wille restart                restart the shell (the lock stays)
+#   wille restart                restart the shell (the lock stays); it also ends safe mode
+#   wille safe [on|off|status]   safe mode: the desktop without its panels (off: the whole shell again)
+#   wille sddm                   install the login theme that goes with this Wille (asks for sudo)
+#   wille snapshot               a read-only btrfs snapshot of the system now
+#   wille snapshots              the snapshots, and how to go back to one
 #   wille version                the installed version
 #
-# Environment (tests): WILLE_REPO_URL=url, WILLE_CLONE_DIR=dir.
+# Environment (tests): WILLE_REPO_URL=url, WILLE_CLONE_DIR=dir, WILLE_FINDMNT, WILLE_BTRFS,
+# WILLE_SNAPSHOT_DIR, WILLE_SNAPSHOT_KEEP, WILLE_SDDM_THEMES_DIR, WILLE_SDDM_CONF_DIR, WILLE_SDDM_REF_DIR.
 set -u
 
 here=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd -P) || exit 1
 repo_url="${WILLE_REPO_URL:-https://github.com/pommedepains/Wille.git}"
 
-COMMANDS="health update upgrade report log settings export import night shortcuts screens restart version help"
+COMMANDS="health update upgrade report log settings export import night shortcuts screens restart safe sddm snapshot snapshots version help"
 
-usage() { sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 say() { printf '%s\n' "$*"; }
 step() { printf '\n== %s ==\n' "$*"; }
@@ -45,6 +50,87 @@ pending_updates() {
     fi
 }
 
+# ─── Snapshots (btrfs) ──────────────────────────────────────────────
+# A read-only snapshot of the root subvolume, kept inside it in /.wille-snapshots. Only the newest
+# few are kept. Going back to one is done from a live USB: see docs/controls.md.
+snapshot_dir="${WILLE_SNAPSHOT_DIR:-/.wille-snapshots}"
+snapshot_keep="${WILLE_SNAPSHOT_KEEP:-5}"
+snapshot_name_re='^(pre-upgrade|manual)-[0-9]{8}-[0-9]{6}$'
+
+root_is_btrfs() { [[ "$("${WILLE_FINDMNT:-findmnt}" -no FSTYPE / 2>/dev/null)" == btrfs ]]; }
+
+snapshot_names() {
+    local name
+    [[ -d "$snapshot_dir" ]] || return 0
+    for name in "$snapshot_dir"/*; do
+        name=${name##*/}
+        [[ "$name" =~ $snapshot_name_re ]] && printf '%s\n' "$name"
+    done | sort
+}
+
+# Status: 0 made, 3 not applicable (the root is not btrfs), anything else a failure.
+cmd_snapshot() {
+    local kind="${1:-manual}" btrfs="${WILLE_BTRFS:-btrfs}" name old total
+    root_is_btrfs || { say "The system is not on btrfs: no snapshot."; return 3; }
+    command -v "$btrfs" >/dev/null 2>&1 || { say "btrfs-progs is not installed: no snapshot." >&2; return 1; }
+    name="$kind-$(date +%Y%m%d-%H%M%S)"
+    if ! { sudo mkdir -p -- "$snapshot_dir" && sudo "$btrfs" subvolume snapshot -r / "$snapshot_dir/$name" >/dev/null; }; then
+        say "The snapshot could not be made." >&2
+        return 1
+    fi
+    say "Snapshot $name made."
+    total=$(snapshot_names | wc -l)
+    while (( total > snapshot_keep )); do
+        old=$(snapshot_names | head -n 1)
+        sudo "$btrfs" subvolume delete "$snapshot_dir/$old" >/dev/null 2>&1 || break
+        say "Old snapshot $old removed."
+        total=$((total - 1))
+    done
+    return 0
+}
+
+cmd_snapshots() {
+    local names
+    names=$(snapshot_names)
+    if [[ -z "$names" ]]; then
+        say "No snapshot in $snapshot_dir."
+    else
+        say "Snapshots in $snapshot_dir (newest last; the last $snapshot_keep are kept):"
+        printf '  %s\n' $names
+    fi
+    say
+    say "To go back to one, start from a live USB; the steps are in docs/controls.md (Snapshot before updates)."
+}
+
+# ─── Login theme ────────────────────────────────────────────────────
+cmd_sddm() {
+    local ref="${WILLE_SDDM_REF_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/wille/sddm-theme}"
+    local dest="${WILLE_SDDM_THEMES_DIR:-/usr/share/sddm/themes}/wille"
+    local conf_dir="${WILLE_SDDM_CONF_DIR:-/etc/sddm.conf.d}" file same=true
+    [[ -d "$ref" ]] || { say "No Wille login theme was installed here: run the installer and accept the login screen." >&2; return 1; }
+    for file in "$ref"/*; do
+        [[ -f "$file" ]] && { cmp -s -- "$file" "$dest/${file##*/}" || same=false; }
+    done
+    if $same && [[ -r "$conf_dir/10-wille.conf" ]]; then
+        say "The login theme is up to date."
+        return 0
+    fi
+    say "Installing the login theme (sudo)."
+    sudo install -d -m755 -- "$dest" "$conf_dir" || return 1
+    for file in "$ref"/*; do
+        [[ -f "$file" ]] && { sudo install -m644 -- "$file" "$dest/${file##*/}" || return 1; }
+    done
+    printf '[Theme]\nCurrent=wille\n' | sudo tee "$conf_dir/10-wille.conf" >/dev/null || return 1
+    say "Done. It appears at the next login screen."
+}
+
+cmd_safe() {
+    case "${1:-status}" in
+        on|off|status) "$here/scripts/wille-safe.sh" "--${1:-status}" ;;
+        *) say "usage: wille safe [on|off|status]" >&2; return 2 ;;
+    esac
+}
+
 cmd_upgrade() {
     case "${1:-}" in
         --check)
@@ -58,6 +144,15 @@ cmd_upgrade() {
         *) say "usage: wille upgrade [--check]" >&2; return 2 ;;
     esac
     command -v pacman >/dev/null 2>&1 || { say "wille upgrade needs pacman: this is not an Arch system." >&2; return 1; }
+
+    if [[ "$("$here/wille-settings.sh" --get upgrade-snapshot 2>/dev/null)" != off ]]; then
+        step "Snapshot before the update"
+        cmd_snapshot pre-upgrade
+        case $? in
+            0|3) ;;
+            *) ask "No snapshot was made. Update anyway?" || { say "Nothing was done."; return 1; } ;;
+        esac
+    fi
 
     step "System update (pacman -Syu)"
     say "The whole system is updated at once, never the package lists alone."
@@ -110,6 +205,10 @@ case "${1:-help}" in
     shortcuts) cmd_shortcuts ;;
     screens)  python3 -S "$here/scripts/monitors_ctl.py" list ;;
     restart)  "$here/restart.sh" ;;
+    safe)     shift; cmd_safe "$@" ;;
+    sddm)     cmd_sddm ;;
+    snapshot) cmd_snapshot manual ;;
+    snapshots) cmd_snapshots ;;
     version)  "$here/wille-update.sh" --version ;;
     commands) say "$COMMANDS" ;;
     help|-h|--help) usage ;;

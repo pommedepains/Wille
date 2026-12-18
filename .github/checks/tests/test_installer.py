@@ -1305,6 +1305,10 @@ exit 0
             "[Theme]\nCurrent=wille\n",
         )
         self.assertEqual(sorted(p.name for p in (self.root / "sddm/conf.d").iterdir()), ["10-wille.conf"])
+        # A copy stays beside the shell for the health check and `wille sddm`.
+        kept = self.config_home / "wille/sddm-theme"
+        for name in ("Main.qml", "Dtg.js", "theme.conf", "metadata.desktop"):
+            self.assertEqual((kept / name).read_bytes(), (theme / name).read_bytes(), name)
 
     def test_sddm_theme_replaces_its_old_folder_and_warns_about_competing_settings(self) -> None:
         env = self.sddm_env()

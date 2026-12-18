@@ -316,7 +316,10 @@ hl.on("hyprland.start", function()
     -- --no-duplicate: a second desktop shell is refused, not stacked.
     -- wille-settings.sh --exec adds the choices made in the settings menu to the
     -- environment, then runs the command as it is.
-    hl.exec_cmd(quickshell_script("wille-settings.sh") .. " --exec " .. quickshell_command .. " --no-duplicate")
+    -- wille-safe.sh counts the session start and, after three in fifteen minutes, leaves the
+    -- shell out (safe mode) until it is restarted by hand.
+    hl.exec_cmd(quickshell_script("scripts/wille-safe.sh") .. " --start-shell "
+        .. quickshell_script("wille-settings.sh") .. " --exec " .. quickshell_command .. " --no-duplicate")
     hl.exec_cmd(quickshell_script("scripts/wille-cursor.sh") .. " --apply")
     hl.exec_cmd(quickshell_script("scripts/wille-appearance.sh") .. " --apply")
     -- The keyboard question comes first, so a password at the lock is typed on the

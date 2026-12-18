@@ -281,5 +281,49 @@ esac
         self.assertEqual(self.findings(), [])
 
 
+    def test_safe_mode_is_an_advisory_and_a_missing_shell_is_not_an_alert(self) -> None:
+        flag = self.state / "wille"
+        flag.mkdir(parents=True)
+        (flag / "safe-mode").write_text("auto 3 sessions in 15 minutes\n", encoding="utf-8")
+        self.run_health(COUNT_qs="0")
+        self.assertEqual(self.findings(),
+                         ["advisory\tSAFE MODE ON (3 sessions in 15 minutes): SUPER + R OR wille safe off"])
+
+    def sddm_dirs(self, installed: dict[str, str], kept: dict[str, str], selected: bool = True) -> dict[str, str]:
+        ref, themes, conf = self.root / "ref", self.root / "themes", self.root / "conf.d"
+        (themes / "wille").mkdir(parents=True)
+        conf.mkdir()
+        ref.mkdir()
+        for name, text in kept.items():
+            (ref / name).write_text(text, encoding="utf-8")
+        for name, text in installed.items():
+            (themes / "wille" / name).write_text(text, encoding="utf-8")
+        if selected:
+            (conf / "10-wille.conf").write_text("[Theme]\nCurrent=wille\n", encoding="utf-8")
+        return {"WILLE_SDDM_REF_DIR": str(ref), "WILLE_SDDM_THEMES_DIR": str(themes), "WILLE_SDDM_CONF_DIR": str(conf)}
+
+    def test_an_outdated_login_theme_is_one_advisory(self) -> None:
+        self.run_health(**self.sddm_dirs({"Main.qml": "old"}, {"Main.qml": "new"}))
+        self.assertEqual(self.findings(), ["advisory\tSDDM THEME OUTDATED (wille sddm)"])
+
+    def test_a_current_login_theme_says_nothing(self) -> None:
+        self.run_health(**self.sddm_dirs({"Main.qml": "same"}, {"Main.qml": "same"}))
+        self.assertEqual(self.findings(), [])
+
+    def test_a_login_theme_that_is_not_selected_is_named(self) -> None:
+        self.run_health(**self.sddm_dirs({"Main.qml": "same"}, {"Main.qml": "same"}, selected=False))
+        self.assertEqual(self.findings(), ["advisory\tSDDM THEME NOT SELECTED (wille sddm)"])
+
+    def test_a_missing_login_theme_is_named_and_no_copy_means_no_check(self) -> None:
+        ref = self.root / "ref"
+        ref.mkdir()
+        (ref / "Main.qml").write_text("x", encoding="utf-8")
+        env = {"WILLE_SDDM_REF_DIR": str(ref), "WILLE_SDDM_THEMES_DIR": str(self.root / "none")}
+        self.run_health(**env)
+        self.assertEqual(self.findings(), ["advisory\tSDDM THEME MISSING (wille sddm)"])
+        self.run_health(WILLE_SDDM_REF_DIR=str(self.root / "no-copy"))
+        self.assertEqual(self.findings(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

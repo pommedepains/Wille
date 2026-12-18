@@ -367,6 +367,58 @@ the repository and lists the commits in between. It installs nothing. Exit statu
 cannot be reached, 4 the installed version is unknown (installed from an archive).
 To update, run the installer again; your `user.lua` and settings are kept.
 
+## Safe mode
+
+When the desktop shell cannot be used (it holds the keyboard, or it crashes), Wille can start
+without it: no full-screen panels, only Hyprland and its shortcuts, the bar, the lock and the
+terminal.
+
+- **Automatic.** Three sessions started within fifteen minutes mean the desktop was not usable and
+  was left again and again. The third one starts without the shell. A message from Hyprland says so
+  on screen, the logbook has a FLASH line, and the health check lists `SAFE MODE ON`.
+- **It stays.** Safe mode is on at every login until you leave it, so a bad state is not forgotten
+  by one more restart.
+- **Leave it.** `SUPER + R` (or `Ctrl + Alt + Shift + R`) restarts the whole shell and ends safe
+  mode. `wille safe off` does the same from a terminal.
+- **By hand.** `wille safe on` stops the shell and turns it on; `wille safe status` says where it is.
+- **Turn the automatic entry off.** Settings, DESKTOP, Safe mode: OFF (`safe-mode = off` in
+  `wille.conf`). Starting sessions is then never counted.
+
+## Login theme
+
+The login screen's theme lives outside your home folder (`/usr/share/sddm/themes/wille`), so
+only `sudo` can replace it. The installer keeps a copy beside the shell
+(`~/.config/wille/sddm-theme`). The health check compares the two and says
+`SDDM THEME OUTDATED`, `SDDM THEME MISSING` or `SDDM THEME NOT SELECTED`. `wille sddm` installs the
+kept copy and selects it (it asks for sudo, and does nothing when it is already current). Removing the
+install with the installer's rollback removes the kept copy too.
+
+## Snapshot before updates
+
+On a btrfs system, `wille upgrade` takes a read-only snapshot of the system before `pacman -Syu`,
+in `/.wille-snapshots` (inside the root subvolume), named `pre-upgrade-DATE-TIME`. The last five
+are kept; older ones are deleted. `wille snapshot` makes one by hand (`manual-...`), `wille snapshots`
+lists them. Your files in `/home` are a separate subvolume and are not part of it. If the system is
+not btrfs nothing happens. If the snapshot fails, `wille upgrade` asks before it goes on.
+Settings, DESKTOP, Snapshot before updates: OFF turns it off.
+
+Going back is done from a live USB (the steps below are not tested on a real machine; read them
+first, and take your time):
+
+1. Start the Arch live USB. Open the volume group and mount the top level of the btrfs filesystem
+   (your root volume is `/dev/ArchinstallVg/root` if it was made by archinstall):
+   `vgchange -ay`, then `mount -o subvolid=5 /dev/ArchinstallVg/root /mnt`.
+2. `ls /mnt` shows the subvolumes: `@` is the system. Keep the broken one aside and make a writable
+   copy of the snapshot in its place:
+   `mv /mnt/@ /mnt/@broken` then
+   `btrfs subvolume snapshot /mnt/@broken/.wille-snapshots/pre-upgrade-DATE-TIME /mnt/@`.
+3. Mount the new system and the EFI partition and rebuild the boot image. Your kernel image lives
+   on the EFI partition and is not part of the snapshot, so it must match the restored system:
+   `umount /mnt`, `mount -o subvol=@ /dev/ArchinstallVg/root /mnt`, `mount /dev/<EFI partition> /mnt/boot`,
+   `arch-chroot /mnt`, then `mkinitcpio -P`, `exit`.
+4. `reboot`. When it works, `btrfs subvolume delete /mnt/@broken` (after mounting the top level again)
+   gives the space back.
+
 ## When the shell misbehaves
 
 The health check (`wille-health.sh --run`, also run 30 seconds after login) now reads what

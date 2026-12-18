@@ -61,6 +61,8 @@ bar-text|DESKTOP|Bar text|Your words in the middle of the bar, up to 24 characte
 dock-edge|DESKTOP|Taskbar edge|The screen edge where minimized windows are kept|bottom|bottom:BOTTOM,top:TOP,left:LEFT,right:RIGHT|now
 dock-mode|DESKTOP|Taskbar|Retracts out of the way, or stays open while a window is minimized|auto|auto:RETRACTS,always:ALWAYS OPEN|now
 terminal-suggest|DESKTOP|Command suggestions|The rest of a command shown in grey as you type in the terminal, from your history; Right arrow takes it|on|on:ON,off:OFF|restart
+safe-mode|DESKTOP|Safe mode|Three logins within fifteen minutes start the desktop without its panels (bar and shortcuts only) until you restart the shell with SUPER + R; OFF never does this|auto|auto:AUTOMATIC,off:OFF|restart
+upgrade-snapshot|DESKTOP|Snapshot before updates|On a btrfs system, wille upgrade takes a read-only snapshot of the system before it updates|on|on:ON,off:OFF|now
 panels|DESKTOP|Panel loading|When the control center, power menu and notes are built; on demand is lighter, first open slower|background|background:BACKGROUND,demand:ON DEMAND,eager:AT START|restart
 keyboard|KEYBOARD|Keyboard layout|AZERTY or QWERTY, for the session, the lock and the login screen|us|fr:AZERTY,us:QWERTY|now
 bind-browser|KEYBOARD|Browser|Opens the web browser; keys joined by +, as in SUPER + SHIFT + B|SUPER + B|@bind|now

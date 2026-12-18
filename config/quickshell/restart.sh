@@ -3,6 +3,10 @@
 # Never signal every `qs` process: the secure lockscreen is a separate instance.
 set -eu
 
+# --stop only stops the shell (safe mode); with no argument it restarts it, which also ends safe mode.
+mode=restart
+[[ "${1:-}" == --stop ]] && mode=stop
+
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 shell_qml="$config_home/quickshell/shell.qml"
 
@@ -34,6 +38,12 @@ if [[ -n "$shell_pid" ]]; then
         exit 1
     fi
 fi
+
+[[ "$mode" == stop ]] && exit 0
+
+# Restarting the shell by hand is the way out of safe mode.
+safe_helper="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/scripts/wille-safe.sh"
+[[ -x "$safe_helper" ]] && { "$safe_helper" --clear || true; }
 
 # Settings chosen in the settings menu (such as reduced motion) become environment.
 settings_helper="$config_home/quickshell/wille-settings.sh"
