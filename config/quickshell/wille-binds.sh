@@ -30,6 +30,7 @@ clipboard|SUPER + C|Clipboard history
 |SUPER + P|Wallpaper picker
 |SUPER + SHIFT + J|Logbook
 |SUPER + R|Restart the shell
+|CTRL + ALT + SHIFT + R|Restart the shell, even when the screen is locked or the keyboard seems dead
 lock|SUPER + L|Lock the session
 ## WINDOWS
 |SUPER + Q|Close the window

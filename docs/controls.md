@@ -14,6 +14,7 @@
 | `SUPER + ²` (the key under Esc) | Slide the drop-down terminal in or out |
 | `SUPER + Return` | Show or hide the player |
 | `SUPER + R` | Restart only the desktop shell |
+| `CTRL + ALT + SHIFT + R` | Same restart, but it also works while the screen is locked or a panel holds the keyboard |
 | `SUPER + P` | Open the wallpaper picker |
 | `SUPER + H` | Minimize the active window to the taskbar |
 | `SUPER + SHIFT + H` | Bring back the window minimized last |

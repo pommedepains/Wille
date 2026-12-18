@@ -210,3 +210,17 @@ class PasswordWindowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RescueBindTests(unittest.TestCase):
+    """A bind that still works when the shell holds the keyboard or the screen is locked."""
+
+    def test_rescue_bind_is_locked_and_restarts_only_the_shell(self):
+        lua = (REPO_ROOT / "config/hypr/hyprland.lua").read_text()
+        line = next(l for l in lua.splitlines() if "CTRL + ALT + SHIFT + R" in l)
+        self.assertIn("locked = true", line)
+        self.assertIn("restart.sh", line)
+        self.assertNotIn("lock", line.split("restart.sh")[0].replace("locked", ""))
+
+    def test_rescue_bind_is_documented(self):
+        self.assertIn("CTRL + ALT + SHIFT + R", (REPO_ROOT / "docs/controls.md").read_text())

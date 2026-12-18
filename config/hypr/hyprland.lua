@@ -375,6 +375,9 @@ hl.bind("SUPER + M", function()
     end
 end)
 hl.bind("SUPER + R", exec(quickshell_script("restart.sh")))
+-- The way out when the shell holds the keyboard or an input inhibitor is up: restarts only the
+-- desktop shell (never the lock), and works even while the screen is locked.
+hl.bind("CTRL + ALT + SHIFT + R", exec(quickshell_script("restart.sh")), { locked = true })
 hl.bind("SUPER + P", exec(quickshell_script("wallpaper.sh")))
 hl.bind(shortcut("settings", "SUPER + I"), exec("qs ipc call settings toggle"))
 hl.bind(shortcut("shortcuts", "SUPER + F1"), exec("qs ipc call shortcuts toggle"))
