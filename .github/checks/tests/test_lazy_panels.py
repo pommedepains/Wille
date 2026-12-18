@@ -42,7 +42,7 @@ class WhatIsLazy(unittest.TestCase):
         self.assertRegex(SHELL_QML, r"Clipboard \{ id: clipboardDrawer \}")
 
     def test_the_settings_menu_stays_loaded_to_be_the_way_back(self) -> None:
-        self.assertRegex(SHELL_QML, re.compile(r"^    SettingsMenu \{\}", re.M))
+        self.assertRegex(SHELL_QML, re.compile(r"^    SettingsMenu \{ id: settingsMenu \}", re.M))
 
     def test_a_lazy_panel_does_nothing_while_closed(self) -> None:
         # Nothing may run at start inside the panels that wait: only what an opening starts.

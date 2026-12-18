@@ -468,6 +468,47 @@ written to `~/.config/wille/monitors.conf` (`name|mode|position|scale`, one line
 read by `hyprland.lua`, so they hold after a login and travel with `wille-settings.sh --export`.
 `scripts/monitors_ctl.py list|cycle|keep|revert` does the work.
 
+## The wille command
+
+`wille` is the system's own command, linked into `~/.local/bin` by the installer, with Tab completion:
+
+| Command | What it does |
+|---|---|
+| `wille health` | checks the desktop now and prints what it found (`--status`: the last check) |
+| `wille update` | says whether a newer Wille exists; installs nothing |
+| `wille upgrade` | updates the whole system (`sudo pacman -Syu`, never the lists alone), then offers the new Wille if there is one, then runs a health check. `--check` only lists what is waiting |
+| `wille report` | a report to attach to a bug (no password, no host name) |
+| `wille log [N]` | the logbook (`--follow` to watch it) |
+| `wille settings ...`, `export`, `import` | the settings tool |
+| `wille night`, `shortcuts`, `screens`, `restart`, `version` | the matching tools |
+
+## A password window above the panels
+
+A window that asks for your password (a polkit agent: changing the keyboard layout for the login
+screen, a network or power change) opens under any panel that holds the keyboard, and then
+nothing could be typed or clicked in it. When such a window opens, the Control Center, the power
+menu, notes, settings, the shortcut sheet and the clipboard close by themselves and the window
+takes the focus.
+
+## The minimize button of windows
+
+A window with its own minimize button (GTK, Firefox...) now goes to the taskbar when it is pressed.
+Hyprland announces the request (`minimized` event) and the taskbar acts on it. A program that does
+not send the request has no effect; `SUPER + H` always works.
+
+## Volume of each application
+
+Control Center, bottom slot, **Volume**: under the mute button, one line per application playing
+sound. Enter lowers that application one step (100, 75, 50, 25, 0 and back to 100). The list
+follows what plays. Only applications are changed, never the output devices.
+
+## Network diagnostic
+
+Control Center, top slot, **Diagnose**: `Run the diagnostic` measures the Wi-Fi signal, the router,
+the internet and a name lookup in about five seconds and gives a verdict that names the first
+thing wrong (no route, weak Wi-Fi, router silent, no internet, names fail, slow internet).
+`Download speed` fetches 10 MB from speed.cloudflare.com, so it is a separate button.
+
 ## Automatic night
 
 Settings, APPEARANCE: `Automatic night` AUTOMATIC turns the interface DARK at `Night starts`

@@ -1358,7 +1358,7 @@ install_blesh() {
 deploy_cli_links() {
     local pair name target link
     mkdir -p "$HOME/.local/bin"
-    for pair in wille-update:wille-update.sh wille-log:wille-log.sh wille-keyboard:wille-keyboard.sh wille-settings:wille-settings.sh; do
+    for pair in wille:wille.sh wille-update:wille-update.sh wille-log:wille-log.sh wille-keyboard:wille-keyboard.sh wille-settings:wille-settings.sh; do
         name=${pair%%:*}; target="$CONFIG_HOME/quickshell/${pair#*:}"
         link="$HOME/.local/bin/$name"
         [[ -f "$target" ]] || continue

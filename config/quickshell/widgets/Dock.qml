@@ -153,6 +153,10 @@ Scope {
         target: Hyprland
         function onRawEvent(event) {
             root.eventsSeen = true
+            // The minimize button of a window: put it on the strip, or bring it back.
+            const request = DockEvents.minimizeRequest(event.name, event.data)
+            if (request)
+                Quickshell.execDetached(["python3", "-S", root.dockScript, request.minimize ? "minimize" : "restore", request.address])
             if (root.active && DockEvents.changesTiles(event.name)) changed.restart()
         }
     }

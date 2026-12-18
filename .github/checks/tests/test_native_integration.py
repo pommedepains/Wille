@@ -212,7 +212,7 @@ class NativeIntegrationTests(unittest.TestCase):
                      "wille-keyboard.sh", "restart.sh"):
             self.assertIn(tool, menu, tool)
         self.assertIn("SettingsMenu 1.0 SettingsMenu.qml", (SHELL / "widgets/qmldir").read_text())
-        self.assertIn("SettingsMenu {}", (SHELL / "shell.qml").read_text())
+        self.assertIn("SettingsMenu { id: settingsMenu }", (SHELL / "shell.qml").read_text())
         bar = (REPO / "config/waybar/config.jsonc").read_text(encoding="utf-8")
         gear = bar[bar.index('"custom/settings": {'):bar.index('"custom/power": {')]
         self.assertIn("qs ipc call settings toggle", gear)

@@ -51,7 +51,8 @@ Scope {
     // ── Data ──
     readonly property var subs: ({
         top:    [ {key:"wifi",      label:"Wi-Fi"},
-                  {key:"bluetooth", label:"Bluetooth"} ],
+                  {key:"bluetooth", label:"Bluetooth"},
+                  {key:"diagnose",  label:"Diagnose"} ],
         bottom: [ {key:"output",    label:"Output"},
                   {key:"volume",    label:"Volume"},
                   {key:"brightness",label:"Brightness"},
@@ -153,7 +154,27 @@ Scope {
         }
         // Audio volume: no list, only the separately rendered slider.
         if (key === "bottom.volume") {
-            return [{key:"mute-toggle", label: audioMuted ? "Unmute audio" : "Mute audio", primary:true}]
+            var volumeActs = [{key:"mute-toggle", label: audioMuted ? "Unmute audio" : "Mute audio", primary:true}]
+            // One row per application that plays sound: Enter lowers it a step (100, 75, 50, 25, 0, 100).
+            for (var va = 0; va < audioApps.length; ++va) {
+                var app = audioApps[va]
+                volumeActs.push({key:"app:" + app.index, identity:"app:" + app.index, kind:"row", label:app.name,
+                    metadata: app.muted || app.volume === 0 ? "MUTED" : app.volume + "%", disabled:audioAppBusy})
+            }
+            return volumeActs
+        }
+        // Network diagnostic: two buttons, then what was measured.
+        if (key === "top.diagnose") {
+            var diagActs = [{key:"run", label: netBusy ? "Measuring…" : "Run the diagnostic", primary:true, disabled:netBusy},
+                            {key:"speed", label:"Download speed (10 MB)", disabled:netBusy}]
+            if (netResult) {
+                diagActs.push({key:"info:wifi", kind:"row", label:"Wi-Fi", metadata: netResult.wifi === null ? "NOT WI-FI" : netResult.wifi + "%"})
+                diagActs.push({key:"info:router", kind:"row", label:"Router", metadata: netResult.gateway === null ? "NONE" : netMs(netResult.router)})
+                diagActs.push({key:"info:internet", kind:"row", label:"Internet", metadata:netMs(netResult.internet)})
+                diagActs.push({key:"info:dns", kind:"row", label:"Names", metadata: netResult.dns === null ? "FAIL" : netResult.dns + " MS"})
+            }
+            if (netSpeed !== "") diagActs.push({key:"info:speed", kind:"row", label:"Download", metadata:netSpeed})
+            return diagActs
         }
         // Power profile: one row per profile of power-profiles-daemon; a choice applies at once.
         if (key === "bottom.power") {
@@ -281,6 +302,7 @@ Scope {
         if (key === "top.bluetooth")     return "Bluetooth"
         if (key === "bottom.output")     return "Audio Output"
         if (key === "bottom.volume")     return "Volume"
+        if (key === "top.diagnose")      return "Network Diagnostic"
         if (key === "bottom.brightness") return "Brightness"
         if (key === "bottom.power")      return "Power Profile"
         if (key === "bottom.gpu")        return "GPU / Primary Renderer"
@@ -310,6 +332,10 @@ Scope {
                 if (audioSinks[i].isDefault) return audioSinks[i].description
             }
             return audioDefaultSink || "—"
+        }
+        if (key === "top.diagnose") {
+            if (netBusy) return "Measuring…"
+            return netVerdict !== "" ? netVerdict : "Not run yet"
         }
         if (key === "bottom.volume") {
             if (audioMuted) return "Muted"
@@ -358,6 +384,7 @@ Scope {
         if (key === "top.wifi")          return wifiEnabled
         if (key === "top.bluetooth")     return btEnabled
         if (key === "bottom.output")     return true
+        if (key === "top.diagnose")      return netVerdict === "ALL GOOD"
         if (key === "bottom.volume")     return !audioMuted
         if (key === "bottom.brightness") return brightnessAvailable
         if (key === "bottom.power")      return powerStatus.available && !powerFailed
@@ -404,6 +431,81 @@ Scope {
             }
         }
         onExited: exitCode => { if (exitCode !== 0) root.powerFailed = true }
+    }
+
+    // ── Volume of each application (scripts/audio_ctl.py) ──
+    property var audioApps: []
+    readonly property bool audioAppBusy: audioAppProc.running
+    readonly property string audioScriptPath: xdgConfigHome + "/quickshell/scripts/audio_ctl.py"
+    property bool audioAppListing: true
+    function audioAppsRefresh() { audioAppRequest(["apps"]) }
+    function audioAppRequest(args) {
+        if (audioAppBusy) return
+        audioAppListing = args[0] === "apps"
+        audioAppProc.command = ["python3", "-S", audioScriptPath].concat(args)
+        audioAppProc.running = true
+    }
+    function audioAppStep(index) {
+        if (/^[0-9]+$/.test(index)) audioAppRequest(["step", index])
+    }
+    Process {
+        id: audioAppProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (root.audioAppListing) {
+                    try {
+                        var result = JSON.parse(this.text)
+                        if (Array.isArray(result.apps)) root.audioApps = result.apps
+                    } catch (error) { }
+                } else {
+                    audioAppAgain.restart()
+                }
+            }
+        }
+    }
+    Timer { id: audioAppAgain; interval: 200; onTriggered: root.audioAppsRefresh() }
+    // While the volume sub-menu is in view, the list of applications follows what plays.
+    Timer {
+        interval: 3000; repeat: true; triggeredOnStart: true
+        running: root.open && root.slot === "bottom" && root.sub === "volume"
+        onTriggered: root.audioAppsRefresh()
+    }
+
+    // ── Network diagnostic (scripts/netdiag.py) ──
+    property var netResult: null
+    property string netSpeed: ""
+    property string netVerdict: ""
+    readonly property bool netBusy: netProc.running
+    readonly property string netScriptPath: xdgConfigHome + "/quickshell/scripts/netdiag.py"
+    property string netMode: "run"
+    function netMs(part) {
+        if (!part || part.ms === null || part.ms === undefined) return "NO ANSWER"
+        return Math.round(part.ms) + " MS" + (part.lost > 0 ? " · " + part.lost + "/3 LOST" : "")
+    }
+    function netAct(actionKey) {
+        if (netBusy) return
+        if (actionKey !== "run" && actionKey !== "speed") return
+        netMode = actionKey
+        if (actionKey === "speed") netSpeed = "Measuring…"
+        netProc.command = ["python3", "-S", netScriptPath, actionKey]
+        netProc.running = true
+    }
+    Process {
+        id: netProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var result = null
+                try { result = JSON.parse(this.text) } catch (error) { }
+                if (root.netMode === "speed") {
+                    root.netSpeed = result && result.ok ? result.mbit + " MBIT/S" : "FAILED"
+                } else if (result && result.verdict !== undefined) {
+                    root.netResult = result
+                    root.netVerdict = result.verdict
+                }
+            }
+        }
     }
 
     // ── Screens (scripts/monitors_ctl.py) ──
@@ -1174,6 +1276,8 @@ Scope {
 
         if (slotKey === "left" && subKey === "phone") { phoneAct(actionKey); return }
         if (slotKey === "bottom" && subKey === "screens") { screensAct(actionKey); return }
+        if (slotKey === "top" && subKey === "diagnose") { netAct(actionKey); return }
+        if (slotKey === "bottom" && subKey === "volume" && actionKey.indexOf("app:") === 0) { audioAppStep(actionKey.substring(4)); return }
         if (slotKey === "bottom" && subKey === "power") {
             if (powerBusy) return
             if (actionKey === "refresh") powerRequest(["status"])

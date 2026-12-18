@@ -23,4 +23,19 @@ TestCase {
         verify(!DockEvents.changesTiles(undefined))
         verify(!DockEvents.changesTiles(null))
     }
+
+    function test_the_minimize_button_of_a_window_is_a_request() {
+        var put = DockEvents.minimizeRequest("minimized", "80864f0,1")
+        compare(put.address, "0x80864f0")
+        verify(put.minimize)
+        var back = DockEvents.minimizeRequest("minimized", "0x80864f0,0")
+        compare(back.address, "0x80864f0")
+        verify(!back.minimize)
+        verify(DockEvents.minimizeRequest("minimize", "abc,1") !== null)
+    }
+    function test_anything_else_is_not_a_minimize_request() {
+        var bad = [["openwindow", "80864f0,1"], ["minimized", "80864f0"], ["minimized", "zz,1"], ["minimized", "80864f0,2"],
+                   ["minimized", "a,b,1"], ["minimized", ""], ["minimized", "80;rm,1"], [undefined, "a,1"]]
+        for (var i = 0; i < bad.length; i++) compare(DockEvents.minimizeRequest(bad[i][0], bad[i][1]), null, String(bad[i]))
+    }
 }

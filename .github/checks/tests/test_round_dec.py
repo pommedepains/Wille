@@ -180,7 +180,7 @@ class ShortcutSheetTests(Sandbox):
         self.assertEqual(row[1:], ["SUPER + SHIFT + N", "Quick notes", "1"])
 
     def test_the_sheet_is_a_panel_with_a_bind_and_a_setting(self) -> None:
-        self.assertIn("Shortcuts {}", (QS / "shell.qml").read_text())
+        self.assertIn("Shortcuts { id: shortcutsSheet }", (QS / "shell.qml").read_text())
         self.assertIn("Shortcuts 1.0 Shortcuts.qml", (QS / "widgets/qmldir").read_text())
         panel = (QS / "widgets/Shortcuts.qml").read_text()
         self.assertIn('target: "shortcuts"', panel)

@@ -1,12 +1,14 @@
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
 import "widgets"
 import "components"
 import "settings"
 import "services"
+import "services/AuthPrompt.js" as AuthPrompt
 
 ShellRoot {
     id: root
@@ -26,11 +28,35 @@ ShellRoot {
     ShotSelect {}
 
     // The shortcut sheet (SUPER + F1): opens over the desktop, reads from wille-binds.sh.
-    Shortcuts {}
+    Shortcuts { id: shortcutsSheet }
 
     // Keyboard layout, sounds, motion, lock limits and the maintenance tools. Always loaded:
     // it is where the loading of the others is changed, whatever goes wrong with them.
-    SettingsMenu {}
+    SettingsMenu { id: settingsMenu }
+
+    // A password window (polkit) opens under the panels that hold the keyboard, and then it can
+    // neither be typed in nor clicked: the panels step aside, and the window takes the focus.
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            const prompt = AuthPrompt.opening(event.name, event.data)
+            if (!prompt) return
+            if (controlCenter.built) controlCenter.call("hide")
+            if (powerMenu.built) powerMenu.call("hide")
+            if (quickNotes.built) quickNotes.call("hide")
+            settingsMenu.hide()
+            shortcutsSheet.hide()
+            clipboardDrawer.hide()
+            focusPrompt.address = prompt.address
+            focusPrompt.restart()
+        }
+    }
+    Timer {
+        id: focusPrompt
+        property string address: ""
+        interval: 250
+        onTriggered: Hyprland.dispatch("focuswindow address:" + address)
+    }
 
     // Taskbar for minimized windows, retracted on the edge chosen in the settings.
     Dock {}
