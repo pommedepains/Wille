@@ -208,7 +208,7 @@ class NativeIntegrationTests(unittest.TestCase):
         self.assertIn('target: "settings"', menu)
         self.assertIn("wille-settings.sh", menu)
         self.assertIn("CurtainSurface {", menu)
-        for tool in ("wille-health.sh", "wille-update.sh", "wille-log.sh", "add-wallpaper.sh",
+        for tool in ("wille-health.sh", "wille.sh", "wille-log.sh", "add-wallpaper.sh",
                      "wille-keyboard.sh", "restart.sh"):
             self.assertIn(tool, menu, tool)
         self.assertIn("SettingsMenu 1.0 SettingsMenu.qml", (SHELL / "widgets/qmldir").read_text())
