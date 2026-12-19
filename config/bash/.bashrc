@@ -41,7 +41,7 @@ unset _wille_shell_dir
 [ -f ~/.bashrc.local ] && . ~/.bashrc.local
 
 # Tab completion for the wille command (the list is `wille commands`; a test keeps them equal).
-complete -W "health update upgrade report log settings export import night shortcuts screens restart safe sddm snapshot snapshots version help" wille
+complete -W "health update upgrade report log settings export import night shortcuts screens restart defaults safe sddm snapshot snapshots version help" wille
 
 # Add user-local executables to PATH
 export PATH="$HOME/.local/bin:$PATH"

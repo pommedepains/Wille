@@ -91,13 +91,32 @@ Scope {
             if (list.length > 50) list = list.slice(0, 50)
             root.history = list
 
-            if (root.dndEnabled) {
+            // Do Not Disturb holds everything; the quiet night (setting dnd-night) holds all
+            // but the urgent ones. Held messages stay in the history.
+            if (root.dndEnabled || (root.nightQuiet && urgencyLabel !== "critical")) {
                 n.tracked = false
             }
         }
     }
 
     readonly property var tracked: notifServer.trackedNotifications
+
+    Process {
+        id: nightQuietProc
+        command: [(Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config"))
+                  + "/quickshell/scripts/wille-night.sh", "--quiet"]
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: root.nightQuiet = this.text.trim() === "on"
+        }
+    }
+    Timer {
+        interval: 60000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!nightQuietProc.running) nightQuietProc.running = true
+    }
 
     // A burst from one application shows its newest cards and a count (services/NotifGroups.js).
     readonly property var popupRoles: {
@@ -110,6 +129,8 @@ Scope {
     // ─── Persistent in-memory history (max 50, FIFO) ───
     property var history: []
     property bool dndEnabled: false
+    // True during the night hours when the setting dnd-night is on (scripts/wille-night.sh --quiet).
+    property bool nightQuiet: false
     // Every notification received since the shell started; the lock screen reads it to say
     // how many arrived while it was locked.
     property int received: 0
@@ -193,6 +214,10 @@ Scope {
 
         function getDnd(): bool {
             return root.dndEnabled
+        }
+
+        function getNightQuiet(): bool {
+            return root.nightQuiet
         }
 
         function toggleDnd(): bool {

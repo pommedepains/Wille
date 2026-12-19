@@ -78,9 +78,9 @@ class QuickShareRemovedTests(unittest.TestCase):
                      "components/controlcenter/QuickshareOverlay.qml", "docs/quickshare.md"):
             self.assertFalse((REPO_ROOT / gone).exists(), gone)
 
-    def test_left_slot_holds_only_the_phone_link(self) -> None:
+    def test_left_slot_holds_the_phone_link_and_the_drives(self) -> None:
         text = self.CC.read_text(encoding="utf-8")
-        self.assertRegex(text, r'left:\s*\[\s*\{key:"phone",\s*label:"Phone"\}\s*\]')
+        self.assertRegex(text, r'left:\s*\[\s*\{key:"phone",\s*label:"Phone"\},\s*\{key:"drives",\s*label:"Drives"\}\s*\]')
         self.assertNotIn("left.send", text)
         self.assertNotIn("left.receive", text)
         self.assertIn('title:"Phone Link"', self.VIEW.read_text(encoding="utf-8"))

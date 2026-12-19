@@ -367,6 +367,12 @@ if options.vm_software_gl then
     kitty_command = "env LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe KITTY_GPU_DISABLED=1 /usr/bin/kitty"
 end
 
+-- Another terminal chosen in the settings (APPS, or `wille defaults terminal`) replaces kitty here.
+local chosen_terminal = wille_conf("terminal")
+if chosen_terminal and chosen_terminal ~= "kitty" and chosen_terminal:match("^[%w%._/+ -]+$") then
+    kitty_command = chosen_terminal
+end
+
 hl.bind(shortcut("terminal", "SUPER + T"), exec(kitty_command))
 -- The key under Esc (² on AZERTY, ` on QWERTY) slides a terminal in from the top.
 hl.bind(shortcut("dropdown", "SUPER + code:49"), exec(quickshell_script("scripts/dropdown_ctl.py") .. " toggle"))
@@ -446,6 +452,9 @@ hl.bind("ALT + SHIFT + S", exec(quickshell_script("scripts/wille-shot.sh") .. " 
 hl.bind("Print", exec(quickshell_script("scripts/wille-shot.sh") .. " region"))
 hl.bind("SHIFT + Print", exec(quickshell_script("scripts/wille-shot.sh") .. " screen"))
 hl.bind("CTRL + Print", exec(quickshell_script("scripts/wille-shot.sh") .. " text"))
+-- A video of the screen: the same key starts and stops it (the bar shows REC while it runs).
+hl.bind(shortcut("record", "ALT + Print"), exec(quickshell_script("scripts/wille-shot.sh") .. " record region"))
+hl.bind(shortcut("record-screen", "ALT + SHIFT + Print"), exec(quickshell_script("scripts/wille-shot.sh") .. " record screen"))
 
 -- Loaded last so machine-specific settings can override Wille defaults.
 -- The installer always creates and preserves this module.

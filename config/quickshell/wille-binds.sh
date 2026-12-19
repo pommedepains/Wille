@@ -60,6 +60,8 @@ taskbar|SUPER + CTRL + H|Show or hide the taskbar
 |Print|Screenshot of a region
 |SHIFT + Print|Screenshot of the screen
 |CTRL + Print|Capture text from the screen
+record|ALT + Print|Record a region of the screen; again to stop
+record-screen|ALT + SHIFT + Print|Record the whole screen; again to stop
 ## KEYS OF THE KEYBOARD
 |XF86AudioRaiseVolume|Volume up
 |XF86AudioLowerVolume|Volume down

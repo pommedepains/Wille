@@ -14,20 +14,21 @@
 #   wille shortcuts              every keyboard shortcut
 #   wille screens                the screens, as the Control Center sees them
 #   wille restart                restart the shell (the lock stays); it also ends safe mode
+#   wille defaults [ROLE [ID]]   the default applications; with a role, its choices; with an ID, set it
 #   wille safe [on|off|status]   safe mode: the desktop without its panels (off: the whole shell again)
 #   wille sddm                   install the login theme that goes with this Wille (asks for sudo)
-#   wille snapshot               a read-only btrfs snapshot of the system now
+#   wille snapshot [--home]      a read-only btrfs snapshot of the system now (--home: of /home)
 #   wille snapshots              the snapshots, and how to go back to one
 #   wille version                the installed version
 #
 # Environment (tests): WILLE_REPO_URL=url, WILLE_CLONE_DIR=dir, WILLE_FINDMNT, WILLE_BTRFS,
-# WILLE_SNAPSHOT_DIR, WILLE_SNAPSHOT_KEEP, WILLE_SDDM_THEMES_DIR, WILLE_SDDM_CONF_DIR, WILLE_SDDM_REF_DIR.
+# WILLE_SNAPSHOT_DIR, WILLE_HOME_SNAPSHOT_DIR, WILLE_SNAPSHOT_KEEP, WILLE_SDDM_THEMES_DIR, WILLE_SDDM_CONF_DIR, WILLE_SDDM_REF_DIR.
 set -u
 
 here=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd -P) || exit 1
 repo_url="${WILLE_REPO_URL:-https://github.com/pommedepains/Wille.git}"
 
-COMMANDS="health update upgrade report log settings export import night shortcuts screens restart safe sddm snapshot snapshots version help"
+COMMANDS="health update upgrade report log settings export import night shortcuts screens restart defaults safe sddm snapshot snapshots version help"
 
 usage() { sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
@@ -51,55 +52,82 @@ pending_updates() {
 }
 
 # ─── Snapshots (btrfs) ──────────────────────────────────────────────
-# A read-only snapshot of the root subvolume, kept inside it in /.wille-snapshots. Only the newest
-# few are kept. Going back to one is done from a live USB: see docs/controls.md.
+# A read-only snapshot of a subvolume, kept inside it: the system in /.wille-snapshots and, on
+# request, /home in /home/.wille-snapshots (a separate subvolume). Only the newest few of each are
+# kept. Going back to a system snapshot is done from a live USB: see docs/controls.md.
 snapshot_dir="${WILLE_SNAPSHOT_DIR:-/.wille-snapshots}"
+home_snapshot_dir="${WILLE_HOME_SNAPSHOT_DIR:-/home/.wille-snapshots}"
 snapshot_keep="${WILLE_SNAPSHOT_KEEP:-5}"
-snapshot_name_re='^(pre-upgrade|manual)-[0-9]{8}-[0-9]{6}$'
+system_name_re='^(pre-upgrade|manual)-[0-9]{8}-[0-9]{6}$'
+home_name_re='^home-[0-9]{8}-[0-9]{6}$'
 
 root_is_btrfs() { [[ "$("${WILLE_FINDMNT:-findmnt}" -no FSTYPE / 2>/dev/null)" == btrfs ]]; }
+# /home counts only when it is a mount of its own (a subvolume); inside the root it is already in
+# every system snapshot.
+home_is_btrfs_mount() { [[ "$("${WILLE_FINDMNT:-findmnt}" -no FSTYPE /home 2>/dev/null)" == btrfs ]]; }
 
+# snapshot_names DIR REGEX: the snapshots of ours in DIR, oldest first.
 snapshot_names() {
-    local name
-    [[ -d "$snapshot_dir" ]] || return 0
-    for name in "$snapshot_dir"/*; do
+    local dir=$1 re=$2 name
+    [[ -d "$dir" ]] || return 0
+    for name in "$dir"/*; do
         name=${name##*/}
-        [[ "$name" =~ $snapshot_name_re ]] && printf '%s\n' "$name"
+        [[ "$name" =~ $re ]] && printf '%s\n' "$name"
     done | sort
 }
 
-# Status: 0 made, 3 not applicable (the root is not btrfs), anything else a failure.
-cmd_snapshot() {
-    local kind="${1:-manual}" btrfs="${WILLE_BTRFS:-btrfs}" name old total
-    root_is_btrfs || { say "The system is not on btrfs: no snapshot."; return 3; }
+# make_snapshot SOURCE DIR NAME REGEX: status 0 made, anything else a failure.
+make_snapshot() {
+    local source=$1 dir=$2 name=$3 re=$4 btrfs="${WILLE_BTRFS:-btrfs}" old total
     command -v "$btrfs" >/dev/null 2>&1 || { say "btrfs-progs is not installed: no snapshot." >&2; return 1; }
-    name="$kind-$(date +%Y%m%d-%H%M%S)"
-    if ! { sudo mkdir -p -- "$snapshot_dir" && sudo "$btrfs" subvolume snapshot -r / "$snapshot_dir/$name" >/dev/null; }; then
+    if ! { sudo mkdir -p -- "$dir" && sudo "$btrfs" subvolume snapshot -r "$source" "$dir/$name" >/dev/null; }; then
         say "The snapshot could not be made." >&2
         return 1
     fi
     say "Snapshot $name made."
-    total=$(snapshot_names | wc -l)
+    total=$(snapshot_names "$dir" "$re" | wc -l)
     while (( total > snapshot_keep )); do
-        old=$(snapshot_names | head -n 1)
-        sudo "$btrfs" subvolume delete "$snapshot_dir/$old" >/dev/null 2>&1 || break
+        old=$(snapshot_names "$dir" "$re" | head -n 1)
+        sudo "$btrfs" subvolume delete "$dir/$old" >/dev/null 2>&1 || break
         say "Old snapshot $old removed."
         total=$((total - 1))
     done
     return 0
 }
 
+# Status: 0 made, 3 not applicable (not btrfs), anything else a failure.
+# cmd_snapshot [KIND]        the system (KIND: manual, or pre-upgrade from wille upgrade)
+# cmd_snapshot --home        /home, when it is a subvolume of its own
+cmd_snapshot() {
+    local stamp
+    stamp=$(date +%Y%m%d-%H%M%S)
+    if [[ "${1:-}" == --home ]]; then
+        home_is_btrfs_mount || { say "/home is not a btrfs subvolume of its own (a system snapshot already holds it): no snapshot."; return 3; }
+        make_snapshot /home "$home_snapshot_dir" "home-$stamp" "$home_name_re"
+        return
+    fi
+    root_is_btrfs || { say "The system is not on btrfs: no snapshot."; return 3; }
+    make_snapshot / "$snapshot_dir" "${1:-manual}-$stamp" "$system_name_re"
+}
+
 cmd_snapshots() {
-    local names
-    names=$(snapshot_names)
-    if [[ -z "$names" ]]; then
-        say "No snapshot in $snapshot_dir."
-    else
-        say "Snapshots in $snapshot_dir (newest last; the last $snapshot_keep are kept):"
+    local names found=false
+    names=$(snapshot_names "$snapshot_dir" "$system_name_re")
+    if [[ -n "$names" ]]; then
+        found=true
+        say "System snapshots in $snapshot_dir (newest last; the last $snapshot_keep are kept):"
         printf '  %s\n' $names
     fi
+    names=$(snapshot_names "$home_snapshot_dir" "$home_name_re")
+    if [[ -n "$names" ]]; then
+        found=true
+        say "Home snapshots in $home_snapshot_dir (newest last; the last $snapshot_keep are kept):"
+        printf '  %s\n' $names
+    fi
+    $found || say "No snapshot yet."
     say
-    say "To go back to one, start from a live USB; the steps are in docs/controls.md (Snapshot before updates)."
+    say "To go back to a system snapshot, start from a live USB; the steps are in docs/controls.md (Snapshot before updates)."
+    say "A home snapshot is browsable as it is: its files are under $home_snapshot_dir/NAME."
 }
 
 # ─── Login theme ────────────────────────────────────────────────────
@@ -122,6 +150,17 @@ cmd_sddm() {
     done
     printf '[Theme]\nCurrent=wille\n' | sudo tee "$conf_dir/10-wille.conf" >/dev/null || return 1
     say "Done. It appears at the next login screen."
+}
+
+cmd_defaults() {
+    local ctl="$here/scripts/defaults_ctl.py" role="${1:-}"
+    if [[ -z "$role" ]]; then
+        python3 -S "$ctl" show
+    elif [[ -z "${2:-}" ]]; then
+        python3 -S "$ctl" values "$role" | tr ',' '\n' | sed 's/:/   /'
+    else
+        "$here/wille-settings.sh" --set "app-$role" "$2" && say "$role: $2"
+    fi
 }
 
 cmd_safe() {
@@ -205,9 +244,10 @@ case "${1:-help}" in
     shortcuts) cmd_shortcuts ;;
     screens)  python3 -S "$here/scripts/monitors_ctl.py" list ;;
     restart)  "$here/restart.sh" ;;
+    defaults) shift; cmd_defaults "$@" ;;
     safe)     shift; cmd_safe "$@" ;;
     sddm)     cmd_sddm ;;
-    snapshot) cmd_snapshot manual ;;
+    snapshot) shift; if [[ "${1:-}" == --home ]]; then cmd_snapshot --home; else cmd_snapshot manual; fi ;;
     snapshots) cmd_snapshots ;;
     version)  "$here/wille-update.sh" --version ;;
     commands) say "$COMMANDS" ;;

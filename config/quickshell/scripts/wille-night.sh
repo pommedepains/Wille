@@ -4,6 +4,8 @@
 #   wille-night.sh --tick    once: change the colour scheme if an hour has been crossed
 #   wille-night.sh --watch   keep doing that every minute (the session starts this once)
 #   wille-night.sh --period  print "night" or "day" for the settings now
+#   wille-night.sh --quiet   print "on" while notifications are to be held (setting dnd-night is
+#                            on and it is night), else "off"; the notification daemon asks every minute
 #
 # It acts only when the period changes (day to night, night to day), so a scheme you pick by
 # hand stays until the next of those two hours. Nothing happens while night-mode is off.
@@ -52,11 +54,14 @@ tick() {
 case "${1:-}" in
     --tick)   tick ;;
     --period) period ;;
+    --quiet)
+        if [[ "$(setting dnd-night)" == on && "$(period)" == night ]]; then echo on; else echo off; fi
+        ;;
     --watch)
         while :; do
             tick
             sleep 60
         done
         ;;
-    *) printf 'usage: wille-night.sh --tick | --watch | --period\n' >&2; exit 2 ;;
+    *) printf 'usage: wille-night.sh --tick | --watch | --period | --quiet\n' >&2; exit 2 ;;
 esac

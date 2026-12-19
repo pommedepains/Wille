@@ -87,7 +87,8 @@ window#waybar {
 #pulseaudio,
 #battery,
 #clock,
-#custom-alert {
+#custom-alert,
+#custom-rec {
   background-image:
     linear-gradient(135deg, @wille_bg 4px, transparent 4px),
     linear-gradient(225deg, @wille_bg 4px, transparent 4px),
@@ -177,6 +178,17 @@ tooltip label {
 }
 
 #custom-alert.alert {
+  color: @wille_bg;
+  background-color: @wille_alert;
+}
+
+/* REC while the screen is being recorded; the module hides itself when nothing is. */
+#custom-rec {
+  min-width: 0;
+  padding: 0 12px;
+  margin: 6px 4px;
+  font-weight: 700;
+  letter-spacing: 1px;
   color: @wille_bg;
   background-color: @wille_alert;
 }

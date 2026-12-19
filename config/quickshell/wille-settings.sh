@@ -50,6 +50,7 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 read -r -d '' SCHEMA_TEXT <<'EOF' || true
 color-scheme|APPEARANCE|Color scheme|DARK tells applications that can ask (GTK, Firefox, Chromium, libadwaita, recent Qt) to use their dark theme; LIGHT the opposite and makes Wille's own panels and bar white; SYSTEM leaves it alone|system|system:SYSTEM,dark:DARK,light:LIGHT|now
 night-mode|APPEARANCE|Automatic night|DARK from the evening hour to the morning hour and LIGHT the rest of the day; your choice above is replaced at each of those two hours, not in between|off|off:OFF,auto:AUTOMATIC|now
+dnd-night|APPEARANCE|Quiet at night|During the night hours notifications are kept in the history without popping up; urgent ones (FLASH) still show|off|off:OFF,on:ON|now
 night-from|APPEARANCE|Night starts|The hour when the interface turns DARK|20|18:18:00,19:19:00,20:20:00,21:21:00,22:22:00,23:23:00|now
 night-until|APPEARANCE|Night ends|The hour when the interface turns LIGHT|7|5:05:00,6:06:00,7:07:00,8:08:00,9:09:00|now
 motion|APPEARANCE|Motion|Reduced shows each panel at once, without the curtain|full|full:FULL,reduced:REDUCED|restart
@@ -64,6 +65,14 @@ terminal-suggest|DESKTOP|Command suggestions|The rest of a command shown in grey
 safe-mode|DESKTOP|Safe mode|Three logins within fifteen minutes start the desktop without its panels (bar and shortcuts only) until you restart the shell with SUPER + R; OFF never does this|auto|auto:AUTOMATIC,off:OFF|restart
 upgrade-snapshot|DESKTOP|Snapshot before updates|On a btrfs system, wille upgrade takes a read-only snapshot of the system before it updates|on|on:ON,off:OFF|now
 panels|DESKTOP|Panel loading|When the control center, power menu and notes are built; on demand is lighter, first open slower|background|background:BACKGROUND,demand:ON DEMAND,eager:AT START|restart
+app-browser|APPS|Web browser|Opens links and runs SUPER + B; the choice is made among the installed programs|-|@apps:browser|now
+app-files|APPS|File manager|Opens folders and runs SUPER + E|-|@apps:files|now
+app-terminal|APPS|Terminal|Runs SUPER + T and the updates from the Control Center|-|@apps:terminal|now
+app-editor|APPS|Text editor|Opens text files|-|@apps:editor|now
+app-image|APPS|Image viewer|Opens pictures|-|@apps:image|now
+app-video|APPS|Video player|Opens videos|-|@apps:video|now
+app-music|APPS|Music player|Opens music files|-|@apps:music|now
+app-pdf|APPS|PDF viewer|Opens PDF documents|-|@apps:pdf|now
 keyboard|KEYBOARD|Keyboard layout|AZERTY or QWERTY, for the session, the lock and the login screen|us|fr:AZERTY,us:QWERTY|now
 bind-browser|KEYBOARD|Browser|Opens the web browser; keys joined by +, as in SUPER + SHIFT + B|SUPER + B|@bind|now
 bind-files|KEYBOARD|File manager|Opens the file manager|SUPER + E|@bind|now
@@ -71,6 +80,8 @@ bind-terminal|KEYBOARD|Terminal|Opens a terminal|SUPER + T|@bind|now
 bind-dropdown|KEYBOARD|Drop-down terminal|Slides a terminal in from the top (the key under Esc by default)|SUPER + code:49|@bind|now
 bind-settings|KEYBOARD|Settings menu|Opens this menu|SUPER + I|@bind|now
 bind-shortcuts|KEYBOARD|Shortcut sheet|Shows every keyboard shortcut, with the ones you changed|SUPER + F1|@bind|now
+bind-record|KEYBOARD|Record a region|Starts and stops a video of a rectangle you draw|ALT + Print|@bind|now
+bind-record-screen|KEYBOARD|Record the screen|Starts and stops a video of the whole screen|ALT + SHIFT + Print|@bind|now
 bind-lock|KEYBOARD|Lock the session|Locks the screen|SUPER + L|@bind|now
 bind-notes|KEYBOARD|Quick notes|Opens the notes panel|SUPER + N|@bind|now
 bind-clipboard|KEYBOARD|Clipboard history|Opens the clipboard panel|SUPER + C|@bind|now
@@ -88,6 +99,7 @@ EOF
 read -r -d '' FREE_TEXT <<'EOF' || true
 browser|vivaldi|Started by SUPER + B
 file-manager|dolphin|Started by SUPER + E
+terminal|kitty|Started by SUPER + T
 EOF
 
 schema() { printf '%s\n' "$SCHEMA_TEXT"; }
@@ -126,6 +138,11 @@ load_conf() {
     return 0
 }
 
+# The APPS rows are not stored in wille.conf: the system keeps the choice (xdg-mime), and the
+# list of choices is whatever is installed. scripts/defaults_ctl.py reads and changes both.
+defaults_ctl() { python3 -S "$script_dir/scripts/defaults_ctl.py" "$@"; }
+is_app() { [[ "$1" == app-* ]]; }
+
 is_free() { [[ -n "${FREE_DEFAULT[$1]+x}" ]]; }
 known_key() { [[ -n "${SCHEMA_REST[$1]+x}" ]] || is_free "$1"; }
 free_default() { printf '%s\n' "${FREE_DEFAULT[$1]-}"; }
@@ -154,6 +171,10 @@ allowed_value() {
     [[ -n "${SCHEMA_REST[$key]+x}" ]] || return 1
     IFS='|' read -r -a parts <<<"${SCHEMA_REST[$key]}"
     case "${parts[4]-}" in
+        @apps:*)
+            defaults_ctl valid "${parts[4]#@apps:}" "$value" >/dev/null 2>&1
+            return
+            ;;
         @text:*)
             # Free words: one line, something in it, at most N characters.
             [[ -n "$value" && "$value" != *[[:cntrl:]]* && ${#value} -le ${parts[4]#@text:} ]]
@@ -224,6 +245,9 @@ resolve() {
     if [[ "$key" == keyboard ]]; then
         value=$("$script_dir/wille-keyboard.sh" --print 2>/dev/null)
         case "$value" in us|fr) REPLY="$value"; return 0 ;; esac
+    elif is_app "$key"; then
+        REPLY=$(defaults_ctl get "${key#app-}" 2>/dev/null)
+        return 0
     else
         value="${CONF[$key]-}"
         if [[ -n "$value" ]] && allowed_value "$key" "$value"; then
@@ -262,6 +286,7 @@ EOF
     local key group label note default values applies last=""
     while IFS='|' read -r key group label note default values applies; do
         [[ "$key" == keyboard ]] && continue
+        is_app "$key" && continue   # kept by the system, not in this file
         if [[ "$group" != "$last" ]]; then
             printf '\n# -- %s --\n' "$group"
             last="$group"
@@ -280,6 +305,7 @@ describe_values() {
     case "$1" in
         @text:*) printf 'any words, %s characters at most' "${1#@text:}" ;;
         @bind)   printf 'keys joined by " + ", for example SUPER + SHIFT + H' ;;
+        @apps:*) printf 'one of the installed programs' ;;
         *)       sed 's/:/ = /g; s/,/, /g' <<<"$1" ;;
     esac
 }
@@ -357,6 +383,7 @@ cmd_list() {
     local key group label note _default values applies
     while IFS='|' read -r key group label note _default values applies; do
         resolve "$key"
+        [[ "$values" == @apps:* ]] && values=$(defaults_ctl values "${values#@apps:}" 2>/dev/null)
         printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
             "$key" "$group" "$label" "$note" "$REPLY" "$values" "$applies"
     done < <(schema)
@@ -370,10 +397,12 @@ cmd_get() {
 cmd_set() {
     local key="${1:-}" value="${2:-}"
     known_key "$key" || { printf 'unknown setting: %s\n' "$key" >&2; return 2; }
-    allowed_value "$key" "$value" || { printf '%s: %s is not one of: %s\n' "$key" "$value" "$(field "$key" 6)" >&2; return 2; }
+    allowed_value "$key" "$value" || { printf '%s: %s is not one of: %s\n' "$key" "$value" "$(is_app "$key" && defaults_ctl values "${key#app-}" || field "$key" 6)" >&2; return 2; }
     if [[ "$key" == keyboard ]]; then
         "$script_dir/wille-keyboard.sh" --set "$value" >/dev/null 2>&1 \
             || { printf 'could not set the keyboard layout\n' >&2; return 1; }
+    elif is_app "$key"; then
+        defaults_ctl set "${key#app-}" "$value" >&2 || { printf 'could not set %s\n' "$key" >&2; return 1; }
     else
         write_value "$key" "$value" || { printf 'could not write %s\n' "$settings_file" >&2; return 1; }
     fi

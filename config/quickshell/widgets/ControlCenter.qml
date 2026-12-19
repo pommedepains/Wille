@@ -58,8 +58,10 @@ Scope {
                   {key:"brightness",label:"Brightness"},
                   {key:"power",     label:"Power"},
                   {key:"gpu",       label:"GPU"},
-                  {key:"screens",   label:"Screens"} ],
-        left:   [ {key:"phone",     label:"Phone"} ],
+                  {key:"screens",   label:"Screens"},
+                  {key:"updates",   label:"Updates"} ],
+        left:   [ {key:"phone",     label:"Phone"},
+                  {key:"drives",    label:"Drives"} ],
         right:  [ {key:"history",   label:"History"},
                   {key:"dnd",       label:"Do Not Disturb"} ]
     })
@@ -190,6 +192,33 @@ Scope {
             powerActions.push({key:"refresh", label:"Refresh", disabled:powerBusy})
             return powerActions
         }
+        // Drives: one row per partition of a removable disk; Enter ejects it, or mounts it when it is not.
+        if (key === "left.drives") {
+            var driveActs = []
+            for (var dv = 0; dv < drivesList.length; ++dv) {
+                var drv = drivesList[dv]
+                driveActs.push({key:"drive:" + drv.name, identity:"drive:" + drv.name, kind:"row",
+                    label:drv.label + " / " + drv.size, selected:drv.mounted,
+                    metadata: drv.mounted ? "EJECT" : "MOUNT", disabled:drivesBusy})
+            }
+            if (driveActs.length === 0)
+                driveActs.push({key:"none", label:drivesLoaded ? "No removable drive" : "Looking for drives…"})
+            driveActs.push({key:"refresh", label:"Refresh", disabled:drivesBusy})
+            return driveActs
+        }
+        // Updates: what waits (system packages, Wille), then the two buttons.
+        if (key === "bottom.updates") {
+            var updateActs = []
+            if (updatesInfo) {
+                updateActs.push({key:"info:packages", kind:"row", label:"System packages", metadata: updatesPackagesText()})
+                for (var un = 0; un < (updatesInfo.names || []).length; ++un)
+                    updateActs.push({key:"info:name:" + un, kind:"row", label:"  " + updatesInfo.names[un], metadata:""})
+                updateActs.push({key:"info:wille", kind:"row", label:"Wille", metadata: updatesWilleText()})
+            }
+            updateActs.push({key:"upgrade", label:"Upgrade in a terminal", primary:true})
+            updateActs.push({key:"check", label: updatesBusy ? "Checking…" : "Check now", disabled:updatesBusy})
+            return updateActs
+        }
         // Screens: three rows per monitor (resolution, scale, place); a change waits to be kept.
         if (key === "bottom.screens") {
             var screenActs = []
@@ -289,7 +318,8 @@ Scope {
         }
         // Notifications DND
         if (key === "right.dnd") {
-            return [{key:"toggle-dnd", label: dndEnabled ? "Disable do not disturb" : "Enable do not disturb", primary:true}]
+            return [{key:"toggle-dnd", label: dndEnabled ? "Disable do not disturb" : "Enable do not disturb", primary:true},
+                    {key:"toggle-night-quiet", label: "Quiet at night: " + (dndNight ? "ON" : "OFF")}]
         }
         // Other slots: static actions from the details dictionary.
         var dd = root.details[key]
@@ -308,6 +338,8 @@ Scope {
         if (key === "bottom.gpu")        return "GPU / Primary Renderer"
         if (key === "bottom.screens")    return "Screens"
         if (key === "left.phone")        return "Phone Link"
+        if (key === "left.drives")       return "Drives"
+        if (key === "bottom.updates")    return "Updates"
         if (key === "right.history")     return "Notifications"
         if (key === "right.dnd")         return "Do Not Disturb"
         var d = root.details[key]
@@ -364,6 +396,16 @@ Scope {
             else if (gpuStatus.pending) gpuSummary += "\nNext login · " + gpuLabel(gpuStatus.saved)
             return gpuSummary
         }
+        if (key === "left.drives") {
+            if (drivesNote !== "") return drivesNote
+            if (drivesList.length === 0) return drivesLoaded ? "No removable drive" : "Looking…"
+            var mountedDrives = drivesList.filter(function(d) { return d.mounted }).length
+            return drivesList.length + " drive" + (drivesList.length !== 1 ? "s" : "") + " \u00b7 " + mountedDrives + " mounted"
+        }
+        if (key === "bottom.updates") {
+            if (!updatesInfo) return updatesBusy ? "Checking…" : "Not checked"
+            return updatesPackagesText() + "\nWille " + updatesWilleText()
+        }
         if (key === "left.phone") {
             if (phoneNote !== "") return phoneNote
             var shown = phoneCurrent()
@@ -391,6 +433,8 @@ Scope {
         if (key === "bottom.gpu")        return gpuActiveId !== ""
         if (key === "bottom.screens")    return (screensStatus.monitors || []).length > 0
         if (key === "left.phone")        return phoneLinkedCount > 0
+        if (key === "left.drives")       return drivesList.length > 0
+        if (key === "bottom.updates")    return updatesInfo !== null && updatesInfo.packages === 0 && updatesInfo.wille === "current"
         if (key === "right.history")     return notifications.length > 0
         if (key === "right.dnd")         return dndEnabled
         var d3 = root.details[key]
@@ -470,6 +514,97 @@ Scope {
         interval: 3000; repeat: true; triggeredOnStart: true
         running: root.open && root.slot === "bottom" && root.sub === "volume"
         onTriggered: root.audioAppsRefresh()
+    }
+
+    // ── Removable drives (scripts/drives_ctl.py) ──
+    property var drivesList: []
+    property bool drivesLoaded: false
+    property bool drivesListing: true
+    property string drivesNote: ""
+    readonly property bool drivesBusy: drivesProc.running
+    readonly property string drivesScriptPath: xdgConfigHome + "/quickshell/scripts/drives_ctl.py"
+    function drivesRequest(args, doneText) {
+        if (drivesBusy) return
+        drivesListing = args[0] === "list"
+        drivesProc.doneText = doneText || ""
+        drivesProc.command = ["python3", "-S", drivesScriptPath].concat(args)
+        drivesProc.running = true
+    }
+    function drivesAct(actionKey) {
+        if (actionKey === "refresh") { drivesNote = ""; drivesRequest(["list"]); return }
+        if (actionKey.indexOf("drive:") !== 0) return
+        var name = actionKey.substring(6)
+        if (!/^[A-Za-z0-9_.-]+$/.test(name)) return
+        var found = drivesList.filter(function(d) { return d.name === name })[0]
+        if (!found) return
+        drivesNote = ""
+        drivesRequest([found.mounted ? "eject" : "mount", name], found.mounted ? "EJECTED \u00b7 SAFE TO UNPLUG" : "MOUNTED")
+    }
+    Process {
+        id: drivesProc
+        property string doneText: ""
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!root.drivesListing) return
+                try {
+                    var result = JSON.parse(this.text)
+                    if (Array.isArray(result.drives)) { root.drivesList = result.drives; root.drivesLoaded = true }
+                } catch (error) { }
+            }
+        }
+        onExited: exitCode => {
+            if (root.drivesListing) return
+            root.drivesNote = exitCode === 0 ? doneText : "FAILED \u00b7 STILL IN USE?"
+            drivesAgain.restart()
+        }
+    }
+    Timer { id: drivesAgain; interval: 300; onTriggered: root.drivesRequest(["list"]) }
+    Timer {
+        interval: 4000; repeat: true
+        running: root.open && root.slot === "left" && root.sub === "drives"
+        onTriggered: root.drivesRequest(["list"])
+    }
+
+    // ── Updates (scripts/updates_ctl.py; the answer is kept half an hour) ──
+    property var updatesInfo: null
+    readonly property bool updatesBusy: updatesProc.running
+    readonly property string updatesScriptPath: xdgConfigHome + "/quickshell/scripts/updates_ctl.py"
+    function updatesRequest(args) {
+        if (updatesBusy) return
+        updatesProc.command = ["python3", "-S", updatesScriptPath].concat(args)
+        updatesProc.running = true
+    }
+    function updatesPackagesText() {
+        if (!updatesInfo || updatesInfo.packages < 0) return "UNKNOWN"
+        return updatesInfo.packages === 0 ? "UP TO DATE" : updatesInfo.packages + " WAITING"
+    }
+    function updatesWilleText() {
+        var state = updatesInfo ? updatesInfo.wille : ""
+        return ({current: "CURRENT", newer: "NEWER VERSION", offline: "OFFLINE", unknown: "UNKNOWN"})[state] || "UNKNOWN"
+    }
+    function updatesAct(actionKey) {
+        if (actionKey === "check") { updatesRequest(["check", "--force"]); return }
+        if (actionKey === "upgrade") {
+            // The terminal chosen in the settings runs it; Enter closes it afterwards.
+            upgradeProc.running = true
+            close()
+        }
+    }
+    Process {
+        id: updatesProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.updatesInfo = JSON.parse(this.text) } catch (error) { }
+            }
+        }
+    }
+    Process {
+        id: upgradeProc
+        command: ["python3", "-S", root.xdgConfigHome + "/quickshell/scripts/defaults_ctl.py", "run-in-terminal",
+                  "bash", "-c", root.xdgConfigHome + "/quickshell/wille.sh upgrade; echo; read -rp 'PRESS ENTER TO CLOSE ' _"]
+        running: false
     }
 
     // ── Network diagnostic (scripts/netdiag.py) ──
@@ -988,6 +1123,8 @@ Scope {
 
     // ── Notifications via IPC to Notifications.qml (which owns the D-Bus bus) ──
     property bool dndEnabled: false
+    // The setting dnd-night: at night only urgent messages pop up (the daemon holds the rest).
+    property bool dndNight: false
     property var notifications: []     // [{id, summary, body, app, ts}]
     property int expandedNotifIdx: -1  // expanded notification index (-1 = none)
     property var openGroups: ({})      // applications whose long block is unfolded: { appKey: true }
@@ -1001,6 +1138,15 @@ Scope {
         onTriggered: {
             pollNotifsHistory.running = true
             pollNotifsDnd.running = true
+            pollDndNight.running = true
+        }
+    }
+    Process {
+        id: pollDndNight
+        command: [root.xdgConfigHome + "/quickshell/wille-settings.sh", "--get", "dnd-night"]
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: root.dndNight = this.text.trim() === "on"
         }
     }
     Process {
@@ -1069,6 +1215,11 @@ Scope {
     function invokeNotif(idx) {
         // The daemon invokes and dismisses in one call.
         dismissNotif(idx)
+    }
+    function setDndNight(state) {
+        notifActProc.command = [root.xdgConfigHome + "/quickshell/wille-settings.sh", "--set", "dnd-night", state ? "on" : "off"]
+        notifActProc.running = true
+        dndNight = state
     }
     function setDnd(state) {
         notifActProc.command = ["sh","-c","qs ipc call notifs setDnd " + (state ? "true" : "false")]
@@ -1237,8 +1388,9 @@ Scope {
             pollAudio.running = true
             root.loadBrightness()
             root.screensRequest(["list"])
+            root.updatesRequest(["check"])
         }
-        if (slot === "left")   phoneRequest(["status"])
+        if (slot === "left")   { phoneRequest(["status"]); drivesRequest(["list"]) }
         if (slot === "right")  {
             pollNotifsHistory.running = true
             pollNotifsDnd.running = true
@@ -1275,6 +1427,8 @@ Scope {
         var cmd = ""
 
         if (slotKey === "left" && subKey === "phone") { phoneAct(actionKey); return }
+        if (slotKey === "left" && subKey === "drives") { drivesAct(actionKey); return }
+        if (slotKey === "bottom" && subKey === "updates") { updatesAct(actionKey); return }
         if (slotKey === "bottom" && subKey === "screens") { screensAct(actionKey); return }
         if (slotKey === "top" && subKey === "diagnose") { netAct(actionKey); return }
         if (slotKey === "bottom" && subKey === "volume" && actionKey.indexOf("app:") === 0) { audioAppStep(actionKey.substring(4)); return }
@@ -1429,6 +1583,10 @@ Scope {
         else if (slotKey === "right" && subKey === "dnd") {
             if (actionKey === "toggle-dnd") {
                 setDnd(!dndEnabled)
+                return
+            }
+            if (actionKey === "toggle-night-quiet") {
+                setDndNight(!dndNight)
                 return
             }
         }

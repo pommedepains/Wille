@@ -3,6 +3,10 @@
 #
 #   wille-shot.sh [region|screen]   take a screenshot (region: you draw a rectangle)
 #   wille-shot.sh text              draw a rectangle; the text in it is read and copied
+#   wille-shot.sh record [region|screen] [audio]   record the screen to a video; the same command
+#                                   again stops it (the shortcut is a toggle, and so is the REC
+#                                   in the bar). audio adds the default audio source.
+#   wille-shot.sh rec-status        JSON for the bar: REC and the time, or nothing when idle
 #   wille-shot.sh --copy FILE       put it in the clipboard, then drop the temporary file
 #   wille-shot.sh --save FILE       move it to the Screenshots folder; prints the new path
 #   wille-shot.sh --open FILE       save it and open it in the default image viewer
@@ -20,7 +24,12 @@
 # panel is ignored: after a few seconds it saves the picture. Without the shell running,
 # the picture is saved at once and a notification says where.
 #
+# Videos are recorded by wf-recorder into ~/Videos/Wille (WILLE_REC_DIR); the state of a running
+# recording is kept in $XDG_RUNTIME_DIR/wille-rec (WILLE_REC_STATE). Stopping asks wf-recorder to
+# finish its file (SIGINT) so the video plays; a notification says where it is.
+#
 # Environment (tests): WILLE_SHOT_DIR=dir  where pictures are saved (default ~/Screenshots)
+#                      WILLE_REC_DIR=dir, WILLE_REC_STATE=dir, WILLE_RECORDER=program
 #                      WILLE_SHOT_TMP=dir  where they wait (default $XDG_RUNTIME_DIR/wille-shot)
 set -u
 
@@ -175,8 +184,88 @@ area() {
     deliver "$piece"
 }
 
+# ─── Screen recording ───────────────────────────────────────────────
+rec_dir="${WILLE_REC_DIR:-$HOME/Videos/Wille}"
+rec_state="${WILLE_REC_STATE:-${XDG_RUNTIME_DIR:-/tmp}/wille-rec}"
+recorder="${WILLE_RECORDER:-wf-recorder}"
+
+# The pid of the running recording, empty when there is none (a stale file is cleaned up).
+rec_pid() {
+    local pid
+    [[ -r "$rec_state/pid" ]] || return 0
+    pid=$(<"$rec_state/pid")
+    if [[ "$pid" =~ ^[0-9]+$ ]] && [[ "$(cat "/proc/$pid/comm" 2>/dev/null)" == "$(basename -- "$recorder" | cut -c1-15)" ]]; then
+        printf '%s\n' "$pid"
+    else
+        rm -rf -- "$rec_state"
+    fi
+}
+
+rec_stop() {
+    local pid="$1" file n
+    file=$(cat "$rec_state/file" 2>/dev/null)
+    kill -INT "$pid" 2>/dev/null
+    for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.25
+    done
+    rm -rf -- "$rec_state"
+    if [[ -n "$file" && -s "$file" ]]; then
+        say "Recording saved" "$file"
+    else
+        say "Recording" "Nothing was saved"
+    fi
+}
+
+record() {
+    local area="${1:-region}" audio="${2:-}" pid file geometry="" args=()
+    pid=$(rec_pid)
+    if [[ -n "$pid" ]]; then
+        rec_stop "$pid"
+        return 0
+    fi
+    command -v "$recorder" >/dev/null 2>&1 || { say "Recording" "wf-recorder is not installed"; return 1; }
+    if [[ "$area" == region ]]; then
+        command -v slurp >/dev/null 2>&1 || { say "Recording" "slurp is not installed"; return 1; }
+        geometry=$(slurp) || return 0       # Escape while drawing: nothing to do
+        [[ -n "$geometry" ]] || return 0
+    fi
+    mkdir -p -- "$rec_dir" "$rec_state" || return 1
+    chmod 700 "$rec_state" 2>/dev/null
+    file="$rec_dir/rec-$(stamp).mp4"
+    [[ -n "$geometry" ]] && args+=(-g "$geometry")
+    [[ "$audio" == audio ]] && args+=(-a)
+    # A job started from a script has SIGINT ignored, and stopping a recording is a SIGINT.
+    env --default-signal=INT "$recorder" "${args[@]}" -f "$file" >/dev/null 2>&1 &
+    pid=$!
+    sleep 0.4
+    if ! kill -0 "$pid" 2>/dev/null; then
+        rm -rf -- "$rec_state"
+        say "Recording" "The recorder could not start"
+        return 1
+    fi
+    printf '%s\n' "$pid" >"$rec_state/pid"
+    printf '%s\n' "$file" >"$rec_state/file"
+    date +%s >"$rec_state/start"
+    say "Recording started" "The same shortcut, or REC in the bar, stops it"
+}
+
+# For Waybar: nothing when idle (the module hides itself), REC and the time while recording.
+rec_status() {
+    local pid start secs
+    pid=$(rec_pid)
+    [[ -n "$pid" ]] || { printf '{"text": "", "class": "idle"}\n'; return 0; }
+    start=$(cat "$rec_state/start" 2>/dev/null)
+    [[ "$start" =~ ^[0-9]+$ ]] || start=$(date +%s)
+    secs=$(( $(date +%s) - start ))
+    printf '{"text": "REC %02d:%02d", "class": "rec", "tooltip": "Recording to %s. Click to stop."}\n' \
+        $((secs / 60)) $((secs % 60)) "$(basename -- "$(cat "$rec_state/file" 2>/dev/null)")"
+}
+
 case "${1:-region}" in
     region|screen|text) shoot "$1" ;;
+    record) shift; record "$@" ;;
+    rec-status) rec_status ;;
     --area)
         area "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" "${7:-}"
         ;;
@@ -205,7 +294,7 @@ case "${1:-region}" in
         rm -f -- "$2"
         ;;
     *)
-        printf 'usage: wille-shot.sh [region | screen | text | --area FILE MODE X Y W H | --cancel FILE | --copy FILE | --save FILE | --open FILE | --discard FILE]\n' >&2
+        printf 'usage: wille-shot.sh [region | screen | text | record [region|screen] [audio] | rec-status | --area FILE MODE X Y W H | --cancel FILE | --copy FILE | --save FILE | --open FILE | --discard FILE]\n' >&2
         exit 2
         ;;
 esac

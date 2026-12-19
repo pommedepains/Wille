@@ -65,6 +65,7 @@ bluez-utils
 brightnessctl
 grim
 slurp
+wf-recorder
 hyprshot
 wl-clipboard
 tesseract

@@ -39,3 +39,4 @@ kdeconnect-cli | kdeconnect | optional
 pw-play | pipewire | optional
 checkupdates | pacman-contrib | optional
 tesseract | tesseract | optional
+wf-recorder | wf-recorder | optional

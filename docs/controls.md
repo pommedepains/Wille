@@ -367,6 +367,52 @@ the repository and lists the commits in between. It installs nothing. Exit statu
 cannot be reached, 4 the installed version is unknown (installed from an archive).
 To update, run the installer again; your `user.lua` and settings are kept.
 
+## Updates in the Control Center
+
+`SUPER + Tab`, bottom slot, **Updates**: how many system packages wait (up to six names are
+shown) and whether a newer Wille exists. **Upgrade in a terminal** opens your terminal on
+`wille upgrade` (snapshot, `pacman -Syu`, Wille check, health check) and waits for Enter when it ends.
+**Check now** asks again. The answer is kept for half an hour, so opening the panel never waits on
+the network. Packages are counted by `checkupdates` (pacman-contrib), which needs no password;
+without it, `pacman -Qu` is used and only knows what the last sync saw.
+
+## Drives
+
+`SUPER + Tab`, left slot, **Drives**: the partitions of removable disks (USB keys, SD cards). A row
+says EJECT when the partition is mounted and MOUNT when it is not. Eject unmounts every partition of
+that drive, then powers it off, so the line says when it is safe to unplug; a drive that is still
+in use is not powered off and the panel says so. Only disks the kernel reports as removable or
+hot-plugged are listed, and nothing else can be named. It uses `udisksctl`, as your user.
+
+## Default applications
+
+Settings (`SUPER + I`), **APPS**: the web browser, file manager, terminal, text editor, image
+viewer, video player, music player and PDF viewer, each chosen among the programs installed that can
+do the job. The choice is made for the whole system (`xdg-mime`, and `xdg-settings` for the browser),
+and Wille's own shortcuts follow: `SUPER + B`, `SUPER + E` and `SUPER + T` start the program you
+picked (the settings `browser`, `file-manager` and `terminal` in `wille.conf`). The terminal has no
+system-wide default to set: it is the one Wille starts, including for the updates. From a terminal:
+`wille defaults` shows the choices, `wille defaults browser` lists the installed browsers and
+`wille defaults browser firefox.desktop` sets one. A terminal other than kitty needs a line in
+`defaults_ctl.py` if it does not take `-e` (kitty, foot, alacritty, konsole, xterm, ghostty, wezterm,
+gnome-terminal, xfce4-terminal and tilix are known).
+
+## Screen recording
+
+`ALT + Print` records a rectangle you draw, `ALT + SHIFT + Print` the whole screen; the same key
+stops it. While it runs the bar shows `REC 00:12` (click it to stop). The video goes to
+`~/Videos/Wille` (`wille-shot.sh record [region|screen] [audio]`; `audio` adds the default audio
+source, which is the microphone unless you changed it). It uses `wf-recorder`; a notification says
+where the file is. The keys can be changed in the settings (KEYBOARD).
+
+## Quiet at night
+
+Settings, APPEARANCE, **Quiet at night** (or the second button of the Do Not Disturb panel): during
+the night hours (the same `night-from` and `night-until` as the automatic night mode) notifications
+do not pop up, except urgent ones (FLASH). Everything still lands in the history. The daemon looks
+at the hour once a minute, so a change of period is felt within a minute. Do Not Disturb stays
+stronger: it holds everything, urgent ones included.
+
 ## Safe mode
 
 When the desktop shell cannot be used (it holds the keyboard, or it crashes), Wille can start
@@ -398,8 +444,12 @@ install with the installer's rollback removes the kept copy too.
 On a btrfs system, `wille upgrade` takes a read-only snapshot of the system before `pacman -Syu`,
 in `/.wille-snapshots` (inside the root subvolume), named `pre-upgrade-DATE-TIME`. The last five
 are kept; older ones are deleted. `wille snapshot` makes one by hand (`manual-...`), `wille snapshots`
-lists them. Your files in `/home` are a separate subvolume and are not part of it. If the system is
-not btrfs nothing happens. If the snapshot fails, `wille upgrade` asks before it goes on.
+lists them. Your files in `/home` are a separate subvolume and are not part of it: `wille snapshot --home`
+takes a read-only snapshot of `/home` into `/home/.wille-snapshots` (`home-DATE-TIME`, the last five
+kept, apart from the system ones). It is only for when `/home` is a subvolume of its own; inside the root
+it is already in every system snapshot. A home snapshot is browsable as it is, so a deleted file is
+copied back from `/home/.wille-snapshots/NAME/...`; it protects against your own mistakes, not against
+a failing disk (it is on the same disk). If the system is not btrfs nothing happens. If the snapshot fails, `wille upgrade` asks before it goes on.
 Settings, DESKTOP, Snapshot before updates: OFF turns it off.
 
 Going back is done from a live USB (the steps below are not tested on a real machine; read them

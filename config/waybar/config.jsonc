@@ -13,6 +13,7 @@
   ],
   "modules-right": [
     "custom/alert",
+    "custom/rec",
     "custom/cpu",
     "custom/memory",
     "network",
@@ -43,6 +44,14 @@
   "hyprland/window": {
     "format": "<span alpha='45%'>//</span> {title}",
     "max-length": 32
+  },
+
+  "custom/rec": {
+    "exec": "bash \"$HOME/.config/quickshell/scripts/wille-shot.sh\" rec-status",
+    "return-type": "json",
+    "interval": 1,
+    "on-click": "bash \"$HOME/.config/quickshell/scripts/wille-shot.sh\" record",
+    "tooltip": true
   },
 
   "custom/cpu": {
