@@ -367,14 +367,15 @@ the repository and lists the commits in between. It installs nothing. Exit statu
 cannot be reached, 4 the installed version is unknown (installed from an archive).
 To update, run the installer again; your `user.lua` and settings are kept.
 
-## Updates in the Control Center
+## Updates (in the settings)
 
-`SUPER + Tab`, bottom slot, **Updates**: how many system packages wait (up to six names are
-shown) and whether a newer Wille exists. **Upgrade in a terminal** opens your terminal on
-`wille upgrade` (snapshot, `pacman -Syu`, Wille check, health check) and waits for Enter when it ends.
-**Check now** asks again. The answer is kept for half an hour, so opening the panel never waits on
-the network. Packages are counted by `checkupdates` (pacman-contrib), which needs no password;
-without it, `pacman -Qu` is used and only knows what the last sync saw.
+`SUPER + I`, **TOOLS**: **CHECK FOR UPDATES** says what waits (system packages and Wille) in a
+terminal, and its note already shows the answer (`7 packages waiting  ·  Wille current`) when the
+menu opens. **UPDATE EVERYTHING** runs `wille upgrade` there: snapshot, `pacman -Syu`, Wille check,
+health check. Both wait for Enter at the end. The note comes from a check that is kept for half an
+hour, so opening the menu never waits on the network. Packages are counted by `checkupdates`
+(pacman-contrib), which needs no password; without it, `pacman -Qu` is used and only knows what the
+last sync saw. The tools that open a terminal use the terminal chosen in APPS (kitty by default).
 
 ## Drives
 

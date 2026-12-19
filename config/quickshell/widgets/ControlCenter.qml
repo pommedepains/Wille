@@ -58,8 +58,7 @@ Scope {
                   {key:"brightness",label:"Brightness"},
                   {key:"power",     label:"Power"},
                   {key:"gpu",       label:"GPU"},
-                  {key:"screens",   label:"Screens"},
-                  {key:"updates",   label:"Updates"} ],
+                  {key:"screens",   label:"Screens"} ],
         left:   [ {key:"phone",     label:"Phone"},
                   {key:"drives",    label:"Drives"} ],
         right:  [ {key:"history",   label:"History"},
@@ -206,19 +205,6 @@ Scope {
             driveActs.push({key:"refresh", label:"Refresh", disabled:drivesBusy})
             return driveActs
         }
-        // Updates: what waits (system packages, Wille), then the two buttons.
-        if (key === "bottom.updates") {
-            var updateActs = []
-            if (updatesInfo) {
-                updateActs.push({key:"info:packages", kind:"row", label:"System packages", metadata: updatesPackagesText()})
-                for (var un = 0; un < (updatesInfo.names || []).length; ++un)
-                    updateActs.push({key:"info:name:" + un, kind:"row", label:"  " + updatesInfo.names[un], metadata:""})
-                updateActs.push({key:"info:wille", kind:"row", label:"Wille", metadata: updatesWilleText()})
-            }
-            updateActs.push({key:"upgrade", label:"Upgrade in a terminal", primary:true})
-            updateActs.push({key:"check", label: updatesBusy ? "Checking…" : "Check now", disabled:updatesBusy})
-            return updateActs
-        }
         // Screens: three rows per monitor (resolution, scale, place); a change waits to be kept.
         if (key === "bottom.screens") {
             var screenActs = []
@@ -339,7 +325,6 @@ Scope {
         if (key === "bottom.screens")    return "Screens"
         if (key === "left.phone")        return "Phone Link"
         if (key === "left.drives")       return "Drives"
-        if (key === "bottom.updates")    return "Updates"
         if (key === "right.history")     return "Notifications"
         if (key === "right.dnd")         return "Do Not Disturb"
         var d = root.details[key]
@@ -402,10 +387,6 @@ Scope {
             var mountedDrives = drivesList.filter(function(d) { return d.mounted }).length
             return drivesList.length + " drive" + (drivesList.length !== 1 ? "s" : "") + " \u00b7 " + mountedDrives + " mounted"
         }
-        if (key === "bottom.updates") {
-            if (!updatesInfo) return updatesBusy ? "Checking…" : "Not checked"
-            return updatesPackagesText() + "\nWille " + updatesWilleText()
-        }
         if (key === "left.phone") {
             if (phoneNote !== "") return phoneNote
             var shown = phoneCurrent()
@@ -434,7 +415,6 @@ Scope {
         if (key === "bottom.screens")    return (screensStatus.monitors || []).length > 0
         if (key === "left.phone")        return phoneLinkedCount > 0
         if (key === "left.drives")       return drivesList.length > 0
-        if (key === "bottom.updates")    return updatesInfo !== null && updatesInfo.packages === 0 && updatesInfo.wille === "current"
         if (key === "right.history")     return notifications.length > 0
         if (key === "right.dnd")         return dndEnabled
         var d3 = root.details[key]
@@ -564,47 +544,6 @@ Scope {
         interval: 4000; repeat: true
         running: root.open && root.slot === "left" && root.sub === "drives"
         onTriggered: root.drivesRequest(["list"])
-    }
-
-    // ── Updates (scripts/updates_ctl.py; the answer is kept half an hour) ──
-    property var updatesInfo: null
-    readonly property bool updatesBusy: updatesProc.running
-    readonly property string updatesScriptPath: xdgConfigHome + "/quickshell/scripts/updates_ctl.py"
-    function updatesRequest(args) {
-        if (updatesBusy) return
-        updatesProc.command = ["python3", "-S", updatesScriptPath].concat(args)
-        updatesProc.running = true
-    }
-    function updatesPackagesText() {
-        if (!updatesInfo || updatesInfo.packages < 0) return "UNKNOWN"
-        return updatesInfo.packages === 0 ? "UP TO DATE" : updatesInfo.packages + " WAITING"
-    }
-    function updatesWilleText() {
-        var state = updatesInfo ? updatesInfo.wille : ""
-        return ({current: "CURRENT", newer: "NEWER VERSION", offline: "OFFLINE", unknown: "UNKNOWN"})[state] || "UNKNOWN"
-    }
-    function updatesAct(actionKey) {
-        if (actionKey === "check") { updatesRequest(["check", "--force"]); return }
-        if (actionKey === "upgrade") {
-            // The terminal chosen in the settings runs it; Enter closes it afterwards.
-            upgradeProc.running = true
-            close()
-        }
-    }
-    Process {
-        id: updatesProc
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { root.updatesInfo = JSON.parse(this.text) } catch (error) { }
-            }
-        }
-    }
-    Process {
-        id: upgradeProc
-        command: ["python3", "-S", root.xdgConfigHome + "/quickshell/scripts/defaults_ctl.py", "run-in-terminal",
-                  "bash", "-c", root.xdgConfigHome + "/quickshell/wille.sh upgrade; echo; read -rp 'PRESS ENTER TO CLOSE ' _"]
-        running: false
     }
 
     // ── Network diagnostic (scripts/netdiag.py) ──
@@ -1388,7 +1327,6 @@ Scope {
             pollAudio.running = true
             root.loadBrightness()
             root.screensRequest(["list"])
-            root.updatesRequest(["check"])
         }
         if (slot === "left")   { phoneRequest(["status"]); drivesRequest(["list"]) }
         if (slot === "right")  {
@@ -1428,7 +1366,6 @@ Scope {
 
         if (slotKey === "left" && subKey === "phone") { phoneAct(actionKey); return }
         if (slotKey === "left" && subKey === "drives") { drivesAct(actionKey); return }
-        if (slotKey === "bottom" && subKey === "updates") { updatesAct(actionKey); return }
         if (slotKey === "bottom" && subKey === "screens") { screensAct(actionKey); return }
         if (slotKey === "top" && subKey === "diagnose") { netAct(actionKey); return }
         if (slotKey === "bottom" && subKey === "volume" && actionKey.indexOf("app:") === 0) { audioAppStep(actionKey.substring(4)); return }

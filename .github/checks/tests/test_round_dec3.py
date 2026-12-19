@@ -348,10 +348,17 @@ class HomeSnapshotTests(Sandbox):
 class ControlCenterSubsTests(unittest.TestCase):
     def test_drives_and_updates_are_wired(self) -> None:
         cc = (QS / "widgets/ControlCenter.qml").read_text()
-        for needle in ('{key:"drives",    label:"Drives"}', '{key:"updates",   label:"Updates"}',
-                       'key === "left.drives"', 'key === "bottom.updates"', "drivesAct(actionKey)", "updatesAct(actionKey)",
-                       "drives_ctl.py", "updates_ctl.py", "run-in-terminal"):
+        for needle in ('{key:"drives",    label:"Drives"}', 'key === "left.drives"', "drivesAct(actionKey)", "drives_ctl.py"):
             self.assertIn(needle, cc, needle)
+
+    def test_updates_live_in_the_settings_menu_not_the_control_center(self) -> None:
+        cc = (QS / "widgets/ControlCenter.qml").read_text()
+        for gone in ("bottom.updates", "updatesAct", "updates_ctl.py"):
+            self.assertNotIn(gone, cc, gone)
+        menu = (QS / "widgets/SettingsMenu.qml").read_text()
+        for needle in ('key: "update"', 'key: "upgrade"', "UPDATE EVERYTHING", "updates_ctl.py", "updatesNote",
+                       'pending[0] === "kitty"', "run-in-terminal", "wille.sh"):
+            self.assertIn(needle, menu, needle)
 
     def test_the_new_scripts_are_installed_and_executable_where_needed(self) -> None:
         for name in ("drives_ctl.py", "updates_ctl.py", "defaults_ctl.py"):

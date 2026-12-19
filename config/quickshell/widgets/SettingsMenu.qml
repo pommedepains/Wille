@@ -13,6 +13,7 @@ import "../theme"
 // ═════════════════════════════════════════════════════════════════════
 //   Wille settings menu: a few choices (keyboard layout, sounds, motion, lock
 //   limits) and the maintenance tools (health check, updates, logbook, wallpapers).
+//   The updates are here and not in the Control Center: they are a task, not a state.
 //   Opened by the gear in the bar or SUPER + I.
 //   IPC : qs ipc call settings toggle | show | hide
 //
@@ -33,6 +34,7 @@ Scope {
     property string family: ""         // the one shown on the right
     property string pane: "family"     // which column has the keys: "family" or "rows"
     property var entries: []           // the settings and tools of that family, in display order
+    property string updatesNote: ""    // "7 packages waiting · Wille current", from scripts/updates_ctl.py
     property string status: ""
     property bool statusWarn: false
     property bool pendingRestart: false
@@ -80,10 +82,14 @@ Scope {
           cmd: ["kitty", "sh", "-c",
                 "\"$1\" --restore-ui; printf '\\nPress Enter to close. '; read -r _",
                 "sh", settingsScript] },
-        { key: "update", label: "CHECK FOR UPDATES", note: "Compare this install with the repository",
+        { key: "update", label: "CHECK FOR UPDATES", note: updatesNote !== "" ? updatesNote : "System packages and Wille, compared with their sources",
           cmd: ["kitty", "sh", "-c",
-                "\"$1\" --check; printf '\\nPress Enter to close. '; read -r _",
-                "sh", shellDir + "/wille-update.sh"] },
+                "\"$1\" upgrade --check; printf '\\nPress Enter to close. '; read -r _",
+                "sh", shellDir + "/wille.sh"] },
+        { key: "upgrade", label: "UPDATE EVERYTHING", note: "Snapshot, system update, Wille check and health check, in a terminal",
+          cmd: ["kitty", "sh", "-c",
+                "\"$1\" upgrade; printf '\\nPress Enter to close. '; read -r _",
+                "sh", shellDir + "/wille.sh"] },
         { key: "logbook", label: "OPEN LOGBOOK", note: "What the system noted, newest last",
           cmd: [shellDir + "/wille-log.sh", "--view"] },
         { key: "wallpaper", label: "ADD A WALLPAPER", note: "Pick an image and add it to the wallpapers",
@@ -197,6 +203,7 @@ Scope {
         status = ""
         statusWarn = false
         loadProc.running = true
+        updatesProc.running = true
         curtainCover.stop()
         curtainFrac = reducedMotion ? 0 : 1
         editing = false
@@ -380,7 +387,11 @@ Scope {
         property var pending: []
         interval: 250       // let the menu give up the keyboard first
         onTriggered: {
-            if (pending.length > 0) Quickshell.execDetached(pending)
+            // A tool that prints something runs in the terminal chosen in the settings (APPS).
+            if (pending.length > 0 && pending[0] === "kitty")
+                Quickshell.execDetached(["python3", "-S", root.shellDir + "/scripts/defaults_ctl.py", "run-in-terminal"].concat(pending.slice(1)))
+            else if (pending.length > 0)
+                Quickshell.execDetached(pending)
             pending = []
         }
     }
@@ -399,6 +410,26 @@ Scope {
         onExited: Qt.callLater(root.finishOpen)
     }
     Timer { id: monitorTimeout; interval: 800; onTriggered: { monitor.running = false; root.finishOpen() } }
+
+    // What waits to be updated, for the note of CHECK FOR UPDATES. The answer is kept half an hour by
+    // the script, so opening the menu does not wait for the network.
+    Process {
+        id: updatesProc
+        command: ["python3", "-S", root.shellDir + "/scripts/updates_ctl.py", "check"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const info = JSON.parse(text)
+                    const packages = info.packages < 0 ? "System packages unknown"
+                                   : info.packages === 0 ? "System up to date"
+                                   : info.packages + (info.packages === 1 ? " package" : " packages") + " waiting"
+                    const wille = ({ current: "Wille current", newer: "NEWER WILLE", offline: "Wille offline" })[info.wille] || "Wille unknown"
+                    root.updatesNote = packages + "  \u00b7  " + wille
+                    root.rebuild()
+                } catch (error) { }
+            }
+        }
+    }
 
     Process {
         id: loadProc
