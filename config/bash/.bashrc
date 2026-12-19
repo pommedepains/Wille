@@ -30,8 +30,10 @@ if [[ -r "$_wille_shell_dir/wille-prompt.sh" ]]; then
     . "$_wille_shell_dir/wille-prompt.sh"
 fi
 
-# Show the header once per interactive Bash process, including new windows.
-if [[ -x "$_wille_shell_dir/wille-welcome.sh" && ${_wille_welcome_pid-} != "$BASHPID" ]]; then
+# Show the header once per interactive Bash process, including new windows. Not in the drop-down
+# terminal (WILLE_DROPDOWN=1): that one is a bar for a command or two, the panel would fill it.
+if [[ -x "$_wille_shell_dir/wille-welcome.sh" && ${_wille_welcome_pid-} != "$BASHPID" \
+    && ${WILLE_DROPDOWN-} != 1 ]]; then
     _wille_welcome_pid=$BASHPID
     "$_wille_shell_dir/wille-welcome.sh"
 fi

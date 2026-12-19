@@ -44,7 +44,7 @@ esac
         self.clients.write_text(json.dumps([{"class": "wille-dropdown", "address": "0xabc", "workspace": {"name": workspace}}]))
 
     def run_script(self, *args: str, terminal: str = "true") -> subprocess.CompletedProcess:
-        env = dict(os.environ, WILLE_HYPRCTL=str(self.hyprctl), WILLE_DROPDOWN_TERMINAL=terminal, WILLE_DROPDOWN_WAIT="1")
+        env = dict(os.environ, WILLE_HYPRCTL=str(self.hyprctl), WILLE_DROPDOWN_TERMINAL=terminal, WILLE_DROPDOWN_WAIT="1", WILLE_DROPDOWN_NOWATCH="1")
         return subprocess.run([sys.executable, str(SCRIPT), *args], env=env, text=True, capture_output=True)
 
     def calls(self) -> str:
@@ -61,20 +61,20 @@ printf '%s' '[{{"class":"wille-dropdown","address":"0xabc","workspace":{{"name":
         done = self.run_script("toggle", terminal=str(appear))
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertTrue(marker.exists())
-        self.assertIn("dispatch resizewindowpixel exact 2560 630,address:0xabc", self.calls())
+        self.assertIn("dispatch resizewindowpixel exact 2560 260,address:0xabc", self.calls())
         self.assertIn("dispatch movewindowpixel exact 0 38,address:0xabc", self.calls())
         self.assertNotIn("togglespecialworkspace", self.calls())     # the window rule already shows it
 
-    def test_the_geometry_is_the_screen_width_and_forty_five_percent_under_the_bar(self) -> None:
+    def test_the_geometry_is_the_screen_width_and_a_bar_under_the_waybar(self) -> None:
         self.window()
         self.run_script("toggle")
-        self.assertIn("exact 2560 630,address:0xabc", self.calls())   # int((1440 - 38) * 0.45)
+        self.assertIn("exact 2560 260,address:0xabc", self.calls())   # a bar: 260 px, far below 40 % of the screen
 
     def test_a_scaled_screen_is_measured_in_layout_pixels(self) -> None:
         self.set_monitors([dict(MONITOR, scale=2.0, width=3840, height=2160, reserved=[0, 38, 0, 0])])
         self.window()
         self.run_script("toggle")
-        self.assertIn("exact 1920 468,address:0xabc", self.calls())   # int((1080 - 38) * 0.45)
+        self.assertIn("exact 1920 260,address:0xabc", self.calls())
 
     def test_a_toggle_with_the_window_present_slides_the_special_workspace(self) -> None:
         self.window()

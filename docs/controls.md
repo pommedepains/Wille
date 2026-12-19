@@ -569,11 +569,26 @@ fills the space left by the bar and the gaps; with a second window they share it
 ## Drop-down terminal
 
 The key under `Esc` (`²` on AZERTY, `` ` `` on QWERTY; `SUPER + code:49`, changeable in the
-KEYBOARD family) slides a kitty terminal in from the top of the screen, the width of the screen
-and 45 % of its height under the bar. Press it again and the terminal slides away; it keeps
-running, with everything you typed. It is one window on Hyprland's special workspace
+KEYBOARD family) slides a small kitty terminal in from the top: a bar the width of the screen,
+just under the Waybar, about 260 px high (never more than 40 % of the screen), for one or two
+commands. It opens without the start panel (the shell is told with `WILLE_DROPDOWN=1`) and keeps a
+little transparency (92 %) where the normal terminal is solid. **Click anywhere else, or let
+another window take the focus, and the bar slides away**; press the key again and it comes
+back, still running, with everything you typed. It is one window on Hyprland's special workspace
 `dropdown`, started the first time you ask. `scripts/dropdown_ctl.py toggle|status` does the
-work; the sliding is Hyprland's own workspace animation.
+work, and `watch` (started by `toggle` while the bar is shown, ends after one hide) listens to
+Hyprland's events to hide it; the sliding is Hyprland's own workspace animation.
+
+## Terminal look
+
+The terminal (kitty, `config/kitty/kitty.conf`) is solid, in the Wille palette. Tabs show from the
+second one (`Ctrl + Shift + T` opens one) as angular, slanted tabs: cyan for the active one, grey
+for the others; their colours are in `wille-colors.conf`, so they follow the dark/light mode. The
+prompt (`wille-prompt.sh`) keeps a short piece of rule after the directory; the right of the line is
+a status in the military style: the date-time group (`191542ZDEC26`, the same as the lock screen and
+the logbook) and, when the last command took a tenth of a second or more, how long it ran
+(`// 1.2s`, `// 2m05s`). A terminal too narrow for it leaves the status out. The
+duration comes from `PS0`, so it is measured by the shell itself.
 
 ## Screens
 

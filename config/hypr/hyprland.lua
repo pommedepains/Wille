@@ -281,7 +281,8 @@ hl.window_rule({
 })
 
 -- The drop-down terminal (scripts/dropdown_ctl.py): kept on its own special workspace, which
--- slides in from the top. The script gives it the width of the screen.
+-- slides in from the top. The script makes it a bar under the Waybar and hides it again when
+-- another window gets the focus.
 hl.window_rule({
     name = "wille-dropdown",
     match = { class = "^(wille-dropdown)$" },
