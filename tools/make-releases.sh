@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Turn the milestones of CHANGELOG.md into Git tags and GitHub releases.
+#
+#   tools/make-releases.sh           show what would be done
+#   tools/make-releases.sh --apply   tag, push the tags and create the releases (needs gh, signed in)
+#
+# Each "## vX.Y.Z — date" section gives the text of a release; the line "Commit `abc1234`." under it
+# says what the tag points at. A tag or a release that already exists is left alone, so it can be
+# run again. The newest version is the one marked Latest.
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+cd "$root"
+apply=false
+[[ "${1:-}" == "--apply" ]] && apply=true
+
+mapfile -t versions < <(sed -n 's/^## \(v[0-9][0-9.]*\) .*/\1/p' CHANGELOG.md | sort -V)
+(( ${#versions[@]} > 0 )) || { echo "no version found in CHANGELOG.md" >&2; exit 1; }
+newest=${versions[-1]}
+
+for version in "${versions[@]}"; do
+    notes=$(awk -v v="$version" '
+        $0 ~ "^## " v " " { on = 1; next }
+        /^## / { on = 0 }
+        on { print }
+    ' CHANGELOG.md | sed '1{/^$/d}')
+    commit=$(printf '%s\n' "$notes" | sed -n 's/^Commit `\([0-9a-f]\{7,40\}\)`\.$/\1/p' | head -1)
+    [[ -n "$commit" ]] || { echo "$version: no 'Commit `hash`.' line" >&2; exit 1; }
+    git rev-parse --verify --quiet "$commit^{commit}" >/dev/null || { echo "$version: commit $commit is not in this clone" >&2; exit 1; }
+    flag=--latest=false
+    [[ "$version" == "$newest" ]] && flag=--latest
+    if ! $apply; then
+        printf '%s -> %s%s\n' "$version" "$(git log -1 --format='%h %s' "$commit")" "$([[ $flag == --latest ]] && echo '  (latest)')"
+        continue
+    fi
+    if ! git rev-parse --verify --quiet "refs/tags/$version" >/dev/null; then
+        git tag -a "$version" "$commit" -m "Wille $version"
+    fi
+    git push origin "refs/tags/$version"
+    if gh release view "$version" >/dev/null 2>&1; then
+        echo "$version: release already exists"
+    else
+        gh release create "$version" --verify-tag --title "Wille $version" --notes "$notes" "$flag"
+    fi
+done
