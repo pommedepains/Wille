@@ -24,7 +24,7 @@ quickshell_dir=$(cd -- "$here/.." && pwd -P)
 settings="${WILLE_SETTINGS_SH:-$quickshell_dir/wille-settings.sh}"
 state_dir="${WILLE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/wille}"
 flag="$state_dir/safe-mode"
-starts="$state_dir/session-starts"
+starts="$state_dir/shell-starts"
 window="${WILLE_SAFE_WINDOW:-900}"
 limit="${WILLE_SAFE_LIMIT:-3}"
 

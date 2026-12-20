@@ -77,7 +77,7 @@ class SafeModeTests(unittest.TestCase):
     def test_old_sessions_do_not_count(self) -> None:
         self.state.mkdir(parents=True)
         old = int(time.time()) - 3600
-        (self.state / "session-starts").write_text(f"{old}\n{old + 1}\n{old + 2}\n")
+        (self.state / "shell-starts").write_text(f"{old}\n{old + 1}\n{old + 2}\n")
         self.start()
         self.assertEqual(self.started(), 1)
         self.assertFalse((self.state / "safe-mode").exists())

@@ -128,7 +128,7 @@ class KeyboardScriptTests(unittest.TestCase):
         tools.mkdir()
         for directory in ("/usr/bin", "/bin"):
             for name in os.listdir(directory) if os.path.isdir(directory) else []:
-                if name != "qs" and not (tools / name).exists():
+                if name != "qs" and not (tools / name).is_symlink():
                     (tools / name).symlink_to(os.path.join(directory, name))
         result = self.run_script("--first-run", PATH=f"{self.bin}:{tools}")
         self.assertEqual(result.returncode, 0)
