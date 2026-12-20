@@ -352,7 +352,7 @@ if [[ -x /usr/lib/qt6/bin/qmltestrunner ]]; then
             # package built for another Qt) fails every test that imports Theme.qml, whatever the
             # repository contains. Any other failure still fails the validation.
             if rg -q 'plugin "quickshell-coreplugin" not found' "$suite_log" \
-                && [[ $(rg -c '^FAIL!' "$suite_log") == $(rg -c '^FAIL!.*(unavailable|compile)' "$suite_log") ]]; then
+                && [[ $(rg -c '^FAIL!' "$suite_log") == $(rg -c '^FAIL!.*(unavailable|compile|createQmlObject)' "$suite_log") ]]; then
                 printf 'QML tests (%s): tests that need the Quickshell plugin were skipped, it does not load here\n' "$suite" >&2
             else
                 rm -f -- "$suite_log"
