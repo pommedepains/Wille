@@ -2,6 +2,8 @@
 # wille: the commands of the system in one place.
 #
 #   wille health [--status]      check the desktop now and print what was found (--status: the last check)
+#   wille doctor [--fix [--yes]] the findings of the health check, with the repair for each (--fix: one at a time)
+#   wille preflight [--root DIR] does this configuration start? (dry run of Hyprland's Lua, the QML, the scripts)
 #   wille update                 is there a newer Wille? (nothing is installed)
 #   wille upgrade [--check]      update the whole system: pacman -Syu, then Wille if it has a new
 #                                version, then a health check (--check: only list what is waiting)
@@ -28,9 +30,9 @@ set -u
 here=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd -P) || exit 1
 repo_url="${WILLE_REPO_URL:-https://github.com/pommedepains/Wille.git}"
 
-COMMANDS="health update upgrade report log settings export import night shortcuts screens restart defaults safe sddm snapshot snapshots version help"
+COMMANDS="health doctor preflight update upgrade report log settings export import night shortcuts screens restart defaults safe sddm snapshot snapshots version help"
 
-usage() { sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,27p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 say() { printf '%s\n' "$*"; }
 step() { printf '\n== %s ==\n' "$*"; }
@@ -207,7 +209,13 @@ cmd_upgrade() {
         10)
             if ask "A newer Wille is available. Install it now?"; then
                 local clone="${WILLE_CLONE_DIR:-$(mktemp -d)}"
-                git clone --depth 1 "$repo_url" "$clone/Wille" && ( cd "$clone/Wille" && ./install.sh )
+                git clone --depth 1 "$repo_url" "$clone/Wille" || return 1
+                # The new version must start before it replaces the one that works.
+                if ! python3 -S "$clone/Wille/config/quickshell/scripts/preflight.py" --root "$clone/Wille/config"; then
+                    say "The new Wille does not pass the preflight: it was not installed. Nothing changed." >&2
+                    return 1
+                fi
+                ( cd "$clone/Wille" && ./install.sh )
             fi
             ;;
         0) say "Wille is up to date." ;;
@@ -233,6 +241,8 @@ cmd_log() {
 
 case "${1:-help}" in
     health)   shift; cmd_health "$@" ;;
+    doctor)   shift; "$here/wille-doctor.sh" "$@" ;;
+    preflight) shift; python3 -S "$here/scripts/preflight.py" "$@" ;;
     update)   "$here/wille-update.sh" --check ;;
     upgrade)  shift; cmd_upgrade "$@" ;;
     report)   shift; "$here/wille-report.sh" "$@" ;;

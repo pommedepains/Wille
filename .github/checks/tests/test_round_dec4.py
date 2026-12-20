@@ -24,14 +24,15 @@ DROPDOWN = REPO_ROOT / "config/quickshell/scripts/dropdown_ctl.py"
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
-def terminal_session(columns: int, commands: list[bytes]) -> str:
+def terminal_session(columns: int, commands: list[bytes], keep_escapes: bool = False,
+                     extra_env: dict | None = None) -> str:
     """Run an interactive Bash with the Wille prompt in a pseudo-terminal; return what it showed."""
     with tempfile.TemporaryDirectory(prefix="wille-prompt-") as tmp:
         home = Path(tmp)
         (home / ".bashrc").write_text(f". {PROMPT}\n")
         pid, fd = pty.fork()
         if pid == 0:
-            os.environ.update(TERM="xterm-256color", HOME=tmp, PS1="$ ")
+            os.environ.update(TERM="xterm-256color", HOME=tmp, PS1="$ ", **(extra_env or {}))
             os.chdir(tmp)
             os.execvp("bash", ["bash", "--rcfile", str(home / ".bashrc"), "-i"])
         fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, columns, 0, 0))
@@ -54,7 +55,7 @@ def terminal_session(columns: int, commands: list[bytes]) -> str:
         os.write(fd, b"exit\n")
         shown += read(0.5)
         os.waitpid(pid, 0)
-        return ANSI.sub("", shown)
+        return shown if keep_escapes else ANSI.sub("", shown)
 
 
 class PromptStatusTests(unittest.TestCase):

@@ -61,20 +61,20 @@ printf '%s' '[{{"class":"wille-dropdown","address":"0xabc","workspace":{{"name":
         done = self.run_script("toggle", terminal=str(appear))
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertTrue(marker.exists())
-        self.assertIn("dispatch resizewindowpixel exact 2560 260,address:0xabc", self.calls())
-        self.assertIn("dispatch movewindowpixel exact 0 38,address:0xabc", self.calls())
+        self.assertIn("dispatch resizewindowpixel exact 2548 260,address:0xabc", self.calls())
+        self.assertIn("dispatch movewindowpixel exact 6 44,address:0xabc", self.calls())
         self.assertNotIn("togglespecialworkspace", self.calls())     # the window rule already shows it
 
     def test_the_geometry_is_the_screen_width_and_a_bar_under_the_waybar(self) -> None:
         self.window()
         self.run_script("toggle")
-        self.assertIn("exact 2560 260,address:0xabc", self.calls())   # a bar: 260 px, far below 40 % of the screen
+        self.assertIn("exact 2548 260,address:0xabc", self.calls())   # a bar: 260 px, far below 40 % of the screen
 
     def test_a_scaled_screen_is_measured_in_layout_pixels(self) -> None:
         self.set_monitors([dict(MONITOR, scale=2.0, width=3840, height=2160, reserved=[0, 38, 0, 0])])
         self.window()
         self.run_script("toggle")
-        self.assertIn("exact 1920 260,address:0xabc", self.calls())
+        self.assertIn("exact 1908 260,address:0xabc", self.calls())
 
     def test_a_toggle_with_the_window_present_slides_the_special_workspace(self) -> None:
         self.window()
@@ -87,7 +87,7 @@ printf '%s' '[{{"class":"wille-dropdown","address":"0xabc","workspace":{{"name":
         self.set_monitors([other, focused])
         self.window()
         self.run_script("toggle")
-        self.assertIn("exact 5120 38,address:0xabc", self.calls())
+        self.assertIn("exact 5126 44,address:0xabc", self.calls())
 
     def test_status_says_absent_hidden_or_shown(self) -> None:
         self.assertEqual(self.run_script("status").stdout.strip(), "absent")

@@ -154,7 +154,7 @@ def snapshot(db, view, watcher_error=""):
     pinned = bool(view.get("pinnedOnly", False))
     rows = db.execute("""SELECT id,kind,title,size,copied,pinned FROM clips
         WHERE deleted=0 AND (?=0 OR pinned=1) AND instr(search,?)>0
-        ORDER BY copied DESC,id""", (pinned, query)).fetchall()
+        ORDER BY pinned DESC,copied DESC,id""", (pinned, query)).fetchall()
     entries = [{"clipId": r["id"], "kind": r["kind"], "title": r["title"],
                 "byteSize": r["size"], "copiedAt": r["copied"], "pinned": bool(r["pinned"])} for r in rows]
     ids = [r["id"] for r in rows]

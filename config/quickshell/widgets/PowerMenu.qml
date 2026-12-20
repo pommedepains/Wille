@@ -34,6 +34,8 @@ Scope {
     readonly property string home: Quickshell.env("HOME")
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")
     readonly property string logbook: configHome + "/quickshell/wille-log.sh"
+    // Writes the session report to the logbook (how long, updates waiting, what the health check found).
+    readonly property string sessionReport: configHome + "/quickshell/scripts/wille-session.sh"
     readonly property color paper: Theme.black
     readonly property color ink: Theme.fg
     readonly property color muted: Theme.muted
@@ -141,6 +143,8 @@ Scope {
         }
         armed = ""
         Quickshell.execDetached([logbook, item.level, "POWER", item.label.toLowerCase() + " requested"])
+        if (item.key === "poweroff" || item.key === "reboot" || item.key === "logout")
+            Quickshell.execDetached([sessionReport, "--end", item.key])
         pendingCommand = item.cmd
         hide()
         // Let the menu give up the keyboard before a lock or a sleep takes over.

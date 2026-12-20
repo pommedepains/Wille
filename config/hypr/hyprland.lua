@@ -288,7 +288,6 @@ hl.window_rule({
     match = { class = "^(wille-dropdown)$" },
     workspace = "special:dropdown",
     float = true,
-    rounding = 0,
     no_shadow = true,
 })
 
@@ -321,6 +320,8 @@ hl.on("hyprland.start", function()
     -- shell out (safe mode) until it is restarted by hand.
     hl.exec_cmd(quickshell_script("scripts/wille-safe.sh") .. " --start-shell "
         .. quickshell_script("wille-settings.sh") .. " --exec " .. quickshell_command .. " --no-duplicate")
+    -- The session report (wille-session.sh): the start is noted here, the end by the power menu.
+    hl.exec_cmd(quickshell_script("scripts/wille-session.sh") .. " --start")
     hl.exec_cmd(quickshell_script("scripts/wille-cursor.sh") .. " --apply")
     hl.exec_cmd(quickshell_script("scripts/wille-appearance.sh") .. " --apply")
     -- The keyboard question comes first, so a password at the lock is typed on the

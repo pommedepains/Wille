@@ -7,7 +7,8 @@
 
 The window has its own class (wille-dropdown), so the rest of the desktop treats it as any
 other terminal. Hyprland's window rule sends it to the special workspace "dropdown"; this
-script makes it a bar: the width of the screen, just under the Waybar, a few lines high, enough
+script makes it a bar: across the screen, just under the Waybar (a 6 px gap, corners cut like every
+window), a few lines high, enough
 for one or two commands. It opens without the start panel (WILLE_DROPDOWN=1 tells the shell)
 and with some transparency; clicking anywhere else hides it. Hyprland's workspace animation
 does the sliding.
@@ -28,6 +29,7 @@ import time
 
 CLASS = "wille-dropdown"
 WORKSPACE = "dropdown"
+INSET = 6               # gap to the screen edges and to the Waybar: the bar is a cut plate, not a strip
 BAR_HEIGHT = 260        # layout pixels: a few lines, for one or two commands
 MAX_SHARE = 0.4         # never more than this share of the screen under the bar
 OPACITY = 0.92          # the normal terminal is solid; this one stays a little transparent
@@ -79,13 +81,14 @@ def target_monitor() -> dict | None:
 
 
 def geometry(monitor: dict) -> tuple[int, int, int, int]:
-    """x, y, width, height in layout pixels: the width of the screen, a bar under the Waybar."""
+    """x, y, width, height in layout pixels: a plate across the screen, a little under the Waybar."""
     scale = float(monitor.get("scale") or 1) or 1.0
     width = int(monitor["width"] / scale)
     height = int(monitor["height"] / scale)
     reserved = monitor.get("reserved") or [0, 0, 0, 0]
     top = int(reserved[1]) if len(reserved) > 1 else 0
-    return int(monitor["x"]), int(monitor["y"]) + top, width, int(min(BAR_HEIGHT, (height - top) * MAX_SHARE))
+    return (int(monitor["x"]) + INSET, int(monitor["y"]) + top + INSET, width - 2 * INSET,
+            int(min(BAR_HEIGHT, (height - top) * MAX_SHARE)))
 
 
 def place(window: dict) -> None:

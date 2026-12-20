@@ -124,7 +124,9 @@ Use the arrow keys to select an entry and `Ctrl + F` to focus search. Press
 the entry to the clipboard and close the drawer. Paste it in your application
 as usual.
 
-Pin entries to keep them out of automatic history cleanup. Delete removes one
+Pin entries to keep them out of automatic history cleanup, and they stay after a restart: `Ctrl + P`
+(or the PIN button) pins or unpins the highlighted copy, and pinned copies are listed first, marked
+`/ PIN`. Up to 40 can be pinned. Delete removes one
 entry; Clear removes unpinned history after confirmation. `UNDO` restores
 the latest deletion for 30 seconds.
 
@@ -569,9 +571,9 @@ fills the space left by the bar and the gaps; with a second window they share it
 ## Drop-down terminal
 
 The key under `Esc` (`²` on AZERTY, `` ` `` on QWERTY; `SUPER + code:49`, changeable in the
-KEYBOARD family) slides a small kitty terminal in from the top: a bar the width of the screen,
-just under the Waybar, about 260 px high (never more than 40 % of the screen), for one or two
-commands. It opens without the start panel (the shell is told with `WILLE_DROPDOWN=1`) and keeps a
+KEYBOARD family) slides a small kitty terminal in from the top: a plate across the screen, just
+under the Waybar (6 px gap, corners cut like every window), about 260 px high (never more than 40 % of
+the screen), for one or two commands. It opens without the start panel (the shell is told with `WILLE_DROPDOWN=1`) and keeps a
 little transparency (92 %) where the normal terminal is solid. **Click anywhere else, or let
 another window take the focus, and the bar slides away**; press the key again and it comes
 back, still running, with everything you typed. It is one window on Hyprland's special workspace
@@ -587,8 +589,43 @@ for the others; their colours are in `wille-colors.conf`, so they follow the dar
 prompt (`wille-prompt.sh`) keeps a short piece of rule after the directory; the right of the line is
 a status in the military style: the date-time group (`191542ZDEC26`, the same as the lock screen and
 the logbook) and, when the last command took a tenth of a second or more, how long it ran
-(`// 1.2s`, `// 2m05s`). A terminal too narrow for it leaves the status out. The
-duration comes from `PS0`, so it is measured by the shell itself.
+(`// 1.2s`, `// 2m05s`). It follows the precedence of the system: ROUTINE is grey; **PRIORITY** (a
+command that ran 10 seconds or more, `WILLE_PRIORITY_SECONDS` in `~/.bashrc.local` changes that) turns
+the status cyan; **FLASH** (the command failed) is a cyan badge with the code, `FLASH 127`, after the
+branch. A terminal too narrow for it leaves the status out. The duration comes from `PS0`, so it is
+measured by the shell itself.
+
+## Doctor
+
+`wille doctor` runs the health check and lists every finding with the repair that goes with it.
+`wille doctor --fix` offers each repair one at a time (`y` applies it); `--fix --yes` applies them all.
+Only safe repairs are offered: starting Waybar, the idle daemon, udiskie, the wallpaper daemon or a
+polkit agent again; restarting the shell; leaving safe mode; forgetting a degraded feature; installing
+the login theme (`wille sddm`); enabling SDDM; setting the graphical boot target; restoring the stored
+keyboard layout; installing a missing package. A finding with no safe repair (a disk to check after an
+unclean shutdown, files missing from the install) is listed as MANUAL with what to do. Every repair
+goes to the logbook (`DOCTOR`), and a last health check shows the result. `scripts/wille-doctor.sh`
+does the work.
+
+## Preflight
+
+`wille preflight` answers "will this configuration start?" without starting it: every script parses
+(`bash -n`, Python compile), `hyprland.lua` is **run** with a stand-in for Hyprland that records the
+binds and the programs started (so a typo or a nil call shows up here, not as a desktop with no
+keybinds), a key bound twice is reported, every Wille script that a bind or the autostart calls must
+exist, the QML files must find their imports and the `qmldir` files their components, and `qmllint`
+must find no syntax error. `--root DIR` checks another configuration (the repository's `config/`);
+`--only lua,qml` runs some of the checks. `wille upgrade` runs it on the new version **before**
+installing it, and keeps the version you have if it fails. `scripts/preflight.py` does the work.
+
+## Session report
+
+When a session starts, Hyprland notes the time (`scripts/wille-session.sh --start`). When you log out,
+restart or shut down from the power menu, the logbook gets one line: how long the session lasted, how
+many updates were waiting (what the last check found), and what the last health check found, for
+example `ended after 3h03m, 12 update(s) waiting, health: 0 alert(s), 1 advisory(ies) (logout)`. It
+is PRIORITY when the health check had an alert. If a session starts and the one before never
+reported an end (a crash, a power cut), that is a PRIORITY line too. Read them with `wille log`.
 
 ## Screens
 
@@ -609,6 +646,8 @@ read by `hyprland.lua`, so they hold after a login and travel with `wille-settin
 | Command | What it does |
 |---|---|
 | `wille health` | checks the desktop now and prints what it found (`--status`: the last check) |
+| `wille doctor [--fix [--yes]]` | the findings with their repairs; `--fix` applies them one at a time (see Doctor) |
+| `wille preflight [--root DIR]` | does this configuration start? a dry run, nothing is started (see Preflight) |
 | `wille update` | says whether a newer Wille exists; installs nothing |
 | `wille upgrade` | updates the whole system (`sudo pacman -Syu`, never the lists alone), then offers the new Wille if there is one, then runs a health check. `--check` only lists what is waiting |
 | `wille report` | a report to attach to a bug (no password, no host name) |

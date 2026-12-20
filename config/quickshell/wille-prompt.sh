@@ -37,11 +37,13 @@ _wille_duration() {
     local started=${_wille_t0-} now elapsed tenths seconds
     _wille_t0=''
     _wille_prompt_duration=''
+    _wille_prompt_seconds=0
     [[ $started =~ ^[0-9]+$ ]] || return 0
     now=${EPOCHREALTIME//[.,]/}
     [[ $now =~ ^[0-9]+$ ]] || return 0
     elapsed=$((now - started))
     ((elapsed >= 0)) || return 0
+    _wille_prompt_seconds=$((elapsed / 1000000))
     if ((elapsed >= 60000000)); then
         seconds=$((elapsed / 1000000))
         printf -v _wille_prompt_duration '%dm%02ds' $((seconds / 60)) $((seconds % 60))
@@ -79,7 +81,7 @@ _wille_prompt() {
         fi
     fi
     _wille_prompt_error=''
-    (( status == 0 )) || _wille_prompt_error="exit $status"
+    (( status == 0 )) || _wille_prompt_error="FLASH $status"
     # Only a short piece of rule is left; the right-hand side of the line is the status:
     # date-time group and the time the last command took, in the military style of the shell.
     rule_width=4
@@ -90,11 +92,18 @@ _wille_prompt() {
     _wille_prompt_rule=${_wille_prompt_rule// /─}
     _wille_duration
     _wille_dtg
+    # The precedence of the system on the status: ROUTINE grey; PRIORITY (a command that ran
+    # WILLE_PRIORITY_SECONDS or more, 10 by default) cyan; FLASH (the command failed) is the
+    # badge on the left, the same as in the welcome panel.
+    _wille_prompt_tone='146;144;141'
+    if (( _wille_prompt_seconds >= ${WILLE_PRIORITY_SECONDS:-10} )); then
+        _wille_prompt_tone='30;200;240'
+    fi
     _wille_prompt_status=$_wille_prompt_dtg
     [[ -z $_wille_prompt_duration ]] || _wille_prompt_status+=" // $_wille_prompt_duration"
     # Keep the bracket pair visible even when there is no Git branch.
     left_width=$((${#path} + rule_width + ${#_wille_prompt_branch} + 6))
-    [[ -z $_wille_prompt_error ]] || (( left_width += ${#_wille_prompt_error} + 1 ))
+    [[ -z $_wille_prompt_error ]] || (( left_width += ${#_wille_prompt_error} + 3 ))
     right_width=${#_wille_prompt_status}
     pad_width=$((width - left_width - right_width - 1))
     if (( pad_width >= 2 )); then
@@ -112,9 +121,9 @@ _wille_prompt() {
     PS1+=' \[\e[38;2;60;64;68m\]${_wille_prompt_rule}'
     PS1+=' \[\e[38;2;30;200;240m\][ \[\e[38;2;146;144;141m\]${_wille_prompt_branch}\[\e[38;2;30;200;240m\] ]'
     if (( status != 0 )); then
-        PS1+=' \[\e[38;2;30;200;240m\]${_wille_prompt_error}'
+        PS1+=' \[\e[38;2;10;10;10;48;2;30;200;240m\] ${_wille_prompt_error} '
     fi
-    PS1+='\[\e[38;2;146;144;141m\]${_wille_prompt_pad}${_wille_prompt_status}'
+    PS1+='\[\e[0m\]\[\e[38;2;${_wille_prompt_tone}m\]${_wille_prompt_pad}${_wille_prompt_status}'
     PS1+='\[\e[0m\]\n\[\e[38;2;30;200;240m\]└\[\e[0m\] '
 
     return "$status"

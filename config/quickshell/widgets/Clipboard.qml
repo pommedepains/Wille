@@ -238,6 +238,10 @@ Scope {
                         event.accepted = true
                     } else if (event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier)) {
                         search.forceActiveFocus(); search.selectAll(); event.accepted = true
+                    } else if (event.key === Qt.Key_P && (event.modifiers & Qt.ControlModifier)) {
+                        // Pin or unpin the highlighted copy; pinned copies stay at the top.
+                        if (root.store.selectedId && !root.store.busy) root.store.send("pin")
+                        event.accepted = true
                     }
                 }
                 ColumnLayout {
@@ -413,6 +417,7 @@ Scope {
                                     Layout.fillWidth: true
                                     FlatButton {
                                         text: root.store.selectedEntry && root.store.selectedEntry.pinned ? "UNPIN" : "PIN"
+                                        Accessible.description: "Ctrl + P"
                                         restingColor: root.store.selectedEntry && root.store.selectedEntry.pinned ? root.actionInk : root.muted
                                         enabled: !!root.store.selectedId && !root.store.busy
                                         onClicked: root.store.send("pin")
