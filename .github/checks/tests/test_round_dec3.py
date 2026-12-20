@@ -202,7 +202,7 @@ class DefaultsTests(Sandbox):
 
     def test_run_in_terminal_uses_the_terminal_and_its_flag(self) -> None:
         out = self.root / "ran"
-        script(self.bin / "alacritty", f'#!/bin/sh\necho "$@" > {out}\n')
+        script(self.bin / "alacritty", f'#!/bin/sh\nprintf "%s\\n" "$*" > {out}\n')
         self.env["WILLE_SETTINGS_SH"] = str(script(self.root / "s.sh", "#!/bin/sh\necho alacritty\n"))
         self.assertEqual(self.ctl("run-in-terminal", "echo", "hi").returncode, 0)
         for _ in range(40):

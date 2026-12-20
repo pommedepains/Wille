@@ -1,6 +1,7 @@
 """First-start keyboard question: AZERTY or QWERTY, asked once and remembered."""
 from __future__ import annotations
 
+import os
 import shutil
 import stat
 import subprocess
@@ -121,7 +122,15 @@ class KeyboardScriptTests(unittest.TestCase):
 
     def test_missing_quickshell_is_not_an_error(self) -> None:
         (self.bin / "qs").unlink()
-        result = self.run_script("--first-run", PATH=f"{self.bin}:/usr/bin:/bin")
+        # A machine that has Quickshell installed (the CI container does) must not leak it into
+        # the test: a PATH of links to every program except qs.
+        tools = self.root / "tools"
+        tools.mkdir()
+        for directory in ("/usr/bin", "/bin"):
+            for name in os.listdir(directory) if os.path.isdir(directory) else []:
+                if name != "qs" and not (tools / name).exists():
+                    (tools / name).symlink_to(os.path.join(directory, name))
+        result = self.run_script("--first-run", PATH=f"{self.bin}:{tools}")
         self.assertEqual(result.returncode, 0)
 
     def vconsole(self, text: str) -> dict[str, str]:

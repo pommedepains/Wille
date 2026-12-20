@@ -343,7 +343,10 @@ write_value() {
     ensure_file || return 1
     dir=$(dirname -- "$settings_file")
     tmp=$(mktemp -- "$dir/.wille.conf.XXXXXX") || return 1
-    awk -v k="$key" -v v="$value" '
+    # The value goes through the environment: awk -v would read backslash sequences in it
+    # (gawk turns "\ " into " " and "\n" into a line break), and the value is the user's own text.
+    WILLE_KEY="$key" WILLE_VALUE="$value" awk '
+        BEGIN { k = ENVIRON["WILLE_KEY"]; v = ENVIRON["WILLE_VALUE"] }
         /^[[:space:]]*#/ { print; next }
         {
             i = index($0, "=")

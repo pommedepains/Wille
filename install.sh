@@ -277,7 +277,10 @@ dry_run_report() {
     printf '%sSystem%s  what you can accept or decline when you install\n' "$C_BOLD" "$C_RESET"
     echo "  - services: NetworkManager, pipewire"
     echo "  - SDDM as the only login screen, starting Hyprland (sudo)"
-    if detect_firewall; then echo "  - KDE Connect ports in the $FIREWALL_KIND firewall"; fi
+    # No sudo here, so which firewall is active cannot be asked: say it is looked at when installing.
+    if command -v ufw >/dev/null 2>&1 || command -v firewall-cmd >/dev/null 2>&1; then
+        echo "  - KDE Connect ports in the firewall, if one is active (asked when you install)"
+    fi
     local tool
     if tool=$(detect_snapshot_tool); then
         echo "  - a snapshot first, with $tool"

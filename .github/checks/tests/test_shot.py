@@ -1,7 +1,9 @@
 """scripts/wille-shot.sh: a screenshot you can copy, save or open afterwards."""
 from __future__ import annotations
 
+import os
 import shutil
+import sys
 import subprocess
 import tempfile
 import time
@@ -41,7 +43,8 @@ class ShotTests(unittest.TestCase):
         path.chmod(0o755)
 
     def run_shot(self, *args: str) -> subprocess.CompletedProcess[str]:
-        env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root),
+        # The Python that runs the tests comes first: it is the one that has Pillow (CI sets it up).
+        env = {"PATH": f"{self.bin}:{os.path.dirname(sys.executable)}:/usr/bin:/bin", "HOME": str(self.root),
                "WILLE_SHOT_DIR": str(self.saved), "WILLE_SHOT_TMP": str(self.waiting), **self.extra_env}
         return subprocess.run([str(SHOT), *args], env=env, text=True, capture_output=True, timeout=30)
 
