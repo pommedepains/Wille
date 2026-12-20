@@ -1,0 +1,4 @@
+[codespell]
+# validate.sh spells French words and fragments with brackets on purpose, to search for them.
+skip = .git,.github/checks/validate.sh,*.png,*.jpg,*.svg,*.ttf,*.otf,*.woff,*.woff2,*.webp,*.zip,*.gif,*.ico
+ignore-words-list = wille,nd,ba
