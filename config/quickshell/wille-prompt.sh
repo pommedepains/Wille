@@ -61,6 +61,7 @@ _wille_prompt() {
     # Byte lengths leave conservative spacing for non-ASCII directory names.
     local LC_ALL=C
     if [[ -n ${HOME-} ]]; then
+        # shellcheck disable=SC2088  # the tilde is meant literally: it is what the prompt shows
         case "$path" in
             "$HOME") path='~' ;;
             "$HOME/"*) path="~/${path#"$HOME/"}" ;;
