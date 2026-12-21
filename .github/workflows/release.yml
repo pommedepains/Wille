@@ -33,8 +33,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APPLY: ${{ inputs.apply }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [[ "$APPLY" == "true" ]]; then
             tools/make-releases.sh --apply
           else

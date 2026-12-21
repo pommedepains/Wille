@@ -2,10 +2,10 @@
 # Turn the milestones of CHANGELOG.md into Git tags and GitHub releases.
 #
 #   tools/make-releases.sh           show what would be done
-#   tools/make-releases.sh --apply   tag, push the tags and create the releases (needs gh, signed in)
+#   tools/make-releases.sh --apply   create the tags and the releases (needs gh, signed in)
 #
-# Each "## vX.Y.Z — date" section gives the text of a release; the line "Commit `abc1234`." under it
-# says what the tag points at. A tag or a release that already exists is left alone, so it can be
+# Needs only the GitHub API (gh), no git push of tags. Each "## vX.Y.Z — date" section gives the text of a release; the line "Commit `abc1234`." under it
+# says what the tag points at. A release that already exists is left alone, so it can be
 # run again. The newest version is the one marked Latest.
 #
 # Without gh on your machine: the "Release" workflow (Actions tab, Run workflow) does the same
@@ -36,13 +36,17 @@ for version in "${versions[@]}"; do
         printf '%s -> %s%s\n' "$version" "$(git log -1 --format='%h %s' "$commit")" "$([[ $flag == --latest ]] && echo '  (latest)')"
         continue
     fi
-    if ! git rev-parse --verify --quiet "refs/tags/$version" >/dev/null; then
-        git tag -a "$version" "$commit" -m "Wille $version"
-    fi
-    git push origin "refs/tags/$version"
     if gh release view "$version" >/dev/null 2>&1; then
         echo "$version: release already exists"
-    else
-        gh release create "$version" --verify-tag --title "Wille $version" --notes "$notes" "$flag"
+        continue
     fi
+    # The tag is created by GitHub together with the release, on the commit given: no `git push` of a
+    # tag, which GitHub refuses from a workflow when the history holds workflow files ("without
+    # `workflows` permission"). A tag that already exists is used as it is.
+    if git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null 2>&1; then
+        where=(--verify-tag)
+    else
+        where=(--target "$(git rev-parse "$commit^{commit}")")
+    fi
+    gh release create "$version" "${where[@]}" --title "Wille $version" --notes "$notes" "$flag"
 done
