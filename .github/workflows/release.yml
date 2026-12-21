@@ -1,0 +1,42 @@
+name: Release
+
+# Run by hand: Actions tab, "Release", "Run workflow". It turns every milestone of CHANGELOG.md into a
+# Git tag and a GitHub release (tools/make-releases.sh), with the token GitHub gives to the run.
+# A tag or a release that exists already is left alone, so running it twice does no harm.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Create the tags and the releases (off: only list what would be done)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out every commit and tag
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: Tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [[ "$APPLY" == "true" ]]; then
+            tools/make-releases.sh --apply
+          else
+            tools/make-releases.sh
+          fi

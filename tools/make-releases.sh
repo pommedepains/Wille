@@ -7,6 +7,9 @@
 # Each "## vX.Y.Z — date" section gives the text of a release; the line "Commit `abc1234`." under it
 # says what the tag points at. A tag or a release that already exists is left alone, so it can be
 # run again. The newest version is the one marked Latest.
+#
+# Without gh on your machine: the "Release" workflow (Actions tab, Run workflow) does the same
+# with GitHub's own token.
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)

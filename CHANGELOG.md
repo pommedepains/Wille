@@ -2,7 +2,8 @@
 
 Wille is a Hyprland / Quickshell / Waybar desktop for Arch Linux: futuristic, military, efficient,
 angular. The versions below mark the milestones of its history; `tools/make-releases.sh` turns each
-one into a Git tag and a GitHub release (the text of a release is its section here).
+one into a Git tag and a GitHub release (the text of a release is its section here), or run the
+"Release" workflow from the Actions tab.
 
 ## v0.6.0 — 2026-12-20
 
