@@ -1,8 +1,11 @@
 name: Release
 
 # Run by hand: Actions tab, "Release", "Run workflow". It turns every milestone of CHANGELOG.md into a
-# Git tag and a GitHub release (tools/make-releases.sh), with the token GitHub gives to the run.
-# A tag or a release that exists already is left alone, so running it twice does no harm.
+# Git tag and a GitHub release (tools/make-releases.sh).
+# The token GitHub gives to a run cannot create a tag on a history that holds workflow files (HTTP 403,
+# "Resource not accessible by integration"). So the run uses the secret RELEASE_TOKEN when there is one:
+# a fine-grained token on this repository with Contents and Workflows set to read and write.
+# A release that exists already is left alone, so running it twice does no harm.
 on:
   workflow_dispatch:
     inputs:
@@ -30,7 +33,7 @@ jobs:
 
       - name: Tag and release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           APPLY: ${{ inputs.apply }}
         run: |
           if [[ "$APPLY" == "true" ]]; then
