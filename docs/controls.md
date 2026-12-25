@@ -701,7 +701,9 @@ checks that every key bound in `hyprland.lua` is on it.
 `~/wille-settings-<date>.tar.gz`): the settings file, the keyboard layout and the screen layout.
 `--import FILE` puts it back, after keeping the present settings as `pre-restore-*.conf`. An
 archive may hold only those three files under their own names; anything else, or a path that
-climbs out, is refused.
+climbs out, is refused, and so is a link. A setting whose value is not an allowed one is left
+out (the default applies), and a program (browser, file manager, terminal) takes plain words only:
+no `;`, `|`, `&`, `$`, quote or redirection, because Hyprland runs it through a shell.
 
 ## Command suggestions in the terminal
 

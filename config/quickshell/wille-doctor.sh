@@ -78,19 +78,19 @@ fix_for() {
             fi ;;
         "MISSING PROGRAM "*)
             name=${item#MISSING PROGRAM }
-            if stored=$(package_of "$name") && [[ -n "$stored" ]]; then
+            if stored=$(package_of "$name") && [[ "$stored" =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ ]]; then
                 fix_text="install ${stored} (asks for your password)"
-                fix_cmd=(sudo pacman -S --needed --noconfirm "$stored")
+                fix_cmd=(sudo pacman -S --needed --noconfirm -- "$stored")
             else
                 fix_text="install the package that brings ${name}"
             fi ;;
         "OPTIONAL PROGRAMS MISSING "*)
             for word in ${item#OPTIONAL PROGRAMS MISSING }; do
-                [[ "$word" =~ ^\(([a-z0-9@._+-]+)\),?$ ]] && packages+=("${BASH_REMATCH[1]}")
+                [[ "$word" =~ ^\(([a-z0-9@_+][a-z0-9@._+-]*)\),?$ ]] && packages+=("${BASH_REMATCH[1]}")
             done
             if (( ${#packages[@]} > 0 )); then
                 fix_text="install ${packages[*]} (asks for your password)"
-                fix_cmd=(sudo pacman -S --needed --noconfirm "${packages[@]}")
+                fix_cmd=(sudo pacman -S --needed --noconfirm -- "${packages[@]}")
             fi ;;
         "UNCLEAN SHUTDOWN "*)           fix_text="unmount that partition and run fsck.fat -a on it: not done for you, a mounted disk must not be checked" ;;
         "LOCK ASSETS MISSING"|"LOCK PAM SERVICE MISSING") fix_text="install Wille again (wille upgrade): files of the lock are missing" ;;

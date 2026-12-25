@@ -300,8 +300,18 @@ hl.window_rule({
 })
 
 -- Applications.
-local browser = wille_conf("browser") or "vivaldi"
-local fileManager = wille_conf("file-manager") or "dolphin"
+-- A program chosen in the settings is run through a shell by Hyprland, and wille.conf can come from
+-- an imported archive: only plain words (letters, digits and . _ / + = : @ - and spaces) are run, so no
+-- ; | & $ ` quote or redirection ever reaches the shell. Anything else keeps the default.
+local function safe_command(value, default)
+    if value and value:match("^[%w%._/+ =:@-]+$") then
+        return value
+    end
+    return default
+end
+
+local browser = safe_command(wille_conf("browser"), "vivaldi")
+local fileManager = safe_command(wille_conf("file-manager"), "dolphin")
 -- MALLOC_ARENA_MAX=2: glibc otherwise gives each thread its own memory arena, which
 -- keeps a multi-threaded Qt program holding on to freed memory; two arenas use less RAM.
 local quickshell_command = "env MALLOC_ARENA_MAX=2 "
@@ -371,7 +381,7 @@ end
 
 -- Another terminal chosen in the settings (APPS, or `wille defaults terminal`) replaces kitty here.
 local chosen_terminal = wille_conf("terminal")
-if chosen_terminal and chosen_terminal ~= "kitty" and chosen_terminal:match("^[%w%._/+ -]+$") then
+if chosen_terminal and chosen_terminal ~= "kitty" and safe_command(chosen_terminal, nil) then
     kitty_command = chosen_terminal
 end
 

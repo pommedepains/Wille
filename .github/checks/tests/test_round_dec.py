@@ -227,6 +227,42 @@ class ExportImportTests(Sandbox):
         subprocess.run(["tar", "-czf", str(archive), "-C", str(work), "--transform", "s|^|../|", "-P", "wille.conf"], check=True)
         self.assertNotEqual(self.run_settings("--import", str(archive)).returncode, 0)
 
+    def test_a_link_inside_an_archive_is_refused(self) -> None:
+        work = self.root / "linked"
+        work.mkdir()
+        secret = self.root / "secret.txt"
+        secret.write_text("dock-edge = left\n")
+        (work / "wille.conf").symlink_to(secret)
+        archive = self.root / "linked.tar.gz"
+        subprocess.run(["tar", "-czf", str(archive), "-C", str(work), "wille.conf"], check=True)
+        result = self.run_settings("--import", str(archive))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("not a plain file", result.stderr)
+        self.assertNotEqual(self.run_settings("--get", "dock-edge").stdout.strip(), "left")
+
+    def test_an_imported_program_with_shell_syntax_is_left_out_but_the_rest_is_kept(self) -> None:
+        work = self.root / "shellish"
+        work.mkdir()
+        (work / "wille.conf").write_text(
+            "browser = firefox; touch /tmp/pwned\nfile-manager = $(id)\nterminal = foot\ndock-edge = left\n")
+        archive = self.root / "shellish.tar.gz"
+        subprocess.run(["tar", "-czf", str(archive), "-C", str(work), "wille.conf"], check=True)
+        result = self.run_settings("--import", str(archive))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("left out 2 setting", result.stderr)
+        stored = (self.config / "wille/wille.conf").read_text()
+        self.assertNotIn("touch", stored)
+        self.assertNotIn("$(id)", stored)
+        self.assertIn("terminal = foot", stored)
+        self.assertEqual(self.run_settings("--get", "dock-edge").stdout.strip(), "left")
+
+    def test_a_program_setting_takes_plain_words_only(self) -> None:
+        for good in ("firefox", "firefox --private-window", "flatpak run org.mozilla.firefox",
+                     "/usr/bin/flatpak run --branch=stable --command=firefox org.mozilla.firefox @@u"):
+            self.assertEqual(self.run_settings("--set", "browser", good).returncode, 0, good)
+        for bad in ("x; id", "x | y", "x && y", "$(id)", "`id`", "x > f", "x 'y'", 'x "y"'):
+            self.assertNotEqual(self.run_settings("--set", "browser", bad).returncode, 0, bad)
+
     def test_what_is_not_an_archive_is_refused(self) -> None:
         junk = self.root / "junk.tar.gz"
         junk.write_text("not an archive")

@@ -181,8 +181,8 @@ class NativeIntegrationTests(unittest.TestCase):
     def test_hyprland_reads_programs_from_the_settings_file(self) -> None:
         lua = (REPO / "config/hypr/hyprland.lua").read_text(encoding="utf-8")
         self.assertIn('config_home .. "/wille/wille.conf"', lua)
-        self.assertIn('local browser = wille_conf("browser") or "vivaldi"', lua)
-        self.assertIn('local fileManager = wille_conf("file-manager") or "dolphin"', lua)
+        self.assertIn('safe_command(wille_conf("browser"), "vivaldi")', lua)
+        self.assertIn('safe_command(wille_conf("file-manager"), "dolphin")', lua)
 
     def test_menus_do_not_dim_the_screen_behind_them(self) -> None:
         for name, close in (("Menu", "root.closeMenu()"), ("ControlCenter", "root.close()"),

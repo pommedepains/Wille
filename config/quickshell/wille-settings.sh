@@ -164,8 +164,9 @@ allowed_value() {
     local key="$1" value="$2" item
     local -a parts items
     if is_free "$key"; then
-        # One line, something in it, nothing that is not printable.
-        [[ -n "$value" && "$value" != *[[:cntrl:]]* ]]
+        # A program with its options: plain words only (letters, digits and . _ / + = : @ - and spaces).
+        # Hyprland runs it through a shell, so no ; | & $ ` quote or redirection is accepted.
+        [[ "$value" =~ ^[A-Za-z0-9._/+=:@\ -]+$ ]]
         return
     fi
     [[ -n "${SCHEMA_REST[$key]+x}" ]] || return 1
@@ -504,6 +505,33 @@ cmd_backups() {
 }
 
 # --restore [FILE|latest]: put a backup back. The present file is saved first.
+# Copy a settings file, leaving out any "key = value" line whose key is known but whose value is
+# not an allowed one. A backup or an imported archive can come from someone else, and some values
+# end up in a command line: a refused line is simply not restored, and the default applies.
+sanitized_copy() {
+    local src="$1" dest="$2" line name value dropped=0
+    : >"$dest" || return 1
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" != *=* || "$line" =~ ^[[:space:]]*# ]]; then
+            printf '%s\n' "$line" >>"$dest"
+            continue
+        fi
+        name=${line%%=*}
+        value=${line#*=}
+        name=${name#"${name%%[![:space:]]*}"}
+        name=${name%"${name##*[![:space:]]}"}
+        value=${value#"${value%%[![:space:]]*}"}
+        value=${value%"${value##*[![:space:]]}"}
+        if known_key "$name" && ! is_app "$name" && ! allowed_value "$name" "$value"; then
+            dropped=$((dropped + 1))
+            continue
+        fi
+        printf '%s\n' "$line" >>"$dest"
+    done <"$src"
+    (( dropped == 0 )) || printf 'left out %d setting(s) with a value that is not allowed\n' "$dropped" >&2
+    return 0
+}
+
 cmd_restore() {
     local src="${1:-latest}" dir tmp
     dir=$(backup_dir)
@@ -524,7 +552,7 @@ cmd_restore() {
     fi
     mkdir -p -- "$(dirname -- "$settings_file")" || return 1
     tmp=$(mktemp -- "$(dirname -- "$settings_file")/.wille.conf.XXXXXX") || return 1
-    cp -- "$src" "$tmp" || { rm -f -- "$tmp"; return 1; }
+    sanitized_copy "$src" "$tmp" || { rm -f -- "$tmp"; return 1; }
     chmod 600 "$tmp" 2>/dev/null
     mv -f -- "$tmp" "$settings_file" || return 1
     load_conf
@@ -590,6 +618,12 @@ cmd_import() {
     work=$(mktemp -d) || return 1
     tar -xzf "$src" -C "$work" --no-same-owner --no-same-permissions 2>/dev/null \
         || { rm -rf -- "$work"; printf 'could not open %s\n' "$src" >&2; return 1; }
+    # Only plain files: a link inside the archive could point at any file of the account.
+    if find "$work" -mindepth 1 ! -type f | grep -q .; then
+        rm -rf -- "$work"
+        printf 'refused: %s holds something that is not a plain file\n' "$src" >&2
+        return 1
+    fi
     if [[ -f "$work/wille.conf" ]]; then
         cmd_restore "$work/wille.conf" >/dev/null || { rm -rf -- "$work"; return 1; }
     fi

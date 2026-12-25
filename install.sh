@@ -20,7 +20,9 @@ fi
 readonly LOCAL_SOURCE
 readonly REPO_URL="${WILLE_REPO_URL:-https://github.com/pommedepains/Wille.git}"
 readonly REPO_BRANCH="${WILLE_BRANCH:-main}"
-readonly CLONE_DIR="${TMPDIR:-/tmp}/Wille-install-$$"
+# A name nobody can guess, created private (mode 700) by clone_repo: a predictable name in a shared
+# /tmp would let another account plant files in the copy that is about to be installed.
+readonly CLONE_DIR="${TMPDIR:-/tmp}/Wille-install-$$-${RANDOM}${RANDOM}${RANDOM}"
 readonly MIN_HYPRLAND_VERSION="0.55.2"
 BACKUP_DIR="$HOME/.config-backup-$(date +%Y%m%d-%H%M%S)"
 readonly BACKUP_DIR
@@ -378,12 +380,13 @@ install_base() {
 clone_repo() {
     if [[ -n "$LOCAL_SOURCE" ]]; then
         log "Using the local checkout at $LOCAL_SOURCE…"
-        mkdir -p -- "$CLONE_DIR"
+        mkdir -m 700 -- "$CLONE_DIR" || fatal "Could not create a private work folder at $CLONE_DIR."
         tar -C "$LOCAL_SOURCE" --exclude=./.git -cf - . | tar -C "$CLONE_DIR" -xf - \
             || fatal "Could not copy the local checkout."
         return 0
     fi
     log "Cloning Wille ($REPO_BRANCH)…"
+    mkdir -m 700 -- "$CLONE_DIR" || fatal "Could not create a private work folder at $CLONE_DIR."
     # Never stop to ask for a password on the terminal: a wrong or private URL
     # should fail with advice, not with a prompt that cannot succeed.
     if ! GIT_TERMINAL_PROMPT=0 git clone --depth=1 --branch "$REPO_BRANCH" "$REPO_URL" "$CLONE_DIR"; then
