@@ -40,3 +40,4 @@ pw-play | pipewire | optional
 checkupdates | pacman-contrib | optional
 tesseract | tesseract | optional
 wf-recorder | wf-recorder | optional
+espeak-ng | espeak-ng | optional

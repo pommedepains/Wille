@@ -96,6 +96,27 @@ ShellRoot {
         panel: Component { QuickNotes {} }
     }
 
+    // The assistant (SUPER + A): a small window that stays open until it is closed. It does its work
+    // through scripts/assistant_ctl.py; the wrapper stays loaded so the IPC and the wake word
+    // always have something to talk to.
+    LazyPanel {
+        id: assistant
+        mode: root.panelMode
+        preloadDelay: 7000
+        panel: Component { Assistant {} }
+        IpcHandler {
+            target: "assistant"
+            function toggle(): void { assistant.call("toggle") }
+            function show(): void   { assistant.call("show") }
+            function hide(): void   { if (assistant.built) assistant.call("hide") }
+            function listen(): void { assistant.call("listen") }
+            function say(text: string): void {
+                assistant.call("show")
+                if (assistant.item) assistant.item.say(text)
+            }
+        }
+    }
+
     // Visual clipboard history, separate from the Control Center and notes. Always loaded:
     // its store records what you copy from the moment the shell starts, so it cannot wait
     // for the first time you open it.

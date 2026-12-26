@@ -71,6 +71,7 @@ wl-clipboard
 tesseract
 tesseract-data-eng
 tesseract-data-fra
+espeak-ng
 
 # ─── Auto-mount removable media ────────────────────────
 udiskie

@@ -88,18 +88,26 @@ bind-clipboard|KEYBOARD|Clipboard history|Opens the clipboard panel|SUPER + C|@b
 bind-minimize|KEYBOARD|Minimize window|Puts the active window in the taskbar|SUPER + H|@bind|now
 bind-restore|KEYBOARD|Restore window|Brings back the last minimized window|SUPER + SHIFT + H|@bind|now
 bind-taskbar|KEYBOARD|Show taskbar|Opens or closes the taskbar by hand|SUPER + CTRL + H|@bind|now
+bind-assistant|KEYBOARD|Assistant|Opens or closes the assistant window|SUPER + A|@bind|now
+bind-assistant-listen|KEYBOARD|Assistant: talk|Opens the assistant and listens|SUPER + SHIFT + A|@bind|now
 sounds|DEVICES|Interface sounds|Short tones for PRIORITY and FLASH alerts|on|on:ON,off:OFF|now
 bt-reconnect|DEVICES|Reconnect devices|Connects the paired devices you used last when the session starts and when Bluetooth is switched on|on|on:ON,off:OFF|now
 idle-lock|LOCK|Lock after idle|Time without keyboard or mouse before the session locks; the screen turns off 30 seconds later|5|1:1 MINUTE,2:2 MINUTES,5:5 MINUTES,10:10 MINUTES,15:15 MINUTES,30:30 MINUTES,60:1 HOUR,0:NEVER|now
 lock-attempts|LOCK|Wrong passwords before lockout|Counted on the lock screen|5|3,5,10,0:NEVER|lock
 lock-seconds|LOCK|First lockout|Doubles after each further failure, up to five minutes|30|15,30,60,120|lock
+ai-backend|ASSISTANT|Assistant|OFF keeps it away. LOCAL talks to a model on this computer (Ollama and the like); API to a service over the internet, with a key kept in a private file (wille ai key). Open it with SUPER + A|off|off:OFF,local:LOCAL,api:API|now
+ai-actions|ASSISTANT|Actions|ASK FIRST lets it propose changes (volume, brightness, a setting, an application, a screenshot, lock) that run only when you confirm; NONE makes it a chat only|ask|ask:ASK FIRST,off:NONE|now
+ai-voice|ASSISTANT|Spoken answers|Reads the answers aloud with the voice that is installed (espeak-ng, or piper with a voice in ~/.local/share/wille/voices)|off|off:OFF,on:ON|now
+ai-mic|ASSISTANT|Voice input|KEY: the microphone button and SUPER + SHIFT + A. WAKE WORD: it also listens all the time, on this computer only, for "Wille ..." (needs whisper.cpp and a model, see docs/controls.md); nothing is kept or sent before the wake word|off|off:OFF,key:KEY,wake:WAKE WORD|now
 EOF
 
-# Programs: any command line is allowed. key|default|note
+# Programs and free values (a model name, a URL): plain words only. key|default|note
 read -r -d '' FREE_TEXT <<'EOF' || true
 browser|vivaldi|Started by SUPER + B
 file-manager|dolphin|Started by SUPER + E
 terminal|kitty|Started by SUPER + T
+ai-model|auto|Model the assistant asks (auto: llama3.2 for LOCAL, claude-sonnet-5-5 for API)
+ai-endpoint|auto|Full URL of the model server (auto: Ollama on this computer for LOCAL, the Anthropic API for API)
 EOF
 
 schema() { printf '%s\n' "$SCHEMA_TEXT"; }
@@ -210,6 +218,9 @@ tell_dock() {
             ;;
         bar-*)
             [[ -x "$script_dir/scripts/wille-title.sh" ]] && "$script_dir/scripts/wille-title.sh" --refresh >/dev/null 2>&1
+            ;;
+        ai-backend|ai-mic)
+            [[ -f "$script_dir/scripts/assistant_ctl.py" ]] && python3 -S "$script_dir/scripts/assistant_ctl.py" wake-apply >/dev/null 2>&1
             ;;
         night-*)
             [[ -x "$script_dir/scripts/wille-night.sh" ]] && "$script_dir/scripts/wille-night.sh" --tick >/dev/null 2>&1
@@ -435,7 +446,7 @@ cmd_reset() {
 # Tell every program that reads a setting to read it again.
 apply_everything() {
     local prefix
-    for prefix in dock- idle- bar- bind- cursor color-scheme night-; do
+    for prefix in dock- idle- bar- bind- cursor color-scheme night- ai-mic; do
         tell_dock "$prefix"
     done
 }

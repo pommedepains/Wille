@@ -627,6 +627,47 @@ example `ended after 3h03m, 12 update(s) waiting, health: 0 alert(s), 1 advisory
 is PRIORITY when the health check had an alert. If a session starts and the one before never
 reported an end (a crash, a power cut), that is a PRIORITY line too. Read them with `wille log`.
 
+## Assistant
+
+`SUPER + A` opens a small window in the corner of the screen, in the style of the start menu. It stays
+open, over the windows, until you close it (the X in its corner, or `SUPER + A` again). **Esc does not
+close it**: it refuses a waiting action, or empties the input. It is off until you choose a backend in
+the settings, **ASSISTANT**:
+
+- **LOCAL**: a model on this computer, through an OpenAI-style server such as Ollama
+  (`http://127.0.0.1:11434/v1/chat/completions`, model `llama3.2` unless you choose another). Nothing
+  leaves the computer.
+- **API**: a service over the internet. The default is the Anthropic API (model `claude-sonnet-5-5`); any
+  OpenAI-style service works by giving its URL. The key is set with `wille ai key` and kept in
+  `~/.config/wille/ai-key` (mode 600), never in `wille.conf`, so an export does not carry it. It is sent
+  only over HTTPS (or to this computer or a private address), and a redirect is never followed.
+
+`wille ai use local|api|off` chooses the backend, `wille ai model NAME` the model (`auto`: the default of
+the backend). The server address is the setting `ai-endpoint` (`wille settings --set ai-endpoint URL`): a URL
+ending in `/messages` speaks the Anthropic API, anything else is an OpenAI-style `chat/completions` server.
+The same assistant answers in a terminal: `wille ai ask "why does my wifi drop?"`, and
+`journalctl -b -p err | wille ai ask "explain"` adds the piped text as context.
+
+**Actions.** It can read and change a short, fixed list of things, each a program with checked
+arguments: the volume and mute, the screen brightness, the music player, a screenshot, an
+installed application, the lock, suspend, and the desktop settings (except the assistant's own, the
+programs, the shortcuts, the default applications and the keyboard layout). Anything that changes
+something waits: the window shows `RUN // ...` and you press Enter (or CONFIRM), or Esc. There is no way
+to run any other command. **Actions: NONE** makes it a chat only.
+
+**Voice.** *Spoken answers* reads the replies aloud with `espeak-ng` (small, installed with Wille), or with
+`piper` if it is installed and a voice (`*.onnx`, with its `.json`) is in `~/.local/share/wille/voices`
+(`piper-tts` from the AUR; a voice weighs about 60 MB and speaks faster than real time on the processor).
+*Voice input* needs `whisper.cpp` (`whisper-cli`, AUR) and a model such as `ggml-base.bin` in the same
+folder. **KEY**: the MIC button and `SUPER + SHIFT + A` record until you stop talking, then send the text.
+**WAKE WORD**: a small program also listens all the time for "Wille ..." (it opens the window, sends what
+follows, or listens for the next sentence). It runs on this computer only, keeps nothing, and sends
+nothing before the wake word; it does use some processor each time someone speaks, and a word that sounds like
+"Wille" can wake it by mistake, so leave it on KEY if that bothers you.
+
+The conversation (without the key) is kept in `~/.local/state/wille/assistant/history.json` (mode 600),
+the **CLEAR** button forgets it. `wille ai status` says what is missing.
+
 ## Screens
 
 Control Center, bottom slot, **Screens**: for each monitor three lines, Resolution, Scale and

@@ -21,6 +21,7 @@
 #   wille sddm                   install the login theme that goes with this Wille (asks for sudo)
 #   wille snapshot [--home]      a read-only btrfs snapshot of the system now (--home: of /home)
 #   wille snapshots              the snapshots, and how to go back to one
+#   wille ai [ask TEXT | key | use local|api|off | model NAME | status | clear]   the assistant (SUPER + A)
 #   wille version                the installed version
 #
 # Environment (tests): WILLE_REPO_URL=url, WILLE_CLONE_DIR=dir, WILLE_FINDMNT, WILLE_BTRFS,
@@ -30,9 +31,9 @@ set -u
 here=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd -P) || exit 1
 repo_url="${WILLE_REPO_URL:-https://github.com/pommedepains/Wille.git}"
 
-COMMANDS="health doctor preflight update upgrade report log settings export import night shortcuts screens restart defaults safe sddm snapshot snapshots version help"
+COMMANDS="ai health doctor preflight update upgrade report log settings export import night shortcuts screens restart defaults safe sddm snapshot snapshots version help"
 
-usage() { sed -n '2,27p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 say() { printf '%s\n' "$*"; }
 step() { printf '\n== %s ==\n' "$*"; }
@@ -239,7 +240,31 @@ cmd_log() {
     esac
 }
 
+# The assistant: the window is SUPER + A; here the same assistant from a terminal.
+#   wille ai ask "why does my wifi drop?"          a question (text piped in is added as context)
+#   journalctl -b -p err | wille ai ask "explain"
+cmd_ai() {
+    local tool="$here/scripts/assistant_ctl.py" sub="${1:-status}" key
+    [[ $# -gt 0 ]] && shift
+    case "$sub" in
+        ask)    [[ $# -gt 0 ]] || { say 'usage: wille ai ask "your question"'; return 2; }
+                python3 -S "$tool" ask --plain -- "$*" ;;
+        key)    read -r -s -p "API key (not shown): " key; echo
+                printf '%s\n' "$key" | python3 -S "$tool" set-key ;;
+        use)    case "${1:-}" in
+                    local|api|off) "$here/wille-settings.sh" --set ai-backend "$1" ;;
+                    *) say "usage: wille ai use local|api|off"; return 2 ;;
+                esac ;;
+        model)  [[ $# -eq 1 ]] || { say "usage: wille ai model NAME  (auto: the default of the backend)"; return 2; }
+                "$here/wille-settings.sh" --set ai-model "$1" ;;
+        status) python3 -S "$tool" status ;;
+        clear)  python3 -S "$tool" clear ;;
+        *)      say "usage: wille ai [ask TEXT | key | use local|api|off | model NAME | status | clear]"; return 2 ;;
+    esac
+}
+
 case "${1:-help}" in
+    ai)       shift; cmd_ai "$@" ;;
     health)   shift; cmd_health "$@" ;;
     doctor)   shift; "$here/wille-doctor.sh" "$@" ;;
     preflight) shift; python3 -S "$here/scripts/preflight.py" "$@" ;;

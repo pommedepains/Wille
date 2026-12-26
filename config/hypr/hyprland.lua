@@ -332,6 +332,8 @@ hl.on("hyprland.start", function()
         .. quickshell_script("wille-settings.sh") .. " --exec " .. quickshell_command .. " --no-duplicate")
     -- The session report (wille-session.sh): the start is noted here, the end by the power menu.
     hl.exec_cmd(quickshell_script("scripts/wille-session.sh") .. " --start")
+    -- The assistant's wake word listener, only when the settings ask for it (ai-backend and ai-mic).
+    hl.exec_cmd("python3 -S " .. shell_quote(quickshell_dir .. "/scripts/assistant_ctl.py") .. " wake-apply")
     hl.exec_cmd(quickshell_script("scripts/wille-cursor.sh") .. " --apply")
     hl.exec_cmd(quickshell_script("scripts/wille-appearance.sh") .. " --apply")
     -- The keyboard question comes first, so a password at the lock is typed on the
@@ -369,6 +371,8 @@ hl.bind(shortcut("notes", "SUPER + N"), exec("qs ipc --path " .. shell_quote(qui
     .. " call willeShell toggleNotes"))
 hl.bind(shortcut("clipboard", "SUPER + C"), exec("qs ipc --path " .. shell_quote(quickshell_dir .. "/shell.qml")
     .. " call willeShell toggleClipboard"))
+hl.bind(shortcut("assistant", "SUPER + A"), exec("qs ipc call assistant toggle"))
+hl.bind(shortcut("assistant-listen", "SUPER + SHIFT + A"), exec("qs ipc call assistant listen"))
 hl.bind(shortcut("lock", "SUPER + L"), exec(quickshell_script("lock.sh")), { release = true })
 hl.bind("SUPER + Return", exec("qs ipc call willeShell togglePlayer"))
 hl.bind("SUPER + SHIFT + Return", exec("qs ipc call willeShell toggleFront"))

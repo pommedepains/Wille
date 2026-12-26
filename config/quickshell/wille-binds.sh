@@ -24,6 +24,8 @@ files|SUPER + E|File manager
 settings|SUPER + I|Settings
 shortcuts|SUPER + F1|This sheet
 notes|SUPER + N|Quick notes
+assistant|SUPER + A|Assistant window
+assistant-listen|SUPER + SHIFT + A|Assistant: talk to it
 clipboard|SUPER + C|Clipboard history
 |SUPER + Return|Music player
 |SUPER + SHIFT + Return|Player: front or back
