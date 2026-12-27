@@ -8,7 +8,8 @@
 # The text uses the precedence of the rest of the desktop: PRIORITY for an advisory (cyan),
 # FLASH for an alert (orange).
 # Output is one Waybar JSON object. The inputs can be redirected for tests:
-#   WILLE_ALERT_POWER_DIR, WILLE_ALERT_SYSTEMCTL, WILLE_ALERT_DF,
+#   WILLE_ALERT_POWER_DIR, WILLE_ALERT_SYSTEMCTL, WILLE_ALERT_DF, WILLE_ALERT_IGNORE_FILE,
+#   WILLE_ALERT_TPM_DEVICE,
 #   WILLE_HEALTH_FILE, WILLE_BOOT_ID_FILE, WILLE_ALERT_UPDATES_FILE,
 #   WILLE_ALERT_UPDATES_CMD (the command that counts them; empty turns the refresh off)
 set -u
@@ -20,11 +21,35 @@ df_bin=${WILLE_ALERT_DF:-df}
 alerts=()
 advisories=()
 
-# Failed units, system and user.
+# Failed units, system and user. Two things are not worth a FLASH:
+#  - a unit named in ~/.config/wille/ignored-units (one name or pattern per line, # for notes),
+#    for what is known to fail and does not matter on this computer;
+#  - the TPM measurement units of systemd (systemd-pcr*, systemd-tpm2-*) on a computer that has
+#    no usable TPM (no /dev/tpmrm0): they cannot work there, and failing is all they do.
+ignore_file=${WILLE_ALERT_IGNORE_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/wille/ignored-units}
+tpm_device=${WILLE_ALERT_TPM_DEVICE:-/dev/tpmrm0}
+
+unit_is_ignored() {
+    local unit=$1 pattern
+    if [[ ! -e $tpm_device ]]; then
+        case $unit in systemd-pcr*.service|systemd-tpm2-*.service) return 0 ;; esac
+    fi
+    [[ -r $ignore_file ]] || return 1
+    while IFS= read -r pattern || [[ -n $pattern ]]; do
+        pattern=${pattern%%#*}
+        pattern=${pattern//[[:space:]]/}
+        # shellcheck disable=SC2053
+        [[ -n $pattern && $unit == $pattern ]] && return 0
+    done <"$ignore_file"
+    return 1
+}
+
 for scope in "" "--user"; do
     # shellcheck disable=SC2086
     while read -r unit _; do
-        [[ -n $unit ]] && alerts+=("FAILED UNIT ${unit}")
+        [[ -n $unit ]] || continue
+        unit_is_ignored "$unit" && continue
+        alerts+=("FAILED UNIT ${unit}")
     done < <("$systemctl_bin" $scope --failed --no-legend --plain 2>/dev/null)
 done
 

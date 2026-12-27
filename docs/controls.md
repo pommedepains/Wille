@@ -317,6 +317,15 @@ belong to the boot that wrote them. The check only looks; it never restarts
 anything. Run it again with `~/.config/quickshell/wille-health.sh --run`, or read
 the last result with `--status`.
 
+The indicator also lists every failed systemd unit, system and user, as a FLASH. Two kinds are left
+out: the TPM measurement units of systemd (`systemd-pcr*`, `systemd-tpm2-*`) on a computer with no
+usable TPM (no `/dev/tpmrm0`), where failing is all they can do; and any unit you name in
+`~/.config/wille/ignored-units`, one name or pattern per line (`#` starts a note):
+
+    # fails on this laptop, and does not matter
+    systemd-pcrlogin@*.service
+    foo.service
+
 ## Logbook
 
 `wille-log.sh` keeps one line per event, stamped with a date-time group:

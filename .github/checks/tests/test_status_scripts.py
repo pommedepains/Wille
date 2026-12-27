@@ -62,6 +62,8 @@ class AlertScriptTests(unittest.TestCase):
             WILLE_ALERT_POWER_DIR=str(self.power),
             WILLE_ALERT_SYSTEMCTL=str(self.systemctl),
             WILLE_ALERT_DF=str(self.df),
+            WILLE_ALERT_IGNORE_FILE=str(self.root / "ignored-units"),
+            WILLE_ALERT_TPM_DEVICE=str(self.root / "tpmrm0"),
             WILLE_HEALTH_FILE=str(self.root / "health"),
             WILLE_BOOT_ID_FILE=str(self.root / "boot_id"),
         )
@@ -131,6 +133,26 @@ class AlertScriptTests(unittest.TestCase):
         self.assertEqual(out["text"], "FLASH // 2")
         self.assertIn("FAILED UNIT foo.service", out["tooltip"])
         self.assertIn("FAILED UNIT bar.service", out["tooltip"])
+
+    def test_the_tpm_units_do_not_flash_on_a_computer_without_a_tpm(self) -> None:
+        tpm_units = ["systemd-pcrlogin@1000.service", "systemd-pcrproduct.service", "systemd-tpm2-setup-early.service"]
+        self.set_failed(tpm_units + ["foo.service"])
+        out = self.run_alert()
+        self.assertEqual(out["text"], "FLASH // 1")
+        self.assertIn("FAILED UNIT foo.service", out["tooltip"])
+        self.assertNotIn("pcr", out["tooltip"])
+        (self.root / "tpmrm0").write_text("", encoding="utf-8")       # a TPM exists: they count again
+        self.assertEqual(self.run_alert()["text"], "FLASH // 4")
+
+    def test_units_named_in_the_ignore_file_do_not_flash(self) -> None:
+        (self.root / "ignored-units").write_text(
+            "# known to fail here\nfoo.service  # a note\n\nbar-*.service\n", encoding="utf-8")
+        self.set_failed(["foo.service", "bar-one.service", "baz.service"])
+        out = self.run_alert()
+        self.assertEqual(out["text"], "FLASH // 1")
+        self.assertIn("FAILED UNIT baz.service", out["tooltip"])
+        self.assertNotIn("foo.service", out["tooltip"])
+        self.assertNotIn("bar-one", out["tooltip"])
 
     def test_battery_thresholds_only_apply_while_discharging(self) -> None:
         self.set_battery(8, "Discharging")
