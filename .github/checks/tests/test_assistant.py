@@ -69,7 +69,7 @@ class AssistantCase(unittest.TestCase):
             (self.root / name).mkdir()
         (self.root / "runtime").chmod(0o700)
         self.calls = self.root / "calls.log"
-        for program in ("wpctl", "brightnessctl", "playerctl", "systemctl"):
+        for program in ("wpctl", "brightnessctl", "systemctl"):
             stub = self.root / "bin" / program
             stub.write_text(f'#!/bin/sh\necho "{program} $*" >> "{self.calls}"\n'
                             '[ "$1" = get-volume ] && echo "Volume: 0.40"\nexit 0\n')
@@ -223,6 +223,25 @@ class ActionTests(AssistantCase):
         self.assertEqual(tool_message["role"], "tool")
         self.assertEqual(tool_message["tool_call_id"], "c1")
         self.assertIn("Volume: 0.40", tool_message["content"])
+
+    def test_the_media_keys_go_to_the_player_that_is_playing(self) -> None:
+        busctl = self.root / "bin/busctl"
+        busctl.write_text(f'#!/bin/sh\necho "busctl $*" >> "{self.calls}"\n'
+                          'case "$*" in\n'
+                          '  *" list") printf "org.mpris.MediaPlayer2.idle 1 x\\norg.mpris.MediaPlayer2.music 2 y\\n:1.5 3 z\\n";;\n'
+                          '  *"get-property org.mpris.MediaPlayer2.music"*) echo \'s "Playing"\';;\n'
+                          '  *"get-property"*) echo \'s "Paused"\';;\n'
+                          'esac\nexit 0\n')
+        busctl.chmod(0o755)
+        self.configure("local")
+        self.model.call("media_control", {"action": "next"})
+        events = self.events(self.tool("ask", "--", "next song"))
+        self.assertEqual([e["type"] for e in events if e["type"] == "action"], ["action"])
+        self.model.say("ok")
+        self.tool("confirm", "yes")
+        self.assertIn("call org.mpris.MediaPlayer2.music /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Next",
+                      self.logged())
+        self.assertNotIn("call org.mpris.MediaPlayer2.idle", self.logged())
 
     def test_a_change_waits_for_a_yes(self) -> None:
         self.configure("local")

@@ -325,7 +325,7 @@ def build_set_brightness(args):
 
 def build_media(args):
     action = choice_arg(args, "action", ("play-pause", "play", "pause", "next", "previous"))
-    return "Media: %s" % action, ["playerctl", action]
+    return "Media: %s" % action, [sys.executable, "-S", os.path.abspath(__file__), "mpris", action]
 
 
 def build_screenshot(args):
@@ -793,6 +793,40 @@ def speaker() -> str:
     return ""
 
 
+MPRIS_METHODS = {"play-pause": "PlayPause", "play": "Play", "pause": "Pause", "next": "Next",
+                 "previous": "Previous"}
+
+
+def cmd_mpris(action: str) -> int:
+    """Send a play/pause/next/previous to the player that is playing (else the first one) on the session bus."""
+    if action not in MPRIS_METHODS:
+        print("unknown action", file=sys.stderr)
+        return 2
+    listing = run(["busctl", "--user", "--no-legend", "list"])
+    if listing is None or listing.returncode != 0:
+        print("the session bus is not reachable", file=sys.stderr)
+        return 1
+    players = [line.split()[0] for line in listing.stdout.splitlines()
+               if line.split() and re.fullmatch(r"org\.mpris\.MediaPlayer2\.[A-Za-z0-9._-]+", line.split()[0])]
+    if not players:
+        print("no media player is open", file=sys.stderr)
+        return 1
+    chosen = players[0]
+    for name in players:
+        state = run(["busctl", "--user", "get-property", name, "/org/mpris/MediaPlayer2",
+                     "org.mpris.MediaPlayer2.Player", "PlaybackStatus"])
+        if state is not None and '"Playing"' in state.stdout:
+            chosen = name
+            break
+    done = run(["busctl", "--user", "call", chosen, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player",
+                MPRIS_METHODS[action]])
+    if done is None or done.returncode != 0:
+        print("the player did not answer", file=sys.stderr)
+        return 1
+    print(chosen)
+    return 0
+
+
 def cmd_status() -> int:
     cfg = config()
     problems = []
@@ -1008,7 +1042,7 @@ def cmd_listen() -> int:
     return 0
 
 
-WAKE = re.compile(r"^\W*(?:(?:hey|ok|okay|hé|dis|salut)\W+)?(?:wille|willie|will|wily|willy|ouille|vil)\b\W*(.*)$",
+WAKE = re.compile(r"^\W*(?:(?:hey|ok|okay|h\u00e9|dis|salut)\W+)?(?:wille|willie|will|wily|willy|ouille|vil)\b\W*(.*)$",
                   re.IGNORECASE | re.DOTALL)
 
 
@@ -1118,6 +1152,8 @@ def main(argv: list) -> int:
         return cmd_plain(" ".join(rest)) if plain else cmd_ask(" ".join(rest))
     if command == "confirm" and rest in (["yes"], ["no"]):
         return cmd_confirm(rest[0])
+    if command == "mpris" and len(rest) == 1:
+        return cmd_mpris(rest[0])
     if command == "history":
         return cmd_history()
     if command == "clear":
