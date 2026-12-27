@@ -176,6 +176,55 @@ class ChatTests(AssistantCase):
         self.assertEqual(self.model.requests[0]["headers"]["x-api-key"], "sk-test-abcdefghijkl")
         self.assertNotIn("sk-test", (self.root / "config/wille/wille.conf").read_text())
 
+    def test_each_ai_has_its_own_address_and_model_unless_told_otherwise(self) -> None:
+        sys.path.insert(0, str(TOOL.parent))
+        try:
+            import assistant_ctl as ctl
+        finally:
+            sys.path.remove(str(TOOL.parent))
+        self.assertEqual(set(ctl.DEFAULTS), {"local", "lmstudio", "llamacpp", "api", "openai"})
+        for name, found in ctl.DEFAULTS.items():
+            ctl.check_endpoint(found["endpoint"])                      # every default is allowed
+            self.assertTrue(found["model"], name)
+        self.assertEqual(ctl.DEFAULTS["lmstudio"]["endpoint"], "http://127.0.0.1:1234/v1/chat/completions")
+        self.assertEqual(ctl.DEFAULTS["openai"]["endpoint"], "https://api.openai.com/v1/chat/completions")
+
+    def test_an_ai_that_needs_a_key_does_not_send_anything_without_one(self) -> None:
+        self.set("ai-backend", "openai")
+        self.set("ai-endpoint", f"http://127.0.0.1:{self.model.port}/v1/chat/completions")
+        events = self.events(self.tool("ask", "--", "hello"))
+        self.assertIn("No API key", events[0]["text"])
+        self.assertEqual(self.model.requests, [])
+        self.model.say("hi")
+        events = self.events(self.tool("ask", "--", "hello", env=dict(self.env, WILLE_AI_KEY="sk-test-1234567890")))
+        self.assertEqual(events[0]["text"], "hi")
+        self.assertEqual(self.model.requests[0]["headers"]["authorization"], "Bearer sk-test-1234567890")
+
+    def test_the_models_the_server_offers_can_be_listed(self) -> None:
+        self.configure("local")
+        listing = []
+
+        class Models(BaseHTTPRequestHandler):
+            def do_GET(self):  # noqa: N802
+                listing.append(self.path)
+                data = json.dumps({"data": [{"id": "qwen2.5"}, {"id": "llama3.2"}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Models)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.set("ai-endpoint", f"http://127.0.0.1:{server.server_address[1]}/v1/chat/completions")
+        done = self.tool("models")
+        self.assertEqual(done.stdout.split(), ["llama3.2", "qwen2.5"])
+        self.assertEqual(listing, ["/v1/models"])
+
     def test_an_endpoint_that_is_not_https_or_private_is_refused(self) -> None:
         self.set("ai-backend", "local")
         self.set("ai-endpoint", "http://example.com/v1/chat/completions")
@@ -383,10 +432,12 @@ class ActionTests(AssistantCase):
 class SettingsTests(AssistantCase):
     def test_the_values_are_checked(self) -> None:
         self.assertNotEqual(self.set("ai-backend", "cloud").returncode, 0)
-        self.assertEqual(self.set("ai-backend", "local").returncode, 0)
-        self.assertNotEqual(self.set("ai-model", "x; rm -rf ~").returncode, 0)
-        self.assertNotEqual(self.set("ai-endpoint", "http://x/$(id)").returncode, 0)
+        for chosen in ("local", "lmstudio", "llamacpp", "api", "openai", "off"):
+            self.assertEqual(self.set("ai-backend", chosen).returncode, 0, chosen)
         self.assertEqual(self.set("ai-model", "claude-sonnet-5-5").returncode, 0)
+        self.assertEqual(self.set("ai-model", "llama3.2:3b").returncode, 0)
+        self.assertNotEqual(self.set("ai-model", "x" * 49).returncode, 0)
+        self.assertNotEqual(self.set("ai-endpoint", "x" * 121).returncode, 0)
         self.assertNotEqual(self.set("ai-mic", "always").returncode, 0)
         self.assertEqual(self.set("ai-mic", "key").returncode, 0)
 
@@ -546,6 +597,13 @@ class StaticTests(unittest.TestCase):
         self.assertNotIn("Text.MarkdownText", text)
         self.assertNotIn("Qt.openUrlExternally", text)
         self.assertGreaterEqual(text.count("textFormat: Text.PlainText"), 3)   # the messages, the warnings, the action
+
+    def test_a_long_note_in_the_settings_menu_wraps_instead_of_being_cut(self) -> None:
+        text = (QS / "widgets/SettingsMenu.qml").read_text()
+        note = text[text.index('row.modelData.note || ""') - 400: text.index('row.modelData.note || ""')]
+        self.assertIn("wrapMode: Text.WordWrap", note)
+        self.assertIn("maximumLineCount: 6", note)
+        self.assertIn("textColumn.implicitHeight", text)
 
     def test_the_window_never_runs_a_shell(self) -> None:
         text = (QS / "widgets/Assistant.qml").read_text()

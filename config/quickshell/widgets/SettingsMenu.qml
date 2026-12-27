@@ -709,7 +709,8 @@ Scope {
                             }
                         }
                         width: list.width
-                        height: (isSetting ? 58 : 50) * root.s
+                        // A long note goes on to the next lines instead of being cut short with "...".
+                        height: Math.max((isSetting ? 58 : 50) * root.s, textColumn.implicitHeight + 22 * root.s)
 
                         Rectangle {
                             x: 6 * root.s; y: 3 * root.s
@@ -718,6 +719,7 @@ Scope {
                             color: root.accent
                         }
                         Column {
+                            id: textColumn
                             x: 24 * root.s; anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - 220 * root.s
                             spacing: 4 * root.s
@@ -729,7 +731,10 @@ Scope {
                                 color: row.fill > 0.5 ? root.darkInk : (row.warn ? root.alertColor : root.ink)
                             }
                             Text {
-                                width: parent.width; elide: Text.ElideRight
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 6
+                                elide: Text.ElideRight
                                 text: row.warn ? "REQUIRED FOR THE SETTINGS YOU CHANGED" : (row.modelData.note || "")
                                 font.family: Theme.mono; font.pixelSize: 10 * root.s
                                 color: row.fill > 0.5 ? root.darkInk : (row.warn ? root.alertColor : root.muted)

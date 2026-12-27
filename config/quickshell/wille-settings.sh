@@ -95,10 +95,12 @@ bt-reconnect|DEVICES|Reconnect devices|Connects the paired devices you used last
 idle-lock|LOCK|Lock after idle|Time without keyboard or mouse before the session locks; the screen turns off 30 seconds later|5|1:1 MINUTE,2:2 MINUTES,5:5 MINUTES,10:10 MINUTES,15:15 MINUTES,30:30 MINUTES,60:1 HOUR,0:NEVER|now
 lock-attempts|LOCK|Wrong passwords before lockout|Counted on the lock screen|5|3,5,10,0:NEVER|lock
 lock-seconds|LOCK|First lockout|Doubles after each further failure, up to five minutes|30|15,30,60,120|lock
-ai-backend|ASSISTANT|Assistant|OFF keeps it away. LOCAL talks to a model on this computer (Ollama and the like); API to a service over the internet, with a key kept in a private file (wille ai key). Open it with SUPER + A|off|off:OFF,local:LOCAL,api:API|now
-ai-actions|ASSISTANT|Actions|ASK FIRST lets it propose changes (volume, brightness, a setting, an application, a screenshot, lock) that run only when you confirm; NONE makes it a chat only|ask|ask:ASK FIRST,off:NONE|now
+ai-backend|ASSISTANT|AI|Which AI answers. LOCAL (Ollama), LM STUDIO and LLAMA.CPP run on this computer and send nothing out. ANTHROPIC and OPENAI go over the internet with a key (wille ai key). Open the assistant with SUPER + A|off|off:OFF,local:LOCAL OLLAMA,lmstudio:LM STUDIO,llamacpp:LLAMA.CPP,api:ANTHROPIC,openai:OPENAI|now
+ai-model|ASSISTANT|AI model|The model to ask. AUTO picks one for the AI above. To see the names it offers, run: wille ai models. Press Enter to type|auto|@text:48|now
+ai-endpoint|ASSISTANT|AI server address|Only to use another server than the usual one: a full https:// URL, or http:// to this computer. AUTO keeps the usual one. Press Enter to type|auto|@text:120|now
+ai-actions|ASSISTANT|Actions|ASK FIRST: it may propose changes (volume, brightness, a setting, an application, a screenshot, lock) and nothing runs until you confirm. NONE: a chat only|ask|ask:ASK FIRST,off:NONE|now
 ai-voice|ASSISTANT|Spoken answers|Reads the answers aloud with the voice that is installed (espeak-ng, or piper with a voice in ~/.local/share/wille/voices)|off|off:OFF,on:ON|now
-ai-mic|ASSISTANT|Voice input|KEY: the microphone button and SUPER + SHIFT + A. WAKE WORD: it also listens all the time, on this computer only, for "Wille ..." (needs whisper.cpp and a model, see docs/controls.md); nothing is kept or sent before the wake word|off|off:OFF,key:KEY,wake:WAKE WORD|now
+ai-mic|ASSISTANT|Voice input|KEY: the MIC button and SUPER + SHIFT + A. WAKE WORD: it also listens for "Wille ..." all the time, on this computer only, and keeps or sends nothing before it hears the word. Needs whisper.cpp and a model, see docs/controls.md|off|off:OFF,key:KEY,wake:WAKE WORD|now
 EOF
 
 # Programs and free values (a model name, a URL): plain words only. key|default|note
@@ -106,8 +108,6 @@ read -r -d '' FREE_TEXT <<'EOF' || true
 browser|vivaldi|Started by SUPER + B
 file-manager|dolphin|Started by SUPER + E
 terminal|kitty|Started by SUPER + T
-ai-model|auto|Model the assistant asks (auto: llama3.2 for LOCAL, claude-sonnet-5-5 for API)
-ai-endpoint|auto|Full URL of the model server (auto: Ollama on this computer for LOCAL, the Anthropic API for API)
 EOF
 
 schema() { printf '%s\n' "$SCHEMA_TEXT"; }

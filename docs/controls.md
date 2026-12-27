@@ -640,22 +640,27 @@ reported an end (a crash, a power cut), that is a PRIORITY line too. Read them w
 
 `SUPER + A` opens a small window in the corner of the screen, in the style of the start menu. It stays
 open, over the windows, until you close it (the X in its corner, or `SUPER + A` again). **Esc does not
-close it**: it refuses a waiting action, or empties the input. It is off until you choose a backend in
-the settings, **ASSISTANT**:
+close it**: it refuses a waiting action, or empties the input. It is off until you choose an AI in
+the settings, **ASSISTANT**.
 
-- **LOCAL**: a model on this computer, through an OpenAI-style server such as Ollama
-  (`http://127.0.0.1:11434/v1/chat/completions`, model `llama3.2` unless you choose another). Nothing
-  leaves the computer.
-- **API**: a service over the internet. The default is the Anthropic API (model `claude-sonnet-5-5`); any
-  OpenAI-style service works by giving its URL. The key is set with `wille ai key` and kept in
+The AI is chosen in the first row, **AI**:
+
+- **LOCAL OLLAMA**, **LM STUDIO**, **LLAMA.CPP**: a model run on this computer by a server you started
+  (Ollama on port 11434, LM Studio on 1234, llama.cpp on 8080). Nothing leaves the computer.
+- **ANTHROPIC**, **OPENAI**: a service over the internet. The key is set with `wille ai key` and kept in
   `~/.config/wille/ai-key` (mode 600), never in `wille.conf`, so an export does not carry it. It is sent
   only over HTTPS (or to this computer or a private address), and a redirect is never followed.
 
-`wille ai use local|api|off` chooses the backend, `wille ai model NAME` the model (`auto`: the default of
-the backend). The server address is the setting `ai-endpoint` (`wille settings --set ai-endpoint URL`): a URL
-ending in `/messages` speaks the Anthropic API, anything else is an OpenAI-style `chat/completions` server.
-The same assistant answers in a terminal: `wille ai ask "why does my wifi drop?"`, and
+The row **AI model** is the model to ask; **AUTO** picks one for the chosen AI (`llama3.2`, `claude-sonnet-5-5`,
+`gpt-4o-mini`, or the model a local server has loaded). Press Enter to type another name, and see the names the
+server offers with `wille ai models`. The row **AI server address** is only for another server than the usual
+one: a full URL, `https://`, or `http://` to this computer or a private address. A URL ending in `/messages` speaks the
+Anthropic API; any other is an OpenAI-style `chat/completions` server. The same assistant answers in a terminal
+(`wille ai use ...`, `wille ai ask "why does my wifi drop?"`), and
 `journalctl -b -p err | wille ai ask "explain"` adds the piped text as context.
+
+The notes under each setting in the menu go on to the next lines when they are long (six at most),
+instead of being cut short.
 
 **Actions.** It can read and change a short, fixed list of things, each a program with checked
 arguments: the volume and mute, the screen brightness, the music player, a screenshot, an

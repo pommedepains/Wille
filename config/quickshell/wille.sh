@@ -21,7 +21,7 @@
 #   wille sddm                   install the login theme that goes with this Wille (asks for sudo)
 #   wille snapshot [--home]      a read-only btrfs snapshot of the system now (--home: of /home)
 #   wille snapshots              the snapshots, and how to go back to one
-#   wille ai [ask TEXT | key | use local|api|off | model NAME | status | clear]   the assistant (SUPER + A)
+#   wille ai [ask TEXT | key | use AI | model NAME | models | status | clear]   the assistant (SUPER + A)
 #   wille version                the installed version
 #
 # Environment (tests): WILLE_REPO_URL=url, WILLE_CLONE_DIR=dir, WILLE_FINDMNT, WILLE_BTRFS,
@@ -252,14 +252,15 @@ cmd_ai() {
         key)    read -r -s -p "API key (not shown): " key; echo
                 printf '%s\n' "$key" | python3 -S "$tool" set-key ;;
         use)    case "${1:-}" in
-                    local|api|off) "$here/wille-settings.sh" --set ai-backend "$1" ;;
-                    *) say "usage: wille ai use local|api|off"; return 2 ;;
+                    off|local|lmstudio|llamacpp|api|openai) "$here/wille-settings.sh" --set ai-backend "$1" ;;
+                    *) say "usage: wille ai use off|local|lmstudio|llamacpp|api|openai   (local: Ollama, api: Anthropic)"; return 2 ;;
                 esac ;;
+        models) python3 -S "$tool" models ;;
         model)  [[ $# -eq 1 ]] || { say "usage: wille ai model NAME  (auto: the default of the backend)"; return 2; }
                 "$here/wille-settings.sh" --set ai-model "$1" ;;
         status) python3 -S "$tool" status ;;
         clear)  python3 -S "$tool" clear ;;
-        *)      say "usage: wille ai [ask TEXT | key | use local|api|off | model NAME | status | clear]"; return 2 ;;
+        *)      say "usage: wille ai [ask TEXT | key | use AI | model NAME | models | status | clear]"; return 2 ;;
     esac
 }
 

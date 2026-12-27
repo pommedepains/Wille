@@ -4,6 +4,7 @@
     assistant_ctl.py status                  JSON: backend, model, what is ready, what is missing
     assistant_ctl.py ask [--plain] [--] TEXT send a message; JSON lines come back (see below)
     assistant_ctl.py confirm yes|no          answer the action the assistant asked to run
+    assistant_ctl.py models                  the models the chosen AI offers
     assistant_ctl.py history                 JSON: the conversation so far, for the window
     assistant_ctl.py clear                   forget the conversation
     assistant_ctl.py set-key                 read an API key on the standard input and keep it
@@ -20,7 +21,8 @@ Events printed by ask and confirm, one JSON object per line:
     {"type":"error","text":"..."}           it did not work
     {"type":"done"}                         that is all for now
 
-Settings (wille-settings.sh): ai-backend off|local|api, ai-model, ai-endpoint, ai-actions ask|off,
+Settings (wille-settings.sh): ai-backend off|local|lmstudio|llamacpp|api|openai (local is Ollama, api is
+Anthropic), ai-model, ai-endpoint (both "auto" by default), ai-actions ask|off,
 ai-voice off|on (read the answers aloud), ai-mic off|key|wake (talk to it).
 
 What it can do is a fixed list (TOOLS below), each a program with checked arguments; there is no
@@ -68,10 +70,16 @@ MAX_TOOL_OUTPUT = 3000
 MAX_STDIN_CONTEXT = 20_000
 REQUEST_TIMEOUT = 120
 
+# The AI to talk to (the setting ai-backend). "local" is Ollama and "api" is Anthropic; the older
+# names are kept so that a setting made before the others existed still works.
 DEFAULTS = {
     "local": {"endpoint": "http://127.0.0.1:11434/v1/chat/completions", "model": "llama3.2"},
+    "lmstudio": {"endpoint": "http://127.0.0.1:1234/v1/chat/completions", "model": "local-model"},
+    "llamacpp": {"endpoint": "http://127.0.0.1:8080/v1/chat/completions", "model": "local-model"},
     "api": {"endpoint": "https://api.anthropic.com/v1/messages", "model": "claude-sonnet-5-5"},
+    "openai": {"endpoint": "https://api.openai.com/v1/chat/completions", "model": "gpt-4o-mini"},
 }
+NEEDS_KEY = ("api", "openai")
 # The assistant may not change these: where it talks to, and the programs Hyprland runs.
 PROTECTED_SETTINGS = {"browser", "file-manager", "terminal"}
 
@@ -129,7 +137,7 @@ def setting(key: str, default: str = "") -> str:
 
 def config() -> dict:
     backend = setting("ai-backend", "off")
-    if backend not in ("off", "local", "api"):
+    if backend != "off" and backend not in DEFAULTS:
         backend = "off"
     model = setting("ai-model", "auto")
     endpoint = setting("ai-endpoint", "auto")
@@ -525,6 +533,8 @@ def ask_model(cfg: dict, history: list) -> dict:
     """One call to the model; the assistant message it answers with."""
     endpoint = cfg["endpoint"]
     key = read_key()
+    if cfg["backend"] in NEEDS_KEY and not key:
+        raise AssistantError("No API key. Set one with: wille ai key")
     if urllib.parse.urlparse(endpoint).path.rstrip("/").endswith("/messages"):
         if not key:
             raise AssistantError("No API key. Set one with: wille ai key")
@@ -827,15 +837,58 @@ def cmd_mpris(action: str) -> int:
     return 0
 
 
+def get_json(url: str, headers: dict) -> dict:
+    check_endpoint(url)
+    opener = urllib.request.build_opener(NoRedirect)
+    try:
+        with opener.open(urllib.request.Request(url, headers=headers), timeout=15) as response:
+            return json.loads(response.read(MAX_REPLY_BYTES).decode("utf-8", "replace"))
+    except urllib.error.HTTPError as error:
+        raise AssistantError("The server answered HTTP %d." % error.code)
+    except (urllib.error.URLError, OSError, TimeoutError, ValueError) as error:
+        raise AssistantError("Could not list the models: %s" % getattr(error, "reason", error))
+
+
+def cmd_models() -> int:
+    """The models the chosen AI offers (what to put in the Model setting)."""
+    cfg = config()
+    if cfg["backend"] == "off":
+        print("The assistant is off. Choose an AI in Settings, under ASSISTANT.", file=sys.stderr)
+        return 1
+    try:
+        parts = check_endpoint(cfg["endpoint"])
+        base = cfg["endpoint"].rsplit("/", 1)[0] if parts.path.rstrip("/").endswith(("/messages", "/completions")) \
+            else cfg["endpoint"].rstrip("/")
+        if base.endswith("/chat"):
+            base = base[: -len("/chat")]
+        key = read_key()
+        if parts.path.rstrip("/").endswith("/messages"):
+            headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
+        else:
+            headers = {"Authorization": "Bearer " + key} if key else {}
+        if cfg["backend"] in NEEDS_KEY and not key:
+            raise AssistantError("No API key. Set one with: wille ai key")
+        listing = get_json(base + "/models", headers)
+    except AssistantError as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    names = sorted({str(m.get("id") or m.get("name")) for m in listing.get("data", []) if isinstance(m, dict)})
+    if not names:
+        print("The server lists no model.", file=sys.stderr)
+        return 1
+    print("\n".join(names))
+    return 0
+
+
 def cmd_status() -> int:
     cfg = config()
     problems = []
     if cfg["backend"] == "off":
-        problems.append("OFF: CHOOSE LOCAL OR API IN SETTINGS > ASSISTANT")
+        problems.append("OFF: CHOOSE AN AI IN SETTINGS > ASSISTANT")
     else:
         try:
             parts = check_endpoint(cfg["endpoint"])
-            if parts.path.rstrip("/").endswith("/messages") and not read_key():
+            if (cfg["backend"] in NEEDS_KEY or parts.path.rstrip("/").endswith("/messages")) and not read_key():
                 problems.append("NO API KEY: RUN  wille ai key")
         except AssistantError as error:
             problems.append(str(error).upper())
@@ -1154,6 +1207,8 @@ def main(argv: list) -> int:
         return cmd_confirm(rest[0])
     if command == "mpris" and len(rest) == 1:
         return cmd_mpris(rest[0])
+    if command == "models":
+        return cmd_models()
     if command == "history":
         return cmd_history()
     if command == "clear":
