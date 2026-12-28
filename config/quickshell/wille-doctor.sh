@@ -92,7 +92,8 @@ fix_for() {
                 fix_text="install ${packages[*]} (asks for your password)"
                 fix_cmd=(sudo pacman -S --needed --noconfirm -- "${packages[@]}")
             fi ;;
-        "UNCLEAN SHUTDOWN "*)           fix_text="unmount that partition and run fsck.fat -a on it: not done for you, a mounted disk must not be checked" ;;
+        "UNCLEAN SHUTDOWN "*)           fix_text="unmount that partition and run fsck.fat -a on it: not done for you, a mounted disk must not be checked. If you did it already, this line is the boot log and goes away at the next boot" ;;
+        "BOOT IN FSTAB BUT NOT MOUNTED") fix_text="mount /boot (asks for your password)"; fix_cmd=(sudo mount /boot) ;;
         "LOCK ASSETS MISSING"|"LOCK PAM SERVICE MISSING") fix_text="install Wille again (wille upgrade): files of the lock are missing" ;;
         *)                              fix_text="no safe repair: see wille report" ;;
     esac

@@ -41,3 +41,4 @@ checkupdates | pacman-contrib | optional
 tesseract | tesseract | optional
 wf-recorder | wf-recorder | optional
 espeak-ng | espeak-ng | optional
+fsck.fat | dosfstools | optional

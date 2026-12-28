@@ -298,6 +298,8 @@ Two boot findings help when a machine has been forced off or cannot be used:
 | Finding | What it means | What to do |
 |---|---|---|
 | `UNCLEAN SHUTDOWN nvme0n1p1 NEEDS FSCK` | After a forced power-off the kernel flagged a FAT partition (usually the EFI one) as dirty. | From a console, with the partition unmounted, run `sudo fsck.vfat -a /dev/nvme0n1p1` (use the name shown). |
+| `UNCLEAN SHUTDOWN nvme0n1p1 NEEDS FSCK (LOGGED AT BOOT, MAYBE DONE SINCE)` | Same line in this boot's kernel log, but the partition is root's to read, so the dirty flag could not be checked. | If you already ran `fsck.fat -a`, nothing more to do: the line goes away at the next boot. When the partition is readable, the check reads the dirty flag itself and stays silent once it is clean. |
+| `BOOT IN FSTAB BUT NOT MOUNTED` | `/boot` is written in `/etc/fstab` but nothing is mounted there, so a kernel or UKI update would land on the root filesystem. | `wille doctor` offers `sudo mount /boot`. Do it before any `pacman -Syu`. |
 | `5 BOOTS IN THE LAST 60 MIN` | Four or more boots in an hour: something stops the desktop from being used and the machine is being forced off again and again. | Run `wille report`, then read its `PREVIOUS BOOT` section. |
 
 `wille report` has a `PREVIOUS BOOT` section: how many boots are on record, whether a

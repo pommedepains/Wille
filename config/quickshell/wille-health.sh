@@ -179,13 +179,45 @@ check_shell_log() {
 
 # After a forced power-off the kernel flags the FAT filesystem (the EFI partition) as dirty and says
 # so at the next boot. The fix is one command, run from a console with the partition unmounted.
+# That line stays in this boot's log after the repair, so when the partition can be read the dirty
+# flag itself is the judge (FAT32: bit 0 of the byte at 0x41; FAT12/16: the byte at 0x25); when it
+# cannot (a disk is root's), the advisory says it comes from the boot log.
+fat_dirty_flag() {
+    local device="${WILLE_DEV_DIR:-/dev}/$1" offset byte
+    [[ "$1" =~ ^[A-Za-z0-9_-]+$ && -r "$device" ]] || return 2
+    if [[ "$(dd if="$device" bs=1 skip=82 count=5 2>/dev/null)" == FAT32 ]]; then offset=65; else offset=37; fi
+    byte=$(dd if="$device" bs=1 skip="$offset" count=1 2>/dev/null | od -An -tu1 | tr -d ' ')
+    [[ "$byte" =~ ^[0-9]+$ ]] || return 2
+    (( byte & 1 )) && return 0
+    return 1
+}
+
 check_unclean_shutdown() {
-    local reader="${WILLE_JOURNALCTL:-journalctl}" line dev
+    local reader="${WILLE_JOURNALCTL:-journalctl}" line dev state
     command -v "$reader" >/dev/null 2>&1 || return 0
     checks=$((checks + 1))
     line=$("$reader" -b -k --no-pager 2>/dev/null | grep -m1 'FAT-fs.*not properly unmounted') || return 0
     dev=$(printf '%s' "$line" | sed -n 's/.*FAT-fs (\([^)]*\)).*/\1/p')
-    advisory "UNCLEAN SHUTDOWN ${dev:-FAT} NEEDS FSCK"
+    if [[ -n "$dev" ]]; then
+        fat_dirty_flag "$dev"; state=$?
+        (( state == 1 )) && return 0
+        (( state == 0 )) && { advisory "UNCLEAN SHUTDOWN ${dev} NEEDS FSCK"; return 0; }
+    fi
+    advisory "UNCLEAN SHUTDOWN ${dev:-FAT} NEEDS FSCK (LOGGED AT BOOT, MAYBE DONE SINCE)"
+}
+
+# /boot is written in fstab but nothing is mounted there: the next kernel or UKI update would land
+# on the root filesystem and the next boot would not see it.
+check_boot_mount() {
+    local fstab="${WILLE_FSTAB:-/etc/fstab}" mounts="${WILLE_MOUNTS_FILE:-/proc/mounts}" target
+    [[ -r "$fstab" && -r "$mounts" ]] || return 0
+    grep -qE '^[^#]*[[:space:]]/boot[[:space:]]' "$fstab" || return 0
+    grep -E '^[^#]*[[:space:]]/boot[[:space:]]' "$fstab" | grep -qE '(^|[[:space:],])noauto([[:space:],]|$)' && return 0
+    checks=$((checks + 1))
+    while read -r _ target _; do
+        [[ "$target" == /boot ]] && return 0
+    done <"$mounts"
+    advisory "BOOT IN FSTAB BUT NOT MOUNTED"
 }
 
 # Many boots in a short time: a desktop that cannot be used and is being forced off again and again.
@@ -267,6 +299,7 @@ run() {
     check_commands
     check_shell_log
     check_unclean_shutdown
+    check_boot_mount
     check_boot_loop
     check_safe_mode
     check_sddm_theme

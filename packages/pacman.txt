@@ -76,6 +76,7 @@ espeak-ng
 # ─── Auto-mount removable media ────────────────────────
 udiskie
 udisks2
+dosfstools
 
 # ─── Network ───────────────────────────────────────────
 networkmanager

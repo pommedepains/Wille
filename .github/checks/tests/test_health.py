@@ -253,8 +253,60 @@ esac
         kernel = self.root / "kernel.txt"
         kernel.write_text("déc. 18 11:57:52 host kernel: FAT-fs (nvme0n1p1): Volume was not properly unmounted. "
                           "Some data may be corrupt. Please run fsck.\n", encoding="utf-8")
-        self.run_health(FAKE_KERNEL=str(kernel))
+        self.run_health(FAKE_KERNEL=str(kernel), WILLE_DEV_DIR=str(self.fat_disk("nvme0n1p1", dirty=True)))
         self.assertEqual(self.findings(), ["advisory\tUNCLEAN SHUTDOWN nvme0n1p1 NEEDS FSCK"])
+
+    def fat_disk(self, name: str, dirty: bool, fat32: bool = True) -> Path:
+        devdir = self.root / "dev"
+        devdir.mkdir(exist_ok=True)
+        sector = bytearray(512)
+        if fat32:
+            sector[82:87] = b"FAT32"
+            sector[65] = 1 if dirty else 0
+        else:
+            sector[37] = 1 if dirty else 0
+        (devdir / name).write_bytes(bytes(sector))
+        return devdir
+
+    def unclean_kernel(self) -> str:
+        kernel = self.root / "kernel.txt"
+        kernel.write_text("host kernel: FAT-fs (nvme0n1p1): Volume was not properly unmounted. "
+                          "Some data may be corrupt. Please run fsck.\n", encoding="utf-8")
+        return str(kernel)
+
+    def test_a_repaired_partition_is_no_longer_reported(self) -> None:
+        devdir = self.fat_disk("nvme0n1p1", dirty=False)
+        self.run_health(FAKE_KERNEL=self.unclean_kernel(), WILLE_DEV_DIR=str(devdir))
+        self.assertEqual(self.findings(), [])
+
+    def test_a_dirty_partition_is_reported_plainly(self) -> None:
+        for fat32 in (True, False):
+            devdir = self.fat_disk("nvme0n1p1", dirty=True, fat32=fat32)
+            self.run_health(FAKE_KERNEL=self.unclean_kernel(), WILLE_DEV_DIR=str(devdir))
+            self.assertEqual(self.findings(), ["advisory\tUNCLEAN SHUTDOWN nvme0n1p1 NEEDS FSCK"])
+
+    def test_an_unreadable_partition_says_the_line_comes_from_the_boot_log(self) -> None:
+        self.run_health(FAKE_KERNEL=self.unclean_kernel(), WILLE_DEV_DIR=str(self.root / "nothing"))
+        self.assertEqual(self.findings(), ["advisory\tUNCLEAN SHUTDOWN nvme0n1p1 NEEDS FSCK (LOGGED AT BOOT, MAYBE DONE SINCE)"])
+
+    def test_boot_in_fstab_but_not_mounted_is_one_advisory(self) -> None:
+        fstab = self.root / "fstab"
+        fstab.write_text("UUID=BF16-1736  /boot  vfat  rw,fmask=0077  0 2\n/dev/vg/root / btrfs rw 0 0\n", encoding="utf-8")
+        mounts = self.root / "mounts"
+        mounts.write_text("/dev/mapper/vg-root / btrfs rw 0 0\n", encoding="utf-8")
+        self.run_health(WILLE_FSTAB=str(fstab), WILLE_MOUNTS_FILE=str(mounts))
+        self.assertEqual(self.findings(), ["advisory\tBOOT IN FSTAB BUT NOT MOUNTED"])
+        mounts.write_text("/dev/mapper/vg-root / btrfs rw 0 0\n/dev/nvme0n1p1 /boot vfat rw 0 0\n", encoding="utf-8")
+        self.run_health(WILLE_FSTAB=str(fstab), WILLE_MOUNTS_FILE=str(mounts))
+        self.assertEqual(self.findings(), [])
+
+    def test_a_noauto_boot_is_left_alone(self) -> None:
+        fstab = self.root / "fstab"
+        fstab.write_text("UUID=BF16-1736  /boot  vfat  noauto,rw  0 2\n", encoding="utf-8")
+        mounts = self.root / "mounts"
+        mounts.write_text("/dev/mapper/vg-root / btrfs rw 0 0\n", encoding="utf-8")
+        self.run_health(WILLE_FSTAB=str(fstab), WILLE_MOUNTS_FILE=str(mounts))
+        self.assertEqual(self.findings(), [])
 
     def test_a_clean_boot_says_nothing_about_shutdowns(self) -> None:
         kernel = self.root / "kernel.txt"
