@@ -50,6 +50,9 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 read -r -d '' SCHEMA_TEXT <<'EOF' || true
 color-scheme|APPEARANCE|Color scheme|DARK tells applications that can ask (GTK, Firefox, Chromium, libadwaita, recent Qt) to use their dark theme; LIGHT the opposite and makes Wille's own panels and bar white; SYSTEM leaves it alone|system|system:SYSTEM,dark:DARK,light:LIGHT|now
 color-depth|APPEARANCE|Color depth|10-BIT shows 1024 levels per colour instead of 256, so gradients have no visible bands. It needs a screen and a cable that carry it; if one does not, Hyprland falls back to 8-BIT by itself. A few programs cannot capture the screen in 10-BIT|10|8:8-BIT,10:10-BIT|now
+screens|APPEARANCE|Screen layout|BEST puts every screen, now or plugged in later, in its best mode. MANUAL uses the resolution, scale and place chosen screen by screen in the Control Center (Screens), which switches this row to MANUAL when you change one|best|best:BEST,manual:MANUAL|now
+screens-best|APPEARANCE|Best means|RESOLUTION takes the highest resolution a screen supports, then its highest refresh rate. REFRESH takes the highest refresh rate first (for a game screen whose top resolution is slow). Used when the layout is BEST|resolution|resolution:RESOLUTION,refresh:REFRESH RATE|now
+screens-scale|APPEARANCE|Screen scale|AUTO lets Hyprland pick the size of the interface from the density of each screen (sharp screens get a larger interface); the others set it by hand, for every screen without its own choice|1|auto:AUTO,1:100%,1.25:125%,1.5:150%,2:200%|now
 night-mode|APPEARANCE|Automatic night|DARK from the evening hour to the morning hour and LIGHT the rest of the day; your choice above is replaced at each of those two hours, not in between|off|off:OFF,auto:AUTOMATIC|now
 dnd-night|APPEARANCE|Quiet at night|During the night hours notifications are kept in the history without popping up; urgent ones (FLASH) still show|off|off:OFF,on:ON|now
 night-from|APPEARANCE|Night starts|The hour when the interface turns DARK|20|18:18:00,19:19:00,20:20:00,21:21:00,22:22:00,23:23:00|now
@@ -228,7 +231,7 @@ tell_dock() {
         night-*)
             [[ -x "$script_dir/scripts/wille-night.sh" ]] && "$script_dir/scripts/wille-night.sh" --tick >/dev/null 2>&1
             ;;
-        color-depth)
+        color-depth|screens|screens-*)
             command -v hyprctl >/dev/null 2>&1 || return 0
             timeout 5 hyprctl reload >/dev/null 2>&1 || true
             ;;
@@ -453,7 +456,7 @@ cmd_reset() {
 # Tell every program that reads a setting to read it again.
 apply_everything() {
     local prefix
-    for prefix in dock- idle- bar- bind- cursor color-scheme color-depth night- ai-mic; do
+    for prefix in dock- idle- bar- bind- cursor color-scheme color-depth screens night- ai-mic; do
         tell_dock "$prefix"
     done
 }

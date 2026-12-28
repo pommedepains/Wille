@@ -108,11 +108,21 @@ end
 ------------------
 
 -- See https://wiki.hypr.land/Configuring/Basics/Monitors/
--- The defaults below are replaced, screen by screen, by the choices made in the Control
--- Center (Screens): ~/.config/wille/monitors.conf, one "name|mode|position|scale" per line.
+-- By default every screen gets its best mode (Settings > APPEARANCE: Screen layout = BEST), which is
+-- the highest resolution, or the highest refresh rate, as chosen in "Best means"; the scale and the
+-- color depth are settings too. With Screen layout = MANUAL the choices made in the Control Center
+-- (Screens) are used instead: ~/.config/wille/monitors.conf, one "name|mode|position|scale" per line.
+-- A predefined mode cannot be combined with another ("highres,highrr" is not a mode), so one is chosen.
+local best_mode = wille_conf("screens-best") == "refresh" and "highrr" or "highres"
+local best_scale = wille_conf("screens-scale") or "1"
+if not best_scale:match("^[%d%.]+$") and best_scale ~= "auto" then
+    best_scale = "1"
+end
+local manual = wille_conf("screens") == "manual"
+
 local monitors = {
-    ["DP-1"]     = { mode = "highres,highrr", position = "0x0", scale = "1" },
-    ["HDMI-A-1"] = { mode = "1920x1080@100Hz", position = "auto", scale = "1" },
+    ["DP-1"]     = { mode = best_mode, position = "0x0", scale = best_scale },
+    ["HDMI-A-1"] = { mode = best_mode, position = "auto", scale = best_scale },
 }
 local monitor_order = { "DP-1", "HDMI-A-1" }
 
@@ -132,7 +142,9 @@ local function read_monitor_choices()
     end
     file:close()
 end
-read_monitor_choices()
+if manual then
+    read_monitor_choices()
+end
 
 -- Color depth chosen in the settings menu (Color depth): 10 bits unless 8 is asked for. A screen or
 -- a cable that cannot carry 10 bits is dropped to 8 by Hyprland itself.
@@ -148,6 +160,15 @@ for _, name in ipairs(monitor_order) do
         bitdepth = bitdepth,
     })
 end
+
+-- Any other screen, now or plugged in later, gets the best mode too, to the right of the others.
+hl.monitor({
+    output   = "",
+    mode     = best_mode,
+    position = "auto",
+    scale    = best_scale,
+    bitdepth = bitdepth,
+})
 
 hl.workspace_rule({ 
     workspace = "1", 

@@ -69,6 +69,12 @@ class ScreensTests(Sandbox):
         self.assertIn("HDMI-A-1|1920x1080@100.00Hz|2560x0|1", lines)   # the other screen is kept as it is
         self.assertEqual((self.root / "hyprctl.log").read_text().strip(), "reload")
 
+    def test_a_choice_made_here_switches_the_layout_to_manual(self) -> None:
+        settings = str(QS / "wille-settings.sh")
+        self.assertEqual(sh(settings, "--get", "screens", env=self.env).stdout.strip(), "best")
+        sh(self.script, "cycle", "DP-1", "mode", env=self.env)
+        self.assertEqual(sh(settings, "--get", "screens", env=self.env).stdout.strip(), "manual")
+
     def test_scale_and_place_have_their_own_choices(self) -> None:
         sh(self.script, "cycle", "DP-1", "scale", env=self.env)
         self.assertIn("DP-1|2560x1440@143.97Hz|0x0|1.25", self.conf.read_text().splitlines())

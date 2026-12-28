@@ -13,6 +13,7 @@ is taken back by itself after WATCHDOG seconds unless it was kept: a mode a scre
 never leaves you with a black screen.
 
 Environment (tests): WILLE_HYPRCTL=program  WILLE_MONITORS_WATCHDOG=seconds (0: none)
+                     WILLE_SETTINGS_SH=program (the settings script)
 """
 
 import json
@@ -173,6 +174,18 @@ def choose_next(options, current):
         return options[0]
 
 
+def choose_manual_layout():
+    """A choice made here only counts when the setting Screen layout is MANUAL (BEST ignores the
+    file), so making one switches it. The settings script reloads Hyprland itself."""
+    program = os.environ.get("WILLE_SETTINGS_SH") or str(Path(__file__).resolve().parent.parent / "wille-settings.sh")
+    try:
+        current = subprocess.run([program, "--get", "screens"], capture_output=True, text=True, timeout=8).stdout.strip()
+        if current != "manual":
+            subprocess.run([program, "--set", "screens", "manual"], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def cmd_cycle(name, field):
     if field not in FIELDS or not NAME.match(name):
         print("usage: monitors_ctl.py cycle NAME mode|scale|position", file=sys.stderr)
@@ -208,6 +221,7 @@ def cmd_cycle(name, field):
         write_atomic(pending_path(), before)
     os.utime(pending_path())        # each change restarts the wait
     write_conf(saved)
+    choose_manual_layout()
     hyprctl("reload")
     seconds = int(os.environ.get("WILLE_MONITORS_WATCHDOG", WATCHDOG_SECONDS))
     if seconds > 0:

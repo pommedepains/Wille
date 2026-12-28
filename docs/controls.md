@@ -859,6 +859,9 @@ file that updates never replace (see "Your settings file" below).
 | --- | --- | --- |
 | Keyboard layout | AZERTY, QWERTY | at once (also the lock and the login screen) |
 | Color scheme | system, dark, light | at once (see "Dark mode") |
+| Screen layout | best, manual | at once, on trial for ten seconds (see "Screens") |
+| Best means | resolution, refresh rate | at once, on trial |
+| Screen scale | auto, 100%, 125%, 150%, 200% | at once, on trial |
 | Color depth | 8-bit, 10-bit | at once, on trial for ten seconds (see "Color depth") |
 | Interface sounds | on, off | at once |
 | Reconnect Bluetooth | on, off | at once (see "Reconnecting") |
@@ -902,6 +905,21 @@ old value back. Closing the menu keeps the change. Changing another setting keep
 one. Nothing else (typed values, shortcuts, settings that need a restart) is tried.
 
 ### Dark mode
+
+### Screens
+
+By default (`Screen layout` = **BEST**) every screen, the two you have now and any plugged in later, is put in its
+best mode without any choice from you. `Best means` says what best is: **RESOLUTION** takes the highest
+resolution a screen supports, then its highest refresh rate; **REFRESH RATE** takes the highest refresh rate
+first, for a game screen whose top resolution is slow. `Screen scale` is 100% for every screen, or **AUTO** to let
+Hyprland choose the size of the interface from the density of each screen (sharp screens get a larger one).
+`Color depth` below adds 10 bits. A change to any of these rows is on trial for ten seconds (KEEP with `Y`), so a
+screen that cannot show it comes back by itself.
+
+For one screen, the Control Center (Screens) still sets the resolution, scale and place screen by screen. The first
+such choice switches `Screen layout` to **MANUAL**, because BEST ignores `~/.config/wille/monitors.conf`; set it back
+to BEST to return to the automatic mode (the file is kept). A screen that has no choice of its own in MANUAL gets
+the best mode too.
 
 ### Color depth
 
