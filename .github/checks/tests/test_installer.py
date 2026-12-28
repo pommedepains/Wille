@@ -117,7 +117,9 @@ class InstallerLuaMigrationTests(unittest.TestCase):
             user=$(tr '\n' ';' <"$config_dir/user.lua")
             options=$(tr '\n' ';' <"$config_dir/wille_options.lua")
             printf '%s|%s|%s\n' "$config" "$user" "$options" >>"$FAKE_VERIFY_LOG"
+            echo "ERR ]: [Socket2::UnixImpl] Couldn't bind the Hyprland Socket 2. FAKE-SOCKET-NOISE" >&2
             if grep -q 'INVALID_OVERRIDE' "$config_dir/user.lua"; then
+                echo "FAKE-PARSE-DETAIL user.lua:1: syntax error"
                 exit 23
             fi
             """,
@@ -709,6 +711,7 @@ class InstallerLuaMigrationTests(unittest.TestCase):
         result, lines = self.run_fake_validation("preserved-user\n")
 
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("FAKE-SOCKET-NOISE", result.stdout + result.stderr)   # a good check is quiet
         self.assertEqual(len(lines), 2)
         self.assertIn("bundled-user;", lines[0])
         self.assertIn("preserved-user;", lines[1])
@@ -722,6 +725,7 @@ class InstallerLuaMigrationTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(len(lines), 2)
         self.assertIn("candidate Lua configuration", result.stderr)
+        self.assertIn("FAKE-PARSE-DETAIL", result.stderr)                        # a failed one says why
 
     def test_relative_user_lua_symlink_is_dereferenced_only_for_validation(self) -> None:
         result, lines = self.run_fake_validation(

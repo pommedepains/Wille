@@ -641,6 +641,18 @@ install_cursor_theme() {
     ok "Installed the angular cursor theme: $theme_dir"
 }
 
+# Hyprland prints its whole debug log for --verify-config, including an "ERR ... Couldn't bind the
+# Hyprland Socket 2" that only means no session owns that runtime directory. That is noise when the
+# configuration is fine, so the output is kept and shown only when the check fails.
+verify_hyprland_config() {
+    local runtime_dir=$1 config=$2 output
+    if output=$(XDG_RUNTIME_DIR="$runtime_dir" Hyprland --verify-config --config "$config" 2>&1); then
+        return 0
+    fi
+    printf '%s\n' "$output" >&2
+    return 1
+}
+
 validate_hyprland_config() {
     local config="$CLONE_DIR/config/hypr/hyprland.lua"
     local installed_version candidate_root candidate_config runtime_dir runtime_tmp=""
@@ -665,7 +677,7 @@ validate_hyprland_config() {
     fi
 
     log "Validating bundled Lua configuration with Hyprland $installed_version…"
-    if ! XDG_RUNTIME_DIR="$runtime_dir" Hyprland --verify-config --config "$config"; then
+    if ! verify_hyprland_config "$runtime_dir" "$config"; then
         [[ -z "$runtime_tmp" ]] || rm -rf "$runtime_tmp"
         fatal "The installed Hyprland cannot parse this Wille configuration. No user configuration has been replaced."
     fi
@@ -686,7 +698,7 @@ validate_hyprland_config() {
     write_wille_options "$candidate_root/hypr/wille_options.lua" false
     candidate_config="$candidate_root/hypr/hyprland.lua"
 
-    if ! XDG_RUNTIME_DIR="$runtime_dir" Hyprland --verify-config --config "$candidate_config"; then
+    if ! verify_hyprland_config "$runtime_dir" "$candidate_config"; then
         rm -rf "$candidate_root"
         [[ -z "$runtime_tmp" ]] || rm -rf "$runtime_tmp"
         fatal "Hyprland cannot parse the candidate Lua configuration, including preserved user overrides. No user configuration has been replaced."
