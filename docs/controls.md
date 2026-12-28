@@ -680,6 +680,12 @@ to run any other command. **Actions: NONE** makes it a chat only.
 **Voice.** *Spoken answers* reads the replies aloud with `espeak-ng` (small, installed with Wille), or with
 `piper` if it is installed and a voice (`*.onnx`, with its `.json`) is in `~/.local/share/wille/voices`
 (`piper-tts` from the AUR; a voice weighs about 60 MB and speaks faster than real time on the processor).
+A free voice is one command away: `wille ai voice` lists them and `wille ai voice install` downloads the
+French one (`fr_FR-siwis-medium`, about 60 MB, licence CC BY 4.0: the voice is credited to the SIWIS project of
+the University of Edinburgh). The download goes over https only, and it is thrown away unless its size and
+SHA-256 are exactly those written in the program. It needs `piper` itself, which is in the AUR and not in the
+official repositories (`yay -S piper-tts-bin`, or `piper-tts`, whose program is called `piper-tts`: both names are
+found). Without it `espeak-ng` keeps speaking.
 *Voice input* needs `whisper.cpp` (`whisper-cli`, AUR) and a model such as `ggml-base.bin` in the same
 folder. **KEY**: the MIC button and `SUPER + SHIFT + A` record until you stop talking, then send the text.
 **WAKE WORD**: a small program also listens all the time for "Wille ..." (it opens the window, sends what

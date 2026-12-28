@@ -12,6 +12,7 @@
     assistant_ctl.py speak [--stop] [--] TEXT  read TEXT aloud (a voice that is installed)
     assistant_ctl.py wake                    listen for "Wille ..." and open the window (daemon)
     assistant_ctl.py wake-apply              start or stop that daemon to match the settings
+    assistant_ctl.py voice [install [NAME]]  list the free voices, or download one (checked) for piper
 
 Events printed by ask and confirm, one JSON object per line:
     {"type":"text","text":"..."}            what the assistant says
@@ -43,6 +44,7 @@ from __future__ import annotations
 
 import array
 import contextlib
+import hashlib
 import ipaddress
 import json
 import os
@@ -822,10 +824,16 @@ def piper_voice() -> str:
     return ""
 
 
+def piper_program() -> str:
+    """The AUR package of the newer piper installs its program as piper-tts (the name piper belongs
+    to another package of the official repositories), so both names are looked for."""
+    return next((p for p in ("piper", "piper-tts") if tool_available(p)), "")
+
+
 def speaker() -> str:
     if os.environ.get("WILLE_AI_SPEAKER"):
         return "custom"
-    if tool_available("piper") and piper_voice():
+    if piper_program() and piper_voice():
         return "piper"
     for name in ("espeak-ng", "spd-say"):
         if tool_available(name):
@@ -965,7 +973,8 @@ def speak(text: str) -> int:
                 rate = int(json.load(handle)["audio"]["sample_rate"])
         player = "aplay -q -r %d -f S16_LE -t raw -" % rate if tool_available("aplay") else \
             "pw-play --rate %d --format s16 --channels 1 -" % rate
-        argv = ["sh", "-c", 'printf %s "$1" | piper --model "$2" --output-raw | ' + player, "sh", text, voice]
+        argv = ["sh", "-c", 'printf %s "$1" | "$3" --model "$2" --output-raw | ' + player, "sh", text, voice,
+                piper_program()]
     elif engine == "espeak-ng":
         argv = ["espeak-ng", "-v", lang, "--", text]
     elif engine == "spd-say":
@@ -1216,6 +1225,104 @@ def cmd_wake_apply() -> int:
     return 0
 
 
+# ── Free voices (piper) ──────────────────────────────────────────────────────────────────────
+
+# Voices that may be used and shared freely, each with the exact size and SHA-256 of its model: a
+# download that is not exactly that file is thrown away. Every entry says its licence.
+VOICES = {
+    "fr_FR-siwis-medium": {
+        "language": "French", "licence": "CC BY 4.0 (give credit: SIWIS voice, University of Edinburgh)",
+        "path": "fr/fr_FR/siwis/medium/", "onnx_size": 63221984,
+        "onnx_sha256": "b1d946fd68d0347155fa59bce0a018924abbef3c1561181db45ca463d83963ef",
+    },
+}
+VOICE_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+VOICE_JSON_MAX = 1_000_000
+
+
+def fetch_to(url: str, target: str, limit: int) -> str:
+    """Download url to target (a new file), at most limit bytes; return its SHA-256. Redirects are
+    followed (the files live on a content network); only https, or this computer, is accepted."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" and not (parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost", "::1")):
+        raise AssistantError("Refused: voices are downloaded over https only.")
+    digest = hashlib.sha256()
+    total = 0
+    request = urllib.request.Request(url, headers={"User-Agent": "wille-assistant"})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response, open(target, "wb") as out:
+            while True:
+                block = response.read(1 << 20)
+                if not block:
+                    break
+                total += len(block)
+                if total > limit:
+                    raise AssistantError("The download is larger than expected; stopped.")
+                digest.update(block)
+                out.write(block)
+    except (urllib.error.URLError, OSError, TimeoutError) as error:
+        raise AssistantError("Download failed: %s" % getattr(error, "reason", error))
+    return digest.hexdigest()
+
+
+def install_voice(name: str, base: str = VOICE_BASE, table: dict | None = None) -> dict:
+    voices = VOICES if table is None else table
+    if name not in voices:
+        raise AssistantError("Unknown voice %r. Known: %s" % (name, ", ".join(sorted(voices))))
+    entry = voices[name]
+    folder = voices_dir()
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    onnx, config_file = os.path.join(folder, name + ".onnx"), os.path.join(folder, name + ".onnx.json")
+    stage = tempfile.mkdtemp(dir=folder, prefix=".download-")
+    try:
+        got = os.path.join(stage, "model")
+        if fetch_to(base + entry["path"] + name + ".onnx", got, entry["onnx_size"]) != entry["onnx_sha256"] \
+                or os.path.getsize(got) != entry["onnx_size"]:
+            raise AssistantError("The file is not the voice that was expected (size or SHA-256 differs); thrown away.")
+        got_json = os.path.join(stage, "config")
+        fetch_to(base + entry["path"] + name + ".onnx.json", got_json, VOICE_JSON_MAX)
+        try:
+            with open(got_json, encoding="utf-8") as handle:
+                rate = int(json.load(handle)["audio"]["sample_rate"])
+        except (OSError, ValueError, KeyError, TypeError):
+            raise AssistantError("The voice description is not valid; thrown away.")
+        if not 8000 <= rate <= 48000:
+            raise AssistantError("The voice description is not valid; thrown away.")
+        os.chmod(got, 0o644)
+        os.chmod(got_json, 0o644)
+        os.replace(got, onnx)
+        os.replace(got_json, config_file)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    return {"voice": name, "path": onnx, "licence": entry["licence"], "piper": bool(piper_program())}
+
+
+PIPER_HELP = ("piper is not installed. It is in the AUR (not in the official repositories): "
+              "yay -S piper-tts-bin (or piper-tts). Until then espeak-ng speaks.")
+
+
+def cmd_voice(args: list) -> int:
+    if args[:1] == ["install"]:
+        name = args[1] if len(args) > 1 else "fr_FR-siwis-medium"
+        try:
+            done = install_voice(name)
+        except AssistantError as error:
+            print(str(error), file=sys.stderr)
+            return 1
+        print("Installed %s in %s" % (done["voice"], os.path.dirname(done["path"])))
+        print("Licence: %s" % done["licence"])
+        print("Set Settings > ASSISTANT > Spoken answers to ON." if done["piper"] else PIPER_HELP)
+        return 0
+    folder = voices_dir()
+    have = set(os.listdir(folder)) if os.path.isdir(folder) else set()
+    for name, entry in sorted(VOICES.items()):
+        print("%-22s %-8s %s%s" % (name, entry["language"], entry["licence"],
+                                   "  [installed]" if name + ".onnx" in have else ""))
+    print("piper: %s" % (piper_program() or "not installed"))
+    print("install one with: wille ai voice install [NAME]")
+    return 0
+
+
 # ── Command line ─────────────────────────────────────────────────────────────────────────────
 
 
@@ -1257,6 +1364,8 @@ def main(argv: list) -> int:
         return cmd_wake()
     if command == "wake-apply":
         return cmd_wake_apply()
+    if command == "voice":
+        return cmd_voice(rest)
     print(__doc__, file=sys.stderr)
     return 2
 

@@ -640,6 +640,129 @@ class VoiceTests(AssistantCase):
         self.assertIn("NO SPEECH MODEL", " ".join(status["problems"]))
 
 
+class FreeVoiceTests(AssistantCase):
+    """wille ai voice install: a checked download of a free voice, against a small local server."""
+
+    def serve(self, files: dict) -> str:
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:  # noqa: N802
+                if self.path.startswith("/go/"):
+                    self.send_response(302)
+                    self.send_header("Location", "/" + self.path[4:])
+                    self.end_headers()
+                    return
+                body = files.get(self.path.lstrip("/"))
+                if body is None:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args) -> None:
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+        return f"http://127.0.0.1:{server.server_address[1]}/"
+
+    def module(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("assistant_ctl_under_test", TOOL)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        os.environ["WILLE_AI_VOICES"] = str(self.root / "voices")
+        self.addCleanup(os.environ.pop, "WILLE_AI_VOICES", None)
+        return module
+
+    def table(self, model: bytes) -> dict:
+        import hashlib
+        return {"x_X-test-medium": {"language": "Test", "licence": "CC0", "path": "v/",
+                                    "onnx_size": len(model), "onnx_sha256": hashlib.sha256(model).hexdigest()}}
+
+    GOOD_JSON = json.dumps({"audio": {"sample_rate": 22050}}).encode()
+
+    def test_a_voice_that_matches_is_installed_through_a_redirect(self) -> None:
+        model = b"onnx-bytes" * 100
+        base = self.serve({"v/x_X-test-medium.onnx": model, "v/x_X-test-medium.onnx.json": self.GOOD_JSON})
+        ctl = self.module()
+        done = ctl.install_voice("x_X-test-medium", base + "go/", self.table(model))
+        folder = self.root / "voices"
+        self.assertEqual((folder / "x_X-test-medium.onnx").read_bytes(), model)
+        self.assertEqual(done["licence"], "CC0")
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["x_X-test-medium.onnx", "x_X-test-medium.onnx.json"])
+
+    def test_a_file_that_is_not_the_expected_one_is_thrown_away(self) -> None:
+        model = b"onnx-bytes" * 100
+        base = self.serve({"v/x_X-test-medium.onnx": b"evil-bytes" * 100, "v/x_X-test-medium.onnx.json": self.GOOD_JSON})
+        ctl = self.module()
+        with self.assertRaises(ctl.AssistantError):
+            ctl.install_voice("x_X-test-medium", base, self.table(model))
+        self.assertEqual(list((self.root / "voices").iterdir()), [])
+
+    def test_a_download_larger_than_expected_is_stopped(self) -> None:
+        model = b"onnx-bytes" * 100
+        base = self.serve({"v/x_X-test-medium.onnx": model * 3, "v/x_X-test-medium.onnx.json": self.GOOD_JSON})
+        ctl = self.module()
+        with self.assertRaises(ctl.AssistantError):
+            ctl.install_voice("x_X-test-medium", base, self.table(model))
+        self.assertEqual(list((self.root / "voices").iterdir()), [])
+
+    def test_a_bad_description_is_thrown_away(self) -> None:
+        model = b"onnx-bytes" * 100
+        for bad in (b"not json", json.dumps({"audio": {"sample_rate": 5}}).encode(), b"{}"):
+            base = self.serve({"v/x_X-test-medium.onnx": model, "v/x_X-test-medium.onnx.json": bad})
+            ctl = self.module()
+            with self.assertRaises(ctl.AssistantError):
+                ctl.install_voice("x_X-test-medium", base, self.table(model))
+            self.assertEqual(list((self.root / "voices").iterdir()), [])
+
+    def test_only_https_or_this_computer_and_only_known_names(self) -> None:
+        ctl = self.module()
+        with self.assertRaises(ctl.AssistantError):
+            ctl.fetch_to("http://example.com/x", str(self.root / "out"), 10)
+        with self.assertRaises(ctl.AssistantError):
+            ctl.fetch_to("file:///etc/passwd", str(self.root / "out"), 10)
+        with self.assertRaises(ctl.AssistantError):
+            ctl.install_voice("../../etc/passwd")
+
+    def test_the_built_in_voice_is_pinned_and_free(self) -> None:
+        ctl = self.module()
+        entry = ctl.VOICES["fr_FR-siwis-medium"]
+        self.assertRegex(entry["onnx_sha256"], r"^[0-9a-f]{64}$")
+        self.assertIn("CC BY 4.0", entry["licence"])
+        self.assertTrue(ctl.VOICE_BASE.startswith("https://"))
+
+    def test_the_list_and_the_command(self) -> None:
+        done = subprocess.run([str(WILLE), "ai", "voice"], env=self.env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("fr_FR-siwis-medium", done.stdout)
+        self.assertIn("piper:", done.stdout)
+        refused = subprocess.run([str(WILLE), "ai", "voice", "install", "nope"], env=self.env, capture_output=True, text=True)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("Unknown voice", refused.stderr)
+
+    def test_the_newer_piper_name_is_found(self) -> None:
+        ctl = self.module()
+        voices = self.root / "voices"
+        voices.mkdir(parents=True)
+        (voices / "fr_FR-x.onnx").write_bytes(b"x")
+        stub = self.root / "bin/piper-tts"
+        stub.write_text("#!/bin/sh\ncat >/dev/null\n")
+        stub.chmod(0o755)
+        for gone in ("espeak-ng", "spd-say"):
+            self.assertFalse((self.root / "bin" / gone).exists())
+        old_path = os.environ["PATH"]
+        os.environ["PATH"] = f"{self.root / 'bin'}:{old_path}"
+        self.addCleanup(os.environ.__setitem__, "PATH", old_path)
+        self.assertEqual(ctl.piper_program(), "piper-tts")
+        self.assertEqual(ctl.speaker(), "piper")
+
+
 class StaticTests(unittest.TestCase):
     def test_the_window_shows_the_model_as_plain_text_only(self) -> None:
         text = (QS / "widgets/Assistant.qml").read_text()
