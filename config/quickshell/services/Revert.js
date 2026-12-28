@@ -7,10 +7,11 @@
 //   Revert.remaining(t, Date.now())   // 10, then 9 ... 0
 //   Revert.expired(t, Date.now())     // true once the time is up
 //
-// Only the settings you can lose your way with are tried this way (the look of the screen, the
-// cursor, where the dock is); text and shortcut settings are saved as before.
+// Only the settings you can lose your way with are tried this way (the cursor, where the dock is,
+// motion); text and shortcut settings are saved as before. The color scheme is not: DARK and LIGHT
+// are both readable, and a choice that went back by itself after ten seconds looked like a bug.
 
-var TRIED = ["color-scheme", "motion", "cursor", "cursor-name", "cursor-size", "dock-edge", "dock-mode"]
+var TRIED = ["motion", "cursor", "cursor-name", "cursor-size", "dock-edge", "dock-mode"]
 var SECONDS = 10
 
 // True when a change to this key, applied "now", is tried first.

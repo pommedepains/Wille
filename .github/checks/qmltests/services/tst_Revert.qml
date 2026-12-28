@@ -7,7 +7,7 @@ TestCase {
 
     function test_only_the_settings_you_can_lose_your_way_with_are_tried() {
         compare(Revert.eligible("cursor-size", "now"), true)
-        compare(Revert.eligible("color-scheme", "now"), true)
+        compare(Revert.eligible("color-scheme", "now"), false)     // kept at once: it never goes back by itself
         compare(Revert.eligible("dock-edge", "now"), true)
         compare(Revert.eligible("bar-title", "now"), false)
         compare(Revert.eligible("bind-files", "now"), false)
@@ -54,8 +54,8 @@ TestCase {
         compare(Revert.expired(null, 10000), false)
     }
     function test_the_footer_names_the_setting_and_the_time() {
-        var t = Revert.begin(null, "color-scheme", "Color scheme", "system", "dark", 10, 0)
-        compare(Revert.message(t, 7), "KEEP COLOR SCHEME?  GOES BACK IN 7 S")
+        var t = Revert.begin(null, "cursor-size", "Cursor size", "24", "32", 10, 0)
+        compare(Revert.message(t, 7), "KEEP CURSOR SIZE?  GOES BACK IN 7 S")
         compare(Revert.message(null, 7), "")
     }
 }
