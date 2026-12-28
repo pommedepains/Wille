@@ -11,7 +11,7 @@
 // motion); text and shortcut settings are saved as before. The color scheme is not: DARK and LIGHT
 // are both readable, and a choice that went back by itself after ten seconds looked like a bug.
 
-var TRIED = ["motion", "cursor", "cursor-name", "cursor-size", "dock-edge", "dock-mode"]
+var TRIED = ["color-depth", "motion", "cursor", "cursor-name", "cursor-size", "dock-edge", "dock-mode"]
 var SECONDS = 10
 
 // True when a change to this key, applied "now", is tried first.

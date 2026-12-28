@@ -9,6 +9,7 @@ TestCase {
         compare(Revert.eligible("cursor-size", "now"), true)
         compare(Revert.eligible("color-scheme", "now"), false)     // kept at once: it never goes back by itself
         compare(Revert.eligible("dock-edge", "now"), true)
+        compare(Revert.eligible("color-depth", "now"), true)      // a screen that cannot show 10 bits goes black: the net stays
         compare(Revert.eligible("bar-title", "now"), false)
         compare(Revert.eligible("bind-files", "now"), false)
     }

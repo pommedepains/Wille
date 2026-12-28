@@ -859,6 +859,7 @@ file that updates never replace (see "Your settings file" below).
 | --- | --- | --- |
 | Keyboard layout | AZERTY, QWERTY | at once (also the lock and the login screen) |
 | Color scheme | system, dark, light | at once (see "Dark mode") |
+| Color depth | 8-bit, 10-bit | at once, on trial for ten seconds (see "Color depth") |
 | Interface sounds | on, off | at once |
 | Reconnect Bluetooth | on, off | at once (see "Reconnecting") |
 | Panel loading | background, on demand, at start | after the shell restarts |
@@ -901,6 +902,16 @@ old value back. Closing the menu keeps the change. Changing another setting keep
 one. Nothing else (typed values, shortcuts, settings that need a restart) is tried.
 
 ### Dark mode
+
+### Color depth
+
+`Color depth` in APPEARANCE sets every screen to 10 bits per colour (1024 levels instead of 256), which removes
+the visible bands in gradients and dark scenes. It is **10-BIT by default**; choose 8-BIT to go back. The
+screen, the cable and the graphics driver all have to carry it: when one cannot, Hyprland falls back to 8 bits
+by itself, and the change is on trial for ten seconds (KEEP with `Y`, or it goes back) in case a screen goes
+black. Hyprland's own border colours are still 8-bit, and a few programs cannot capture the screen in 10 bits
+(try a screenshot after the change). To check what a screen really uses: `hyprctl monitors | grep -i format`
+shows `XRGB2101010` for 10 bits and `XRGB8888` for 8.
 
 `Color scheme` in APPEARANCE tells the applications whether you want a dark or a light
 theme. DARK sets `org.gnome.desktop.interface color-scheme` to `prefer-dark`, which the

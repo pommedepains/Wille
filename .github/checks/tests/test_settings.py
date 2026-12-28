@@ -104,7 +104,7 @@ class SettingsTests(unittest.TestCase):
     def test_the_list_describes_every_setting_for_the_menu(self) -> None:
         self.run_script("--set", "lock-seconds", "60")
         rows = [line.split("\t") for line in self.run_script("--list").stdout.splitlines()]
-        self.assertEqual([r[0] for r in rows], ["color-scheme", "night-mode", "dnd-night", "night-from", "night-until", "motion", "cursor", "cursor-name", "cursor-size", "bar-title", "bar-text", "dock-edge", "dock-mode", "terminal-suggest", "safe-mode", "upgrade-snapshot", "panels", "app-browser", "app-files", "app-terminal", "app-editor", "app-image", "app-video", "app-music", "app-pdf", "keyboard", "bind-browser", "bind-files", "bind-terminal", "bind-dropdown", "bind-settings", "bind-shortcuts", "bind-record", "bind-record-screen", "bind-lock", "bind-notes", "bind-clipboard", "bind-minimize", "bind-restore", "bind-taskbar", "bind-assistant", "bind-assistant-listen", "sounds", "bt-reconnect", "idle-lock", "lock-attempts", "lock-seconds", "ai-backend", "ai-model", "ai-endpoint", "ai-actions", "ai-persona", "ai-persona-text", "ai-voice", "ai-mic"])
+        self.assertEqual([r[0] for r in rows], ["color-scheme", "color-depth", "night-mode", "dnd-night", "night-from", "night-until", "motion", "cursor", "cursor-name", "cursor-size", "bar-title", "bar-text", "dock-edge", "dock-mode", "terminal-suggest", "safe-mode", "upgrade-snapshot", "panels", "app-browser", "app-files", "app-terminal", "app-editor", "app-image", "app-video", "app-music", "app-pdf", "keyboard", "bind-browser", "bind-files", "bind-terminal", "bind-dropdown", "bind-settings", "bind-shortcuts", "bind-record", "bind-record-screen", "bind-lock", "bind-notes", "bind-clipboard", "bind-minimize", "bind-restore", "bind-taskbar", "bind-assistant", "bind-assistant-listen", "sounds", "bt-reconnect", "idle-lock", "lock-attempts", "lock-seconds", "ai-backend", "ai-model", "ai-endpoint", "ai-actions", "ai-persona", "ai-persona-text", "ai-voice", "ai-mic"])
         for row in rows:
             self.assertEqual(len(row), 7, row)
         by_key = {r[0]: r for r in rows}
@@ -242,3 +242,13 @@ class SettingsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ColorDepthTests(unittest.TestCase):
+    def test_ten_bits_by_default_and_eight_on_request(self) -> None:
+        lua = (REPO_ROOT / "config/hypr/hyprland.lua").read_text(encoding="utf-8")
+        self.assertIn('local bitdepth = wille_conf("color-depth") == "8" and 8 or 10', lua)
+        self.assertRegex(lua, r"hl\.monitor\(\{[^}]*bitdepth = bitdepth,")
+        row = next(line for line in (REPO_ROOT / "config/quickshell/wille-settings.sh").read_text(encoding="utf-8").splitlines()
+                   if line.startswith("color-depth|"))
+        self.assertTrue(row.endswith("|10|8:8-BIT,10:10-BIT|now"), row)

@@ -134,6 +134,10 @@ local function read_monitor_choices()
 end
 read_monitor_choices()
 
+-- Color depth chosen in the settings menu (Color depth): 10 bits unless 8 is asked for. A screen or
+-- a cable that cannot carry 10 bits is dropped to 8 by Hyprland itself.
+local bitdepth = wille_conf("color-depth") == "8" and 8 or 10
+
 for _, name in ipairs(monitor_order) do
     local choice = monitors[name]
     hl.monitor({
@@ -141,6 +145,7 @@ for _, name in ipairs(monitor_order) do
         mode     = choice.mode,
         position = choice.position,
         scale    = choice.scale,
+        bitdepth = bitdepth,
     })
 end
 
