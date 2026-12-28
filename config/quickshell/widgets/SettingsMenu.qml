@@ -533,7 +533,8 @@ Scope {
             Rectangle {
                 id: card
                 readonly property real headHeight: 64 * root.s
-                readonly property real footHeight: 44 * root.s
+                // The line of messages at the bottom grows to hold a long message (three lines at most).
+                readonly property real footHeight: Math.max(44 * root.s, footText.implicitHeight + 24 * root.s)
                 readonly property real sideWidth: 200 * root.s
                 // A fixed size: the card does not change shape from one family to the next.
                 width: Math.min(900 * root.s, panel.width - 32)
@@ -846,10 +847,13 @@ Scope {
                         MenuFooterButton { text: "Z  REVERT"; reducedMotion: root.reducedMotion; width: 112 * root.s; onClicked: root.revertTrial() }
                     }
                     Text {
+                        id: footText
                         anchors.verticalCenter: parent.verticalCenter
                         x: 16 * root.s
                         width: parent.width - 32 * root.s - (root.trial ? 240 * root.s : 0)
                         horizontalAlignment: root.trial ? Text.AlignLeft : Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 3
                         elide: Text.ElideRight
                         text: root.trial ? Revert.message(root.trial, root.trialLeft) : root.capturing ? (root.captureNote !== "" ? root.captureNote + "  ·  TRY AGAIN, OR ESC TO CANCEL"
                                                       : "PRESS THE NEW KEYS · ESC CANCEL")

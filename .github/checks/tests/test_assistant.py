@@ -604,6 +604,8 @@ class StaticTests(unittest.TestCase):
         self.assertIn("wrapMode: Text.WordWrap", note)
         self.assertIn("maximumLineCount: 6", note)
         self.assertIn("textColumn.implicitHeight", text)
+        self.assertIn("footText.implicitHeight", text)               # and so does the line of messages at the bottom
+        self.assertRegex(text, r"id: footText[\s\S]{0,400}wrapMode: Text.WordWrap")
 
     def test_the_window_never_runs_a_shell(self) -> None:
         text = (QS / "widgets/Assistant.qml").read_text()
