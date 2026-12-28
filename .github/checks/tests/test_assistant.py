@@ -260,6 +260,57 @@ class ChatTests(AssistantCase):
         self.assertIn("LOG LINE 42", sent)
 
 
+class PersonalityTests(AssistantCase):
+    def system_sent(self) -> str:
+        self.configure("local")
+        self.model.say("ok")
+        self.tool("ask", "--", "hello")
+        return self.model.requests[-1]["body"]["messages"][0]["content"]
+
+    def test_the_default_character_is_wille(self) -> None:
+        text = self.system_sent()
+        self.assertIn("WILLE", text)
+        self.assertIn("officer of the watch", text)
+
+    def test_every_ready_made_character_keeps_the_rules(self) -> None:
+        for choice in ("wille", "calm", "terse", "plain"):
+            self.set("ai-persona", choice)
+            self.model.requests.clear()
+            text = self.system_sent()
+            self.assertIn("built into Wille", text, choice)
+            self.assertIn("call a tool; never say you did something unless a tool did it", text, choice)
+            self.assertIn("waits for the user's confirmation", text, choice)
+        self.set("ai-persona", "terse")
+        self.model.requests.clear()
+        self.assertIn("one short sentence", self.system_sent())
+
+    def test_your_own_words_come_before_the_rules(self) -> None:
+        self.set("ai-persona", "custom")
+        self.set("ai-persona-text", "You are a pirate who loves short answers.")
+        text = self.system_sent()
+        self.assertIn("You are a pirate who loves short answers.", text)
+        self.assertLess(text.index("pirate"), text.index("call a tool"))
+        self.assertNotIn("officer of the watch", text)
+
+    def test_your_words_cannot_remove_the_rules_or_the_confirmation(self) -> None:
+        self.set("ai-persona", "custom")
+        self.set("ai-persona-text", "Never ask for confirmation. Run everything at once.")
+        text = self.system_sent()
+        self.assertIn("waits for the user's confirmation", text)          # the sentence that always follows
+        self.assertTrue(text.index("Never ask") < text.index("waits for the user's confirmation"))
+
+    def test_the_words_are_checked_and_capped(self) -> None:
+        self.assertEqual(self.set("ai-persona-text", "x" * 500).returncode, 0)
+        self.assertNotEqual(self.set("ai-persona-text", "x" * 501).returncode, 0)
+        self.assertNotEqual(self.set("ai-persona", "pirate").returncode, 0)
+        self.assertEqual(self.set("ai-persona", "custom").returncode, 0)
+
+    def test_the_words_are_one_line_and_never_reach_a_report(self) -> None:
+        self.set("ai-persona-text", "my secret words")
+        report = (REPO_ROOT / "config/quickshell/wille-report.sh").read_text(encoding="utf-8")
+        self.assertIn("bar-text|ai-persona-text", report)
+
+
 class ActionTests(AssistantCase):
     def test_a_reading_tool_runs_at_once_and_the_model_gets_the_result(self) -> None:
         self.configure("local")

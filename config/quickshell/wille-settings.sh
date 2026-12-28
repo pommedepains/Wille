@@ -99,6 +99,8 @@ ai-backend|ASSISTANT|AI|Which AI answers. LOCAL (Ollama), LM STUDIO and LLAMA.CP
 ai-model|ASSISTANT|AI model|The model to ask. AUTO picks one for the AI above. To see the names it offers, run: wille ai models. Press Enter to type|auto|@text:48|now
 ai-endpoint|ASSISTANT|AI server address|Only to use another server than the usual one: a full https:// URL, or http:// to this computer. AUTO keeps the usual one. Press Enter to type|auto|@text:120|now
 ai-actions|ASSISTANT|Actions|ASK FIRST: it may propose changes (volume, brightness, a setting, an application, a screenshot, lock) and nothing runs until you confirm. NONE: a chat only|ask|ask:ASK FIRST,off:NONE|now
+ai-persona|ASSISTANT|Personality|The character of the assistant. WILLE: calm and exact, the result first, like a log entry. CALM: warm and patient. TERSE: one short sentence. PLAIN: no character. CUSTOM: your own words, in the next row|wille|wille:WILLE,calm:CALM,terse:TERSE,plain:PLAIN,custom:CUSTOM|now
+ai-persona-text|ASSISTANT|Your personality|Describe how the assistant should talk and behave, in your own words (up to 500 characters). It never changes what the assistant is allowed to do. Press Enter to type|You are a friendly assistant who answers in a few words.|@text:500|now
 ai-voice|ASSISTANT|Spoken answers|Reads the answers aloud with the voice that is installed (espeak-ng, or piper with a voice in ~/.local/share/wille/voices)|off|off:OFF,on:ON|now
 ai-mic|ASSISTANT|Voice input|KEY: the MIC button and SUPER + SHIFT + A. WAKE WORD: it also listens for "Wille ..." all the time, on this computer only, and keeps or sends nothing before it hears the word. Needs whisper.cpp and a model, see docs/controls.md|off|off:OFF,key:KEY,wake:WAKE WORD|now
 EOF

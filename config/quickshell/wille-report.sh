@@ -7,7 +7,7 @@
 # Meant to be sent when something does not work: versions, the last health check, the settings,
 # the end of the Quickshell log and of the logbook. It is read-only; nothing is changed. Your user
 # name, your home folder and the name of the machine are replaced, and the text of the bar
-# (bar-text) is left out, so the file can be shared as it is. Read it before sending anyway.
+# (bar-text) and the words of the assistant's personality (ai-persona-text) are left out, so the file can be shared as it is. Read it before sending anyway.
 #
 # Inputs that tests redirect: WILLE_REPORT_DIR, WILLE_QS_LOG_FILE, WILLE_SETTINGS_FILE,
 # WILLE_JOURNALCTL, WILLE_COREDUMPCTL.
@@ -96,8 +96,8 @@ report() {
     section "HEALTH (last check)"
     if [[ -x "$script_dir/wille-health.sh" ]]; then "$script_dir/wille-health.sh" --status 2>&1; else echo "wille-health.sh not found"; fi
 
-    section "SETTINGS (wille.conf, bar-text left out)"
-    if [[ -r "$settings_file" ]]; then grep -vE '^[[:space:]]*(bar-text)[[:space:]]*=' "$settings_file"; else echo "no settings file"; fi
+    section "SETTINGS (wille.conf, bar-text and ai-persona-text left out)"
+    if [[ -r "$settings_file" ]]; then grep -vE '^[[:space:]]*(bar-text|ai-persona-text)[[:space:]]*=' "$settings_file"; else echo "no settings file"; fi
 
     section "QUICKSHELL LOG (last 200 lines)"
     if [[ -n "${WILLE_QS_LOG_FILE:-}" ]]; then

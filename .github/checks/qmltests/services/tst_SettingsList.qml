@@ -57,6 +57,12 @@ TestCase {
         base[0] = row("cursor", "CURSOR", "Cursor", "custom")
         compare(keys(SettingsList.entries(base, [], "CURSOR", "")), "cursor,cursor-name")
     }
+    function test_the_personality_words_only_show_for_a_custom_personality() {
+        const base = [row("ai-persona", "ASSISTANT", "Personality", "wille"), row("ai-persona-text", "ASSISTANT", "Your personality", "x")]
+        compare(keys(SettingsList.entries(base, [], "ASSISTANT", "")), "ai-persona")
+        base[0] = row("ai-persona", "ASSISTANT", "Personality", "custom")
+        compare(keys(SettingsList.entries(base, [], "ASSISTANT", "")), "ai-persona,ai-persona-text")
+    }
     function test_a_search_matches_label_note_key_group_and_value() {
         compare(keys(SettingsList.entries(rows, tools, "KEYBOARD", "quick")), "bind-notes")                    // label
         compare(keys(SettingsList.entries(rows, tools, "SOUND", "output level")), "volume")                    // note

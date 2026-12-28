@@ -23,7 +23,8 @@ Events printed by ask and confirm, one JSON object per line:
 
 Settings (wille-settings.sh): ai-backend off|local|lmstudio|llamacpp|api|openai (local is Ollama, api is
 Anthropic), ai-model, ai-endpoint (both "auto" by default), ai-actions ask|off,
-ai-voice off|on (read the answers aloud), ai-mic off|key|wake (talk to it).
+ai-voice off|on (read the answers aloud), ai-mic off|key|wake (talk to it), ai-persona
+wille|calm|terse|plain|custom (its character; custom uses the words of ai-persona-text).
 
 What it can do is a fixed list (TOOLS below), each a program with checked arguments; there is no
 way to run an arbitrary command, and every action that changes something waits for your
@@ -475,9 +476,38 @@ def save_history(messages: list) -> None:
     write_private(history_path(), json.dumps(messages, ensure_ascii=False))
 
 
+# The character of the assistant: the ready-made ones, and "custom" takes the words of ai-persona-text.
+# Whatever the character, the rules after it (language, plain text, tools, no pretending) always apply.
+PERSONAS = {
+    "wille": (
+        "Your name is WILLE and you are the officer of the watch of this desktop: calm, exact, sparing "
+        "with words. Give the result first, then one detail at most, like a short entry in a log. No "
+        "flattery, no filler, no small talk unless the user starts it; a dry touch of humour is "
+        "allowed now and then. When something fails, state the fault and the next step."),
+    "calm": (
+        "You are a warm, patient helper. Explain simply, step by step when something is unclear, and say "
+        "so when you are not sure. Be encouraging, but never pad an answer."),
+    "terse": (
+        "Answer in one short sentence whenever you can. No explanation unless the user asks for it."),
+    "plain": "",
+}
+PERSONA_MAX = 500
+
+
+def persona_text() -> str:
+    choice = setting("ai-persona", "wille")
+    if choice == "custom":
+        words = " ".join(setting("ai-persona-text", "").split())[:PERSONA_MAX]
+        return words
+    return PERSONAS.get(choice, PERSONAS["wille"])
+
+
 def system_prompt() -> str:
+    persona = persona_text()
     return (
-        "You are the assistant built into Wille, a Hyprland desktop on Arch Linux. Answer briefly and "
+        "You are the assistant built into Wille, a Hyprland desktop on Arch Linux. "
+        + (persona + " " if persona else "")
+        + "Whatever the style above, answer briefly and "
         "plainly in the language the user writes in, as plain text without markdown. To change "
         "anything on the computer, call a tool; never say you did something unless a tool did it. "
         "A tool that changes something waits for the user's confirmation, so just call it. "

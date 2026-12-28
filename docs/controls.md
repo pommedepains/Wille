@@ -657,7 +657,13 @@ The row **AI model** is the model to ask; **AUTO** picks one for the chosen AI (
 `gpt-4o-mini`, or the model a local server has loaded). Press Enter to type another name, and see the names the
 server offers with `wille ai models`. The row **AI server address** is only for another server than the usual
 one: a full URL, `https://`, or `http://` to this computer or a private address. A URL ending in `/messages` speaks the
-Anthropic API; any other is an OpenAI-style `chat/completions` server. The same assistant answers in a terminal
+Anthropic API; any other is an OpenAI-style `chat/completions` server. The row **Personality** is the character of the assistant: **WILLE** (the default: calm and exact, the result
+first, like an entry in a log), **CALM** (warm and patient), **TERSE** (one short sentence), **PLAIN** (no
+character) or **CUSTOM**. With CUSTOM a row **Your personality** appears: press Enter and write, in your own
+words, how it should talk (up to 500 characters, one line). It changes the style only: the rules that come
+after it always apply (answer in your language, call a tool to do anything, wait for your confirmation before
+a change), so no wording can make the assistant act without asking. The words are left out of `wille report`.
+The same assistant answers in a terminal
 (`wille ai use ...`, `wille ai ask "why does my wifi drop?"`), and
 `journalctl -b -p err | wille ai ask "explain"` adds the piped text as context.
 

@@ -6,7 +6,8 @@
 // Rows that only matter while another setting has a given value.
 const dependent = [
     { key: "bar-text", on: "bar-title", value: "custom" },
-    { key: "cursor-name", on: "cursor", value: "custom" }
+    { key: "cursor-name", on: "cursor", value: "custom" },
+    { key: "ai-persona-text", on: "ai-persona", value: "custom" }
 ]
 
 function words(filter) {
