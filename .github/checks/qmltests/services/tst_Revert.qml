@@ -10,6 +10,9 @@ TestCase {
         compare(Revert.eligible("color-scheme", "now"), false)     // kept at once: it never goes back by itself
         compare(Revert.eligible("dock-edge", "now"), true)
         compare(Revert.eligible("screens", "now"), true)
+        compare(Revert.eligible("screens-main", "now"), true)
+        compare(Revert.eligible("screens-hdr", "now"), true)
+        compare(Revert.eligible("screens-vrr", "now"), true)
         compare(Revert.eligible("screens-best", "now"), true)
         compare(Revert.eligible("screens-scale", "now"), true)
         compare(Revert.eligible("color-depth", "now"), true)      // a screen that cannot show 10 bits goes black: the net stays

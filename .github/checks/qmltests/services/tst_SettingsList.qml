@@ -58,10 +58,20 @@ TestCase {
         compare(keys(SettingsList.entries(base, [], "CURSOR", "")), "cursor,cursor-name")
     }
     function test_the_personality_words_only_show_for_a_custom_personality() {
-        const base = [row("ai-persona", "ASSISTANT", "Personality", "wille"), row("ai-persona-text", "ASSISTANT", "Your personality", "x")]
-        compare(keys(SettingsList.entries(base, [], "ASSISTANT", "")), "ai-persona")
-        base[0] = row("ai-persona", "ASSISTANT", "Personality", "custom")
-        compare(keys(SettingsList.entries(base, [], "ASSISTANT", "")), "ai-persona,ai-persona-text")
+        const base = [row("ai-enabled", "ASSISTANT", "Assistant", "on"), row("ai-persona", "ASSISTANT", "Personality", "wille"),
+                      row("ai-persona-text", "ASSISTANT", "Your personality", "x")]
+        compare(keys(SettingsList.entries(base, [], "ASSISTANT", "")), "ai-enabled,ai-persona")
+        base[1] = row("ai-persona", "ASSISTANT", "Personality", "custom")
+        compare(keys(SettingsList.entries(base, [], "ASSISTANT", "")), "ai-enabled,ai-persona,ai-persona-text")
+    }
+    function test_the_assistant_rows_and_keys_are_hidden_while_it_is_set_aside() {
+        const base = [row("ai-enabled", "ASSISTANT", "Assistant", "off"), row("ai-backend", "ASSISTANT", "AI", "local"),
+                      row("ai-persona", "ASSISTANT", "Personality", "custom"), row("ai-persona-text", "ASSISTANT", "Your personality", "x"),
+                      row("ai-mic", "ASSISTANT", "Voice input", "off"), row("bind-assistant", "KEYBOARD", "Assistant", "SUPER + A")]
+        compare(keys(SettingsList.entries(base, [], "ASSISTANT", "")), "ai-enabled")
+        compare(keys(SettingsList.entries(base, [], "KEYBOARD", "")), "")
+        base[0] = row("ai-enabled", "ASSISTANT", "Assistant", "on")
+        compare(keys(SettingsList.entries(base, [], "ASSISTANT", "")), "ai-enabled,ai-backend,ai-persona,ai-persona-text,ai-mic")
     }
     function test_a_search_matches_label_note_key_group_and_value() {
         compare(keys(SettingsList.entries(rows, tools, "KEYBOARD", "quick")), "bind-notes")                    // label

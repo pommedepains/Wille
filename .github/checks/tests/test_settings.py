@@ -104,7 +104,7 @@ class SettingsTests(unittest.TestCase):
     def test_the_list_describes_every_setting_for_the_menu(self) -> None:
         self.run_script("--set", "lock-seconds", "60")
         rows = [line.split("\t") for line in self.run_script("--list").stdout.splitlines()]
-        self.assertEqual([r[0] for r in rows], ["color-scheme", "color-depth", "screens", "screens-best", "screens-scale", "night-mode", "dnd-night", "night-from", "night-until", "motion", "cursor", "cursor-name", "cursor-size", "bar-title", "bar-text", "dock-edge", "dock-mode", "terminal-suggest", "safe-mode", "upgrade-snapshot", "panels", "app-browser", "app-files", "app-terminal", "app-editor", "app-image", "app-video", "app-music", "app-pdf", "keyboard", "bind-browser", "bind-files", "bind-terminal", "bind-dropdown", "bind-settings", "bind-shortcuts", "bind-record", "bind-record-screen", "bind-lock", "bind-notes", "bind-clipboard", "bind-minimize", "bind-restore", "bind-taskbar", "bind-assistant", "bind-assistant-listen", "sounds", "bt-reconnect", "idle-lock", "lock-attempts", "lock-seconds", "ai-backend", "ai-model", "ai-endpoint", "ai-actions", "ai-persona", "ai-persona-text", "ai-voice", "ai-mic"])
+        self.assertEqual([r[0] for r in rows], ["color-scheme", "color-depth", "screens", "screens-main", "screens-hdr", "screens-vrr", "screens-best", "screens-scale", "night-mode", "dnd-night", "night-from", "night-until", "motion", "cursor", "cursor-name", "cursor-size", "bar-title", "bar-text", "dock-edge", "dock-mode", "terminal-suggest", "safe-mode", "upgrade-snapshot", "panels", "app-browser", "app-files", "app-terminal", "app-editor", "app-image", "app-video", "app-music", "app-pdf", "keyboard", "bind-browser", "bind-files", "bind-terminal", "bind-dropdown", "bind-settings", "bind-shortcuts", "bind-record", "bind-record-screen", "bind-lock", "bind-notes", "bind-clipboard", "bind-minimize", "bind-restore", "bind-taskbar", "bind-assistant", "bind-assistant-listen", "sounds", "bt-reconnect", "idle-lock", "lock-attempts", "lock-seconds", "ai-enabled", "ai-backend", "ai-model", "ai-endpoint", "ai-actions", "ai-persona", "ai-persona-text", "ai-voice", "ai-mic"])
         for row in rows:
             self.assertEqual(len(row), 7, row)
         by_key = {r[0]: r for r in rows}
@@ -266,3 +266,79 @@ class ColorDepthTests(unittest.TestCase):
         self.assertEqual(rows["screens"][4:], ["best", "best:BEST,manual:MANUAL", "now"])
         self.assertEqual(rows["screens-best"][4], "resolution")
         self.assertEqual(rows["screens-scale"][4], "1")
+
+
+@unittest.skipUnless(shutil.which("lua5.4") or shutil.which("lua"), "no Lua interpreter")
+class MonitorBlockTests(unittest.TestCase):
+    """The MONITORS block of hyprland.lua, run on its own with a stand-in for Hyprland."""
+
+    def run_block(self, conf: dict, monitors_conf: str = "") -> list:
+        text = (REPO_ROOT / "config/hypr/hyprland.lua").read_text(encoding="utf-8")
+        block = text[text.index("-- See https://wiki.hypr.land/Configuring/Basics/Monitors/"):text.index('hl.env("PATH"')]
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / "wille").mkdir()
+            (home / "wille/monitors.conf").write_text(monitors_conf, encoding="utf-8")
+            table = ", ".join('["%s"] = "%s"' % (k, v) for k, v in conf.items())
+            program = (
+                f'config_home = "{home}"\n'
+                f"local conf = {{ {table} }}\n"
+                "function wille_conf(key) return conf[key] end\n"
+                "calls = {}\n"
+                "hl = { monitor = function(t) calls[#calls + 1] = string.format('%s|%s|%s|%s|%s', t.output, t.mode, "
+                "t.position, tostring(t.scale), tostring(t.bitdepth)) end, "
+                "workspace_rule = function(t) calls[#calls + 1] = 'ws' .. t.workspace .. '=' .. t.monitor end, "
+                "config = function(t) calls[#calls + 1] = 'config:' .. tostring(t.render and t.render.cm_auto_hdr) .. ':' .. tostring(t.misc and t.misc.vrr) end }\n"
+                + block + "\nio.write(table.concat(calls, '\\n'))")
+            lua = shutil.which("lua5.4") or shutil.which("lua")
+            done = subprocess.run([lua, "-e", program], capture_output=True, text=True, timeout=10)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            return done.stdout.split("\n")
+
+    def test_the_displayport_screen_is_the_main_one_by_default(self) -> None:
+        self.assertEqual(self.run_block({}), [
+            "DP-1|highres|0x0|1|10", "HDMI-A-1|highres|auto|1|10", "|highres|auto|1|10",
+            "config:0:nil", "ws1=DP-1", "ws2=HDMI-A-1"])         # config:0 is auto HDR off
+
+    def test_hdmi_can_be_made_the_main_one(self) -> None:
+        lines = self.run_block({"screens-main": "hdmi"})
+        self.assertEqual(lines[0], "HDMI-A-1|highres|0x0|1|10")
+        self.assertEqual(lines[1], "DP-1|highres|auto|1|10")
+        self.assertEqual(lines[-2:], ["ws1=HDMI-A-1", "ws2=DP-1"])
+
+    def test_best_means_scale_and_depth_follow_the_settings(self) -> None:
+        lines = self.run_block({"screens-best": "refresh", "screens-scale": "auto", "color-depth": "8"})
+        self.assertEqual(lines[0], "DP-1|highrr|0x0|auto|8")
+        self.assertEqual(self.run_block({"screens-scale": "$(id)"})[0], "DP-1|highres|0x0|1|10")   # not a scale: 1
+
+    def test_hdr_and_adaptive_sync_follow_the_settings(self) -> None:
+        self.assertNotIn("config:0:nil", self.run_block({"screens-hdr": "auto"}))
+        self.assertIn("config:nil:1", self.run_block({"screens-hdr": "auto", "screens-vrr": "always"}))
+        self.assertIn("config:nil:2", self.run_block({"screens-hdr": "auto", "screens-vrr": "fullscreen"}))
+        self.assertNotIn("config:nil:nil", self.run_block({"screens-hdr": "auto", "screens-vrr": "$(id)"}))
+
+    def test_the_file_of_choices_only_counts_when_manual(self) -> None:
+        saved = "DP-1|1920x1080@144.00Hz|0x0|1.25\nDP-2|2560x1440@60.00Hz|1920x0|1\n"
+        self.assertEqual(self.run_block({}, saved)[0], "DP-1|highres|0x0|1|10")
+        manual = self.run_block({"screens": "manual"}, saved)
+        self.assertEqual(manual[0], "DP-1|1920x1080@144.00Hz|0x0|1.25|10")
+        self.assertIn("DP-2|2560x1440@60.00Hz|1920x0|1|10", manual)
+
+
+class FullscreenHdrTests(unittest.TestCase):
+    def test_auto_hdr_is_off_unless_asked_for(self) -> None:
+        lua = (REPO_ROOT / "config/hypr/hyprland.lua").read_text(encoding="utf-8")
+        self.assertRegex(lua, r'if wille_conf\("screens-hdr"\) ~= "auto" then\s+hl\.config\(\{ render = \{ cm_auto_hdr = 0 \} \}\)\s+end')
+        row = next(line for line in (REPO_ROOT / "config/quickshell/wille-settings.sh").read_text(encoding="utf-8").splitlines()
+                   if line.startswith("screens-hdr|"))
+        self.assertIn("|off|off:OFF,auto:AUTOMATIC|now", row)
+
+
+class AdaptiveSyncTests(unittest.TestCase):
+    def test_off_by_default_and_the_two_modes_map_to_hyprland_values(self) -> None:
+        lua = (REPO_ROOT / "config/hypr/hyprland.lua").read_text(encoding="utf-8")
+        self.assertIn("local vrr_modes = { always = 1, fullscreen = 2 }", lua)
+        self.assertRegex(lua, r"if vrr_mode then\s+hl\.config\(\{ misc = \{ vrr = vrr_mode \} \}\)\s+end")
+        row = next(line for line in (REPO_ROOT / "config/quickshell/wille-settings.sh").read_text(encoding="utf-8").splitlines()
+                   if line.startswith("screens-vrr|"))
+        self.assertIn("|off|off:OFF,fullscreen:FULLSCREEN,always:ALWAYS|now", row)

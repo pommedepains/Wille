@@ -51,6 +51,9 @@ read -r -d '' SCHEMA_TEXT <<'EOF' || true
 color-scheme|APPEARANCE|Color scheme|DARK tells applications that can ask (GTK, Firefox, Chromium, libadwaita, recent Qt) to use their dark theme; LIGHT the opposite and makes Wille's own panels and bar white; SYSTEM leaves it alone|system|system:SYSTEM,dark:DARK,light:LIGHT|now
 color-depth|APPEARANCE|Color depth|10-BIT shows 1024 levels per colour instead of 256, so gradients have no visible bands. It needs a screen and a cable that carry it; if one does not, Hyprland falls back to 8-BIT by itself. A few programs cannot capture the screen in 10-BIT|10|8:8-BIT,10:10-BIT|now
 screens|APPEARANCE|Screen layout|BEST puts every screen, now or plugged in later, in its best mode. MANUAL uses the resolution, scale and place chosen screen by screen in the Control Center (Screens), which switches this row to MANUAL when you change one|best|best:BEST,manual:MANUAL|now
+screens-main|APPEARANCE|Main screen|The main screen is the left end of the layout, holds workspace 1 and starts with the focus. DISPLAYPORT is the main one when a DisplayPort screen is plugged in (DP-1); HDMI makes HDMI-A-1 the main one. The other screen goes to its right|dp|dp:DISPLAYPORT,hdmi:HDMI|now
+screens-hdr|APPEARANCE|Fullscreen HDR|Hyprland can switch a screen to HDR by itself when a fullscreen video offers it. On a screen that is not a real HDR one, or with 10-BIT, the picture can then turn grey and washed out. OFF keeps every screen in SDR; AUTOMATIC leaves Hyprland to decide|off|off:OFF,auto:AUTOMATIC|now
+screens-vrr|APPEARANCE|Adaptive sync|The screen follows the frame rate of what is shown (FreeSync, G-Sync compatible), which removes tearing and stutter in games. FULLSCREEN uses it only for a fullscreen program, ALWAYS for the whole desktop (can make some screens flicker). It needs a screen and a cable that support it|off|off:OFF,fullscreen:FULLSCREEN,always:ALWAYS|now
 screens-best|APPEARANCE|Best means|RESOLUTION takes the highest resolution a screen supports, then its highest refresh rate. REFRESH takes the highest refresh rate first (for a game screen whose top resolution is slow). Used when the layout is BEST|resolution|resolution:RESOLUTION,refresh:REFRESH RATE|now
 screens-scale|APPEARANCE|Screen scale|AUTO lets Hyprland pick the size of the interface from the density of each screen (sharp screens get a larger interface); the others set it by hand, for every screen without its own choice|1|auto:AUTO,1:100%,1.25:125%,1.5:150%,2:200%|now
 night-mode|APPEARANCE|Automatic night|DARK from the evening hour to the morning hour and LIGHT the rest of the day; your choice above is replaced at each of those two hours, not in between|off|off:OFF,auto:AUTOMATIC|now
@@ -99,6 +102,7 @@ bt-reconnect|DEVICES|Reconnect devices|Connects the paired devices you used last
 idle-lock|LOCK|Lock after idle|Time without keyboard or mouse before the session locks; the screen turns off 30 seconds later|5|1:1 MINUTE,2:2 MINUTES,5:5 MINUTES,10:10 MINUTES,15:15 MINUTES,30:30 MINUTES,60:1 HOUR,0:NEVER|now
 lock-attempts|LOCK|Wrong passwords before lockout|Counted on the lock screen|5|3,5,10,0:NEVER|lock
 lock-seconds|LOCK|First lockout|Doubles after each further failure, up to five minutes|30|15,30,60,120|lock
+ai-enabled|ASSISTANT|Assistant|The assistant is set aside while this is OFF: no window, no keys (SUPER + A), no microphone listening, and the other rows of this family are hidden. Turn it ON to use it|off|off:OFF,on:ON|now
 ai-backend|ASSISTANT|AI|Which AI answers. LOCAL (Ollama), LM STUDIO and LLAMA.CPP run on this computer and send nothing out. ANTHROPIC and OPENAI go over the internet with a key (wille ai key). Open the assistant with SUPER + A|off|off:OFF,local:LOCAL OLLAMA,lmstudio:LM STUDIO,llamacpp:LLAMA.CPP,api:ANTHROPIC,openai:OPENAI|now
 ai-model|ASSISTANT|AI model|The model to ask. AUTO picks one for the AI above. To see the names it offers, run: wille ai models. Press Enter to type|auto|@text:48|now
 ai-endpoint|ASSISTANT|AI server address|Only to use another server than the usual one: a full https:// URL, or http:// to this computer. AUTO keeps the usual one. Press Enter to type|auto|@text:120|now
@@ -225,7 +229,11 @@ tell_dock() {
         bar-*)
             [[ -x "$script_dir/scripts/wille-title.sh" ]] && "$script_dir/scripts/wille-title.sh" --refresh >/dev/null 2>&1
             ;;
-        ai-backend|ai-mic)
+        ai-enabled|ai-backend|ai-mic)
+            # The keys of the assistant are only bound while it is on, so Hyprland reads its file again.
+            if [[ "$1" == ai-enabled ]] && command -v hyprctl >/dev/null 2>&1; then
+                timeout 5 hyprctl reload >/dev/null 2>&1 || true
+            fi
             [[ -f "$script_dir/scripts/assistant_ctl.py" ]] && python3 -S "$script_dir/scripts/assistant_ctl.py" wake-apply >/dev/null 2>&1
             ;;
         night-*)

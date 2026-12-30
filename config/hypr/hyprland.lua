@@ -120,11 +120,17 @@ if not best_scale:match("^[%d%.]+$") and best_scale ~= "auto" then
 end
 local manual = wille_conf("screens") == "manual"
 
+-- The main screen (Settings > APPEARANCE > Main screen): the DisplayPort one unless HDMI is asked for.
+-- It sits at 0x0 (the left end of the layout), holds workspace 1 and starts with the focus; the other
+-- one goes to its right and holds workspace 2. The order below is the order they are placed in.
+local main_screen = wille_conf("screens-main") == "hdmi" and "HDMI-A-1" or "DP-1"
+local side_screen = main_screen == "DP-1" and "HDMI-A-1" or "DP-1"
+
 local monitors = {
-    ["DP-1"]     = { mode = best_mode, position = "0x0", scale = best_scale },
-    ["HDMI-A-1"] = { mode = best_mode, position = "auto", scale = best_scale },
+    [main_screen] = { mode = best_mode, position = "0x0", scale = best_scale },
+    [side_screen] = { mode = best_mode, position = "auto", scale = best_scale },
 }
-local monitor_order = { "DP-1", "HDMI-A-1" }
+local monitor_order = { main_screen, side_screen }
 
 local function read_monitor_choices()
     local file = io.open(config_home .. "/wille/monitors.conf", "r")
@@ -170,17 +176,33 @@ hl.monitor({
     bitdepth = bitdepth,
 })
 
-hl.workspace_rule({ 
-    workspace = "1", 
-    monitor = "DP-1", 
+-- Adaptive sync (Settings > APPEARANCE > Adaptive sync, FreeSync / G-Sync): OFF unless asked for.
+-- misc:vrr is 0 (off), 1 (always) or 2 (fullscreen programs only).
+local vrr_modes = { always = 1, fullscreen = 2 }
+local vrr_mode = vrr_modes[wille_conf("screens-vrr") or ""]
+if vrr_mode then
+    hl.config({ misc = { vrr = vrr_mode } })
+end
+
+-- Fullscreen HDR (Settings > APPEARANCE > Fullscreen HDR). Hyprland switches a screen to HDR by itself
+-- when a fullscreen program (a browser video, mpv) offers HDR content, and with 10 bits on, a screen
+-- that is not a real HDR one, or one that does not come back, shows a washed-out grey picture. OFF
+-- (the default) keeps the screens in SDR; AUTOMATIC leaves Hyprland's own behaviour.
+if wille_conf("screens-hdr") ~= "auto" then
+    hl.config({ render = { cm_auto_hdr = 0 } })
+end
+
+hl.workspace_rule({
+    workspace = "1",
+    monitor = main_screen,
     default = true,
-    persistent = true 
+    persistent = true,
 })
 
-hl.workspace_rule({ 
-    workspace = "2", 
-    monitor = "HDMI-A-1", 
-    persistent = true 
+hl.workspace_rule({
+    workspace = "2",
+    monitor = side_screen,
+    persistent = true,
 })
 
 hl.env("PATH", "/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin")
@@ -397,8 +419,11 @@ hl.bind(shortcut("notes", "SUPER + N"), exec("qs ipc --path " .. shell_quote(qui
     .. " call willeShell toggleNotes"))
 hl.bind(shortcut("clipboard", "SUPER + C"), exec("qs ipc --path " .. shell_quote(quickshell_dir .. "/shell.qml")
     .. " call willeShell toggleClipboard"))
-hl.bind(shortcut("assistant", "SUPER + A"), exec("qs ipc call assistant toggle"))
-hl.bind(shortcut("assistant-listen", "SUPER + SHIFT + A"), exec("qs ipc call assistant listen"))
+-- The assistant is set aside until Settings > ASSISTANT > Assistant is ON: its keys are not bound.
+if wille_conf("ai-enabled") == "on" then
+    hl.bind(shortcut("assistant", "SUPER + A"), exec("qs ipc call assistant toggle"))
+    hl.bind(shortcut("assistant-listen", "SUPER + SHIFT + A"), exec("qs ipc call assistant listen"))
+end
 hl.bind(shortcut("lock", "SUPER + L"), exec(quickshell_script("lock.sh")), { release = true })
 hl.bind("SUPER + Return", exec("qs ipc call willeShell togglePlayer"))
 hl.bind("SUPER + SHIFT + Return", exec("qs ipc call willeShell toggleFront"))

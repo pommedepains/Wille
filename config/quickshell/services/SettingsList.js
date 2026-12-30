@@ -7,7 +7,18 @@
 const dependent = [
     { key: "bar-text", on: "bar-title", value: "custom" },
     { key: "cursor-name", on: "cursor", value: "custom" },
-    { key: "ai-persona-text", on: "ai-persona", value: "custom" }
+    { key: "ai-persona-text", on: "ai-persona", value: "custom" },
+    // While the assistant is set aside (Assistant: OFF) the rest of its family and its keys are hidden.
+    { key: "ai-backend", on: "ai-enabled", value: "on" },
+    { key: "ai-model", on: "ai-enabled", value: "on" },
+    { key: "ai-endpoint", on: "ai-enabled", value: "on" },
+    { key: "ai-actions", on: "ai-enabled", value: "on" },
+    { key: "ai-persona", on: "ai-enabled", value: "on" },
+    { key: "ai-persona-text", on: "ai-enabled", value: "on" },
+    { key: "ai-voice", on: "ai-enabled", value: "on" },
+    { key: "ai-mic", on: "ai-enabled", value: "on" },
+    { key: "bind-assistant", on: "ai-enabled", value: "on" },
+    { key: "bind-assistant-listen", on: "ai-enabled", value: "on" }
 ]
 
 function words(filter) {

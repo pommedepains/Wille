@@ -640,6 +640,11 @@ reported an end (a crash, a power cut), that is a PRIORITY line too. Read them w
 
 ## Assistant
 
+The assistant is **set aside by default**: the first row of the ASSISTANT family, `Assistant`, is OFF, and while it is
+OFF there is no window, no keys (`SUPER + A` and `SUPER + SHIFT + A` are not even bound), no listening microphone and
+the other rows of the family (and its two key rows in KEYBOARD) are hidden. Turn it ON to use it; everything chosen
+before is kept.
+
 `SUPER + A` opens a small window in the corner of the screen, in the style of the start menu. It stays
 open, over the windows, until you close it (the X in its corner, or `SUPER + A` again). **Esc does not
 close it**: it refuses a waiting action, or empties the input. It is off until you choose an AI in
@@ -860,6 +865,9 @@ file that updates never replace (see "Your settings file" below).
 | Keyboard layout | AZERTY, QWERTY | at once (also the lock and the login screen) |
 | Color scheme | system, dark, light | at once (see "Dark mode") |
 | Screen layout | best, manual | at once, on trial for ten seconds (see "Screens") |
+| Main screen | displayport, hdmi | at once, on trial |
+| Fullscreen HDR | off, automatic | at once, on trial |
+| Adaptive sync | off, fullscreen, always | at once, on trial |
 | Best means | resolution, refresh rate | at once, on trial |
 | Screen scale | auto, 100%, 125%, 150%, 200% | at once, on trial |
 | Color depth | 8-bit, 10-bit | at once, on trial for ten seconds (see "Color depth") |
@@ -915,6 +923,18 @@ first, for a game screen whose top resolution is slow. `Screen scale` is 100% fo
 Hyprland choose the size of the interface from the density of each screen (sharp screens get a larger one).
 `Color depth` below adds 10 bits. A change to any of these rows is on trial for ten seconds (KEEP with `Y`), so a
 screen that cannot show it comes back by itself.
+
+`Main screen` says which screen is the main one: **DISPLAYPORT** (`DP-1`, the default) or HDMI (`HDMI-A-1`). The main
+screen is the left end of the layout (position 0x0), holds workspace 1 and the other screen goes to its right and holds
+workspace 2.
+
+`Fullscreen HDR` is **OFF** by default. Hyprland switches a screen to HDR by itself when a fullscreen program (a browser
+video, mpv) offers HDR content; on a screen that is not a real HDR one, or with 10 bits on, the picture can then turn
+grey and washed out, and it does not always come back. OFF keeps every screen in SDR (`render:cm_auto_hdr = 0`);
+AUTOMATIC leaves Hyprland to decide. If a fullscreen video in the browser looks grey, check this row first.
+
+`Adaptive sync` (FreeSync / G-Sync compatible) is **OFF** by default: **FULLSCREEN** uses it for a fullscreen program only,
+**ALWAYS** for the whole desktop (some screens flicker with it). It needs a screen and a cable that support it.
 
 For one screen, the Control Center (Screens) still sets the resolution, scale and place screen by screen. The first
 such choice switches `Screen layout` to **MANUAL**, because BEST ignores `~/.config/wille/monitors.conf`; set it back

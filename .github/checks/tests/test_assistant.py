@@ -83,6 +83,8 @@ class AssistantCase(unittest.TestCase):
         self.model = FakeModel()
         self.addCleanup(self.model.stop)
         self.addCleanup(self.tmp.cleanup)
+        (self.root / "config/wille").mkdir()
+        (self.root / "config/wille/wille.conf").write_text("ai-enabled = on\n", encoding="utf-8")   # not set aside
 
     def configure(self, backend: str = "local", style: str = "openai", **more: str) -> None:
         path = "/v1/chat/completions" if style == "openai" else "/v1/messages"
@@ -258,6 +260,43 @@ class ChatTests(AssistantCase):
         sent = self.model.requests[0]["body"]["messages"][-1]["content"]
         self.assertIn("explain", sent)
         self.assertIn("LOG LINE 42", sent)
+
+
+class SetAsideTests(AssistantCase):
+    """Assistant: OFF (the default) sets it aside completely."""
+
+    def test_off_by_default_nothing_is_answered_heard_or_said(self) -> None:
+        self.set("ai-enabled", "off")
+        self.configure("local")
+        for args in (["ask", "--", "hello"], ["listen"], ["speak", "hello"], ["models"], ["wake"], ["confirm", "yes"]):
+            done = self.tool(*args)
+            self.assertEqual(done.returncode, 1, args)
+            self.assertIn("The assistant is off", json.loads(done.stdout)["text"], args)
+        self.assertEqual(self.model.requests, [])
+        status = json.loads(self.tool("status").stdout)
+        self.assertIn("SET ASIDE", status["problems"][0])
+
+    def test_stopping_a_voice_and_the_voice_list_still_work_while_off(self) -> None:
+        self.set("ai-enabled", "off")
+        self.assertEqual(self.tool("speak", "--stop").returncode, 0)
+        self.assertEqual(self.tool("voice").returncode, 0)
+
+    def test_the_wake_word_listener_never_runs_while_off(self) -> None:
+        self.configure("local", ai_mic="wake")
+        self.set("ai-enabled", "off")
+        done = self.tool("wake-apply")
+        self.assertEqual(json.loads(done.stdout), {"running": False})
+
+    def test_the_keys_are_bound_only_when_on_and_the_family_is_hidden_when_off(self) -> None:
+        lua = (REPO_ROOT / "config/hypr/hyprland.lua").read_text(encoding="utf-8")
+        self.assertRegex(lua, r'if wille_conf\("ai-enabled"\) == "on" then\s+hl\.bind\(shortcut\("assistant"')
+        row = next(line for line in (REPO_ROOT / "config/quickshell/wille-settings.sh").read_text(encoding="utf-8").splitlines()
+                   if line.startswith("ai-enabled|"))
+        self.assertIn("|off|off:OFF,on:ON|now", row)
+        text = (REPO_ROOT / "config/quickshell/services/SettingsList.js").read_text(encoding="utf-8")
+        for key in ("ai-backend", "ai-model", "ai-endpoint", "ai-actions", "ai-persona", "ai-persona-text",
+                    "ai-voice", "ai-mic", "bind-assistant", "bind-assistant-listen"):
+            self.assertIn('{ key: "%s", on: "ai-enabled", value: "on" }' % key, text)
 
 
 class PersonalityTests(AssistantCase):
@@ -787,7 +826,8 @@ class StaticTests(unittest.TestCase):
             self.assertNotIn(word, text)
 
     def test_the_script_runs_no_shell_for_a_tool(self) -> None:
-        text = TOOL.read_text()
+        text = "\n".join(path.read_text() for path in sorted(TOOL.parent.glob("assistant_*.py")))
+        self.assertGreaterEqual(len(list(TOOL.parent.glob("assistant_*.py"))), 4)       # the four parts
         self.assertNotIn("shell=True", text)
         self.assertNotIn("os.system", text)
         self.assertNotIn("eval(", text)
