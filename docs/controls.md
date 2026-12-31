@@ -828,12 +828,16 @@ one says `+3 MORE`; the older cards are not lost, they stay in the history.
 
 `Print` (or `ALT + SHIFT + S`) lets you draw a rectangle; `SHIFT + Print` takes the whole
 screen. A small panel then appears in the bottom right corner with the picture and four
-choices: COPY (to the clipboard, nothing is kept on disk), SAVE (to `~/Screenshots`, named by
-date and time), OPEN (saves it, then opens it in your image viewer) and DISCARD. The panel
+choices: COPY (to the clipboard, nothing is kept on disk), SAVE (to `~/Screenshots`, or the folder of
+Settings, DESKTOP, Screenshot folder, named by date and time), OPEN (saves it, then opens it in your image viewer) and DISCARD. The panel
 does not take the keyboard; click a button. If you ignore it, the picture is saved after 12
 seconds, so a screenshot is never lost. A second screenshot before the first was chosen saves
 the first. Without the shell running, the picture is saved at once and a notification says
 where. From a terminal: `scripts/wille-shot.sh region|screen|text`.
+
+The folder is Settings, DESKTOP, Screenshot folder (`shot-dir` in wille.conf): `~/Pictures/Shots`, or a
+full path. It must be inside your home directory and have no `..`; anything else keeps `~/Screenshots`,
+so a mistyped value never loses a picture. The folder is created when the first picture is saved.
 
 ### Choosing the area
 

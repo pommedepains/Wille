@@ -54,6 +54,32 @@ class ShotTests(unittest.TestCase):
     def waiting_files(self) -> list[Path]:
         return sorted(self.waiting.glob("*.png")) if self.waiting.exists() else []
 
+    def save_with_setting(self, value: str | None) -> subprocess.CompletedProcess[str]:
+        """--save with no WILLE_SHOT_DIR, so the setting "shot-dir" decides the folder."""
+        conf = self.root / ".config/wille/wille.conf"
+        conf.parent.mkdir(parents=True, exist_ok=True)
+        conf.write_text("" if value is None else f"shot-dir = {value}\n", encoding="utf-8")
+        self.waiting.mkdir(exist_ok=True)
+        picture = self.waiting / f"wille-{abs(hash(value))}.png"
+        picture.write_bytes(b"PNGDATA")
+        env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root), "WILLE_SHOT_TMP": str(self.waiting),
+               "XDG_CONFIG_HOME": str(self.root / ".config"), "XDG_STATE_HOME": str(self.root / "state")}
+        return subprocess.run([str(SHOT), "--save", str(picture)], env=env, text=True, capture_output=True, timeout=30)
+
+    def test_the_screenshot_folder_is_a_setting_inside_the_home_directory(self) -> None:
+        done = self.save_with_setting(None)
+        self.assertEqual(Path(done.stdout.strip()).parent, self.root / "Screenshots")
+        done = self.save_with_setting("~/Pictures/Shots")
+        self.assertEqual(Path(done.stdout.strip()).parent, self.root / "Pictures/Shots")
+        self.assertEqual(Path(done.stdout.strip()).read_bytes(), b"PNGDATA")
+        done = self.save_with_setting(f"{self.root}/Elsewhere")
+        self.assertEqual(Path(done.stdout.strip()).parent, self.root / "Elsewhere")
+
+    def test_a_folder_outside_home_or_with_dots_keeps_the_default(self) -> None:
+        for value in ("/etc", "/tmp/shots", "~/../outside", f"{self.root}/a/../../b", "relative/folder", "~"):
+            done = self.save_with_setting(value)
+            self.assertEqual(Path(done.stdout.strip()).parent, self.root / "Screenshots", value)
+
     def test_a_shot_waits_for_the_panel_and_is_not_saved_yet(self) -> None:
         done = self.run_shot("region")
         self.assertEqual(done.returncode, 0, done.stderr)

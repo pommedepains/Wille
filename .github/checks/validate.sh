@@ -364,6 +364,10 @@ if [[ -x /usr/lib/qt6/bin/qmltestrunner ]]; then
     QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_SCALE_FACTOR=1.25 \
         /usr/lib/qt6/bin/qmltestrunner -import .github/checks/qmltests/player/stubs \
             -input .github/checks/qmltests/player/tst_PlayerClose.qml -o -,txt
+    # Components built only from QtQuick and Theme: loaded for real, with Quickshell stubbed.
+    QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+        /usr/lib/qt6/bin/qmltestrunner -import .github/checks/qmltests/player/stubs \
+            -input .github/checks/qmltests/components -o -,txt
     QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
         /usr/lib/qt6/bin/qmltestrunner -import .github/checks/qmltests/lazy/stubs \
             -input .github/checks/qmltests/lazy -o -,txt

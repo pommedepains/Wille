@@ -35,7 +35,20 @@ set -u
 
 here=$(dirname "$(readlink -f "$0")")
 
-save_dir="${WILLE_SHOT_DIR:-$HOME/Screenshots}"
+# The folder is the setting "Screenshot folder" (~/Screenshots by default). Only a folder inside the
+# home directory is used, written as ~/Name or as a full path, with no ".." in it; anything else
+# falls back to the default, so a mistyped value never loses a picture.
+chosen_dir() {
+    local value
+    value=$("$here/../wille-settings.sh" --get shot-dir 2>/dev/null) || return 0
+    case "$value" in \~/*) value="$HOME/${value#\~/}" ;; esac
+    case "$value" in
+        "$HOME"/?*) [[ "$value" != *..* && "$value" != *[[:cntrl:]]* ]] && printf '%s' "$value" ;;
+    esac
+    return 0
+}
+save_dir="${WILLE_SHOT_DIR:-$(chosen_dir)}"
+save_dir="${save_dir:-$HOME/Screenshots}"
 tmp_dir="${WILLE_SHOT_TMP:-${XDG_RUNTIME_DIR:-/tmp}/wille-shot}"
 
 # Only the files this script made are touched: a name under the temporary folder, ending in .png.

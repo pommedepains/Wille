@@ -71,6 +71,7 @@ bar-text|DESKTOP|Bar text|Your words in the middle of the bar, up to 24 characte
 dock-edge|DESKTOP|Taskbar edge|The screen edge where minimized windows are kept|bottom|bottom:BOTTOM,top:TOP,left:LEFT,right:RIGHT|now
 dock-mode|DESKTOP|Taskbar|Retracts out of the way, or stays open while a window is minimized|auto|auto:RETRACTS,always:ALWAYS OPEN|now
 terminal-suggest|DESKTOP|Command suggestions|The rest of a command shown in grey as you type in the terminal, from your history; Right arrow takes it|on|on:ON,off:OFF|restart
+shot-dir|DESKTOP|Screenshot folder|Where screenshots are saved: a folder inside your home, as ~/Pictures/Shots or a full path. Anything else keeps ~/Screenshots. Press Enter to type|~/Screenshots|@text:120|now
 safe-mode|DESKTOP|Safe mode|Three logins within fifteen minutes start the desktop without its panels (bar and shortcuts only) until you restart the shell with SUPER + R; OFF never does this|auto|auto:AUTOMATIC,off:OFF|restart
 upgrade-backup|DESKTOP|Settings backup before updates|wille upgrade first saves your settings, keyboard layout and screen choices in an archive in ~/.config/wille/backups (the last 5 are kept). Put one back with wille settings --import FILE|on|on:ON,off:OFF|now
 upgrade-snapshot|DESKTOP|Snapshot before updates|On a btrfs system, wille upgrade takes a read-only snapshot of the system before it updates|on|on:ON,off:OFF|now
