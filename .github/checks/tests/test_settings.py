@@ -46,6 +46,24 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(self.run_script("--get", "lock-attempts").stdout.strip(), "5")
         self.assertEqual(self.run_script("--get", "lock-seconds").stdout.strip(), "30")
 
+    def test_auto_export_keeps_the_last_five_archives_with_everything_that_is_yours(self) -> None:
+        self.assertEqual(self.run_script("--set", "motion", "reduced").returncode, 0)
+        (self.root / "config/wille").mkdir(parents=True, exist_ok=True)
+        (self.root / "config/wille/monitors.conf").write_text("DP-1|1920x1080@144.00Hz|0x0|1\n")
+        paths = [self.run_script("--auto-export").stdout.strip() for _ in range(7)]
+        self.assertEqual(len(set(paths)), 7)
+        folder = self.root / "config/wille/backups"
+        kept = sorted(p.name for p in folder.glob("upgrade-*.tar.gz"))
+        self.assertEqual(len(kept), 5)
+        import tarfile
+        with tarfile.open(paths[-1]) as archive:
+            names = archive.getnames()
+            self.assertIn("wille.conf", names)
+            self.assertIn("monitors.conf", names)
+            self.assertIn("motion = reduced", archive.extractfile("wille.conf").read().decode())
+        self.assertEqual(oct((Path(paths[-1]).stat().st_mode) & 0o777), "0o600")
+        self.assertEqual(self.run_script("--backups").stdout.count("upgrade-"), 0)     # the list of .conf backups is unchanged
+
     def test_taskbar_settings_default_validate_and_tell_the_shell(self) -> None:
         self.assertEqual(self.run_script("--get", "dock-edge").stdout.strip(), "bottom")
         self.assertEqual(self.run_script("--get", "dock-mode").stdout.strip(), "auto")
@@ -104,7 +122,7 @@ class SettingsTests(unittest.TestCase):
     def test_the_list_describes_every_setting_for_the_menu(self) -> None:
         self.run_script("--set", "lock-seconds", "60")
         rows = [line.split("\t") for line in self.run_script("--list").stdout.splitlines()]
-        self.assertEqual([r[0] for r in rows], ["color-scheme", "color-depth", "screens", "screens-main", "screens-hdr", "screens-vrr", "screens-best", "screens-scale", "night-mode", "dnd-night", "night-from", "night-until", "motion", "cursor", "cursor-name", "cursor-size", "bar-title", "bar-text", "dock-edge", "dock-mode", "terminal-suggest", "safe-mode", "upgrade-snapshot", "panels", "app-browser", "app-files", "app-terminal", "app-editor", "app-image", "app-video", "app-music", "app-pdf", "keyboard", "bind-browser", "bind-files", "bind-terminal", "bind-dropdown", "bind-settings", "bind-shortcuts", "bind-record", "bind-record-screen", "bind-lock", "bind-notes", "bind-clipboard", "bind-minimize", "bind-restore", "bind-taskbar", "bind-assistant", "bind-assistant-listen", "sounds", "bt-reconnect", "idle-lock", "lock-attempts", "lock-seconds", "ai-enabled", "ai-backend", "ai-model", "ai-endpoint", "ai-actions", "ai-persona", "ai-persona-text", "ai-voice", "ai-mic"])
+        self.assertEqual([r[0] for r in rows], ["color-scheme", "color-depth", "screens", "screens-main", "screens-hdr", "screens-vrr", "screens-best", "screens-scale", "night-mode", "dnd-night", "night-from", "night-until", "motion", "cursor", "cursor-name", "cursor-size", "bar-title", "bar-text", "dock-edge", "dock-mode", "terminal-suggest", "safe-mode", "upgrade-backup", "upgrade-snapshot", "panels", "app-browser", "app-files", "app-terminal", "app-editor", "app-image", "app-video", "app-music", "app-pdf", "keyboard", "bind-browser", "bind-files", "bind-terminal", "bind-dropdown", "bind-settings", "bind-shortcuts", "bind-record", "bind-record-screen", "bind-lock", "bind-notes", "bind-clipboard", "bind-minimize", "bind-restore", "bind-taskbar", "bind-assistant", "bind-assistant-listen", "sounds", "bt-reconnect", "idle-lock", "lock-attempts", "lock-seconds", "ai-enabled", "ai-backend", "ai-model", "ai-endpoint", "ai-actions", "ai-persona", "ai-persona-text", "ai-voice", "ai-mic"])
         for row in rows:
             self.assertEqual(len(row), 7, row)
         by_key = {r[0]: r for r in rows}

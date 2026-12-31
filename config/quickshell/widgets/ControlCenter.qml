@@ -188,6 +188,10 @@ Scope {
             }
             if (powerActions.length === 0)
                 powerActions.push({key:"none", label:powerFailed ? "Power profiles failed" : "Power profiles not available"})
+            // What the machine reports about itself (temperatures, fans): readings, not choices.
+            var readings = powerStatus.sensors || []
+            for (var r = 0; r < readings.length; ++r)
+                powerActions.push({key:"info:" + readings[r].key, kind:"row", label:readings[r].label, metadata:readings[r].value})
             powerActions.push({key:"refresh", label:"Refresh", disabled:powerBusy})
             return powerActions
         }
@@ -364,8 +368,9 @@ Scope {
         }
         if (key === "bottom.power") {
             if (powerBusy) return "Changing the power profile…"
-            if (!powerStatus.available) return powerFailed ? "Failed" : "Not available"
-            return powerLabel(powerStatus.active) + (powerStatus.degraded ? "\nPerformance limited · " + powerStatus.degraded : "")
+            var warmth = (powerStatus.sensors || []).length > 0 ? "\n" + powerStatus.sensors[0].label + " · " + powerStatus.sensors[0].value : ""
+            if (!powerStatus.available) return (powerFailed ? "Failed" : "Not available") + warmth
+            return powerLabel(powerStatus.active) + (powerStatus.degraded ? "\nPerformance limited · " + powerStatus.degraded : "") + warmth
         }
         if (key === "bottom.screens") {
             var found = screensStatus.monitors || []
@@ -410,7 +415,7 @@ Scope {
         if (key === "top.diagnose")      return netVerdict === "ALL GOOD"
         if (key === "bottom.volume")     return !audioMuted
         if (key === "bottom.brightness") return brightnessAvailable
-        if (key === "bottom.power")      return powerStatus.available && !powerFailed
+        if (key === "bottom.power")      return (powerStatus.available || (powerStatus.sensors || []).length > 0) && !powerFailed
         if (key === "bottom.gpu")        return gpuActiveId !== ""
         if (key === "bottom.screens")    return (screensStatus.monitors || []).length > 0
         if (key === "left.phone")        return phoneLinkedCount > 0

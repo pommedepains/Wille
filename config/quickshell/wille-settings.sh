@@ -16,6 +16,8 @@
 #   wille-settings.sh --export [FILE]     everything that is yours in one archive: the settings,
 #                                         the keyboard layout and the screen layout (default:
 #                                         ~/wille-settings-<date>.tar.gz)
+#   wille-settings.sh --auto-export       the same archive into backups/ (upgrade-<date>.tar.gz); the
+#                                         last 5 are kept. wille upgrade does it before updating
 #   wille-settings.sh --import FILE       put such an archive back (the present settings are kept
 #                                         as pre-restore-*.conf first)
 #
@@ -70,6 +72,7 @@ dock-edge|DESKTOP|Taskbar edge|The screen edge where minimized windows are kept|
 dock-mode|DESKTOP|Taskbar|Retracts out of the way, or stays open while a window is minimized|auto|auto:RETRACTS,always:ALWAYS OPEN|now
 terminal-suggest|DESKTOP|Command suggestions|The rest of a command shown in grey as you type in the terminal, from your history; Right arrow takes it|on|on:ON,off:OFF|restart
 safe-mode|DESKTOP|Safe mode|Three logins within fifteen minutes start the desktop without its panels (bar and shortcuts only) until you restart the shell with SUPER + R; OFF never does this|auto|auto:AUTOMATIC,off:OFF|restart
+upgrade-backup|DESKTOP|Settings backup before updates|wille upgrade first saves your settings, keyboard layout and screen choices in an archive in ~/.config/wille/backups (the last 5 are kept). Put one back with wille settings --import FILE|on|on:ON,off:OFF|now
 upgrade-snapshot|DESKTOP|Snapshot before updates|On a btrfs system, wille upgrade takes a read-only snapshot of the system before it updates|on|on:ON,off:OFF|now
 panels|DESKTOP|Panel loading|When the control center, power menu and notes are built; on demand is lighter, first open slower|background|background:BACKGROUND,demand:ON DEMAND,eager:AT START|restart
 app-browser|APPS|Web browser|Opens links and runs SUPER + B; the choice is made among the installed programs|-|@apps:browser|now
@@ -633,6 +636,17 @@ cmd_export() {
     printf '%s\n' "$dest"
 }
 
+# --auto-export: an archive for a safe update, kept next to the other backups, the newest five.
+cmd_auto_export() {
+    local dir dest
+    dir=$(backup_dir)
+    mkdir -p -- "$dir" || return 1
+    dest="$dir/upgrade-$(stamp)-$$.tar.gz"      # the process number keeps two in one second apart
+    cmd_export "$dest" >/dev/null || return 1
+    prune 'upgrade-*.tar.gz' 5
+    printf '%s\n' "$dest"
+}
+
 cmd_import() {
     local src="${1:-}" work name
     [[ -n "$src" && -f "$src" && -r "$src" ]] || { printf 'cannot read %s\n' "${src:-(no file)}" >&2; return 1; }
@@ -710,6 +724,7 @@ case "${1:---list}" in
     --restore)    shift; cmd_restore "$@" ;;
     --restore-ui) cmd_restore_ui ;;
     --export)     shift; cmd_export "$@" ;;
+    --auto-export) cmd_auto_export ;;
     --import)     shift; cmd_import "$@" ;;
-    *) printf 'usage: wille-settings.sh [--list|--get KEY|--set KEY VALUE|--reset [KEY]|--env|--exec CMD...|--path|--init|--backup [FILE]|--backups|--restore [FILE]|--restore-ui|--export [FILE]|--import FILE]\n' >&2; exit 2 ;;
+    *) printf 'usage: wille-settings.sh [--list|--get KEY|--set KEY VALUE|--reset [KEY]|--env|--exec CMD...|--path|--init|--backup [FILE]|--backups|--restore [FILE]|--restore-ui|--export [FILE]|--auto-export|--import FILE]\n' >&2; exit 2 ;;
 esac

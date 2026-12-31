@@ -170,6 +170,17 @@ class WilleSnapshotTests(unittest.TestCase):
         self.assertLess(snap, pac, result.stdout)
         self.assertIn("pre-upgrade-", calls[snap])
 
+    def test_upgrade_saves_the_settings_first_and_the_setting_turns_that_off(self) -> None:
+        result = self.wille("upgrade", stdin="n\n")
+        saved = list((self.root / "c/wille/backups").glob("upgrade-*.tar.gz"))
+        self.assertEqual(len(saved), 1, result.stdout)
+        self.assertIn("Backup of your settings", result.stdout)
+        self.assertLess(result.stdout.index("Backup of your settings"), result.stdout.index("System update"))
+        conf = self.root / "c/wille"
+        (conf / "wille.conf").write_text("upgrade-backup = off\n")
+        self.wille("upgrade", stdin="n\n")
+        self.assertEqual(len(list((conf / "backups").glob("upgrade-*.tar.gz"))), 1)       # nothing new
+
     def test_no_snapshot_when_the_system_is_not_btrfs(self) -> None:
         result = self.wille("upgrade", stdin="n\n", FAKE_FS="ext4")
         self.assertFalse([l for l in self.log() if "subvolume" in l])

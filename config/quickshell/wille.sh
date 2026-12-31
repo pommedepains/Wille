@@ -187,6 +187,15 @@ cmd_upgrade() {
     esac
     command -v pacman >/dev/null 2>&1 || { say "wille upgrade needs pacman: this is not an Arch system." >&2; return 1; }
 
+    if [[ "$("$here/wille-settings.sh" --get upgrade-backup 2>/dev/null)" != off ]]; then
+        step "Backup of your settings"
+        if saved=$("$here/wille-settings.sh" --auto-export 2>/dev/null) && [[ -n "$saved" ]]; then
+            say "Saved in $saved (the last 5 are kept; wille settings --import puts one back)."
+        else
+            say "Your settings could not be backed up; the update goes on." >&2
+        fi
+    fi
+
     if [[ "$("$here/wille-settings.sh" --get upgrade-snapshot 2>/dev/null)" != off ]]; then
         step "Snapshot before the update"
         cmd_snapshot pre-upgrade

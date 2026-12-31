@@ -56,6 +56,12 @@ holds it back (a hot laptop, for instance). The installer enables
 offering buttons that do nothing. From a terminal: `scripts/power_ctl.py status` and
 `scripts/power_ctl.py set balanced`.
 
+Below the profiles the page lists the temperatures and speeds it can read without any privilege:
+CPU temperature (k10temp, coretemp, zenpower or cpu_thermal), the fastest fan, and, with an NVIDIA
+card and `nvidia-smi`, the GPU temperature, fan and power draw. A reading that is missing or not
+a number is left out, and the page still opens when the daemon is absent but a sensor exists.
+`scripts/power_ctl.py status` shows the same values under `sensors`.
+
 ## Phone link
 
 The phone link lives in the Control Center (`SUPER + Tab`), on the left, alone in
@@ -465,6 +471,14 @@ it is already in every system snapshot. A home snapshot is browsable as it is, s
 copied back from `/home/.wille-snapshots/NAME/...`; it protects against your own mistakes, not against
 a failing disk (it is on the same disk). If the system is not btrfs nothing happens. If the snapshot fails, `wille upgrade` asks before it goes on.
 Settings, DESKTOP, Snapshot before updates: OFF turns it off.
+
+## Settings backup before updates
+
+Before the snapshot, `wille upgrade` saves your settings (wille.conf, the keyboard layout and the
+screen choices) in an archive in `~/.config/wille/backups`, named `upgrade-DATE-TIME-N.tar.gz`
+(mode 0600). The last five are kept. Put one back with `wille settings --import FILE`; the archive is
+made by `wille settings --auto-export`. If the backup fails, `wille upgrade` warns and goes on.
+Settings, DESKTOP, Settings backup before updates: OFF turns it off.
 
 Going back is done from a live USB (the steps below are not tested on a real machine; read them
 first, and take your time):

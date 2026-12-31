@@ -52,8 +52,9 @@ esac
 """)
         tool.chmod(0o755)
 
-    def run_script(self, *args: str, path: str | None = None) -> subprocess.CompletedProcess[str]:
-        env = {"PATH": path if path is not None else f"{self.bin}:/usr/bin:/bin"}
+    def run_script(self, *args: str, path: str | None = None, **extra: str) -> subprocess.CompletedProcess[str]:
+        env = {"PATH": path if path is not None else f"{self.bin}:/usr/bin:/bin",
+               "WILLE_HWMON_DIR": str(self.root / "no-hwmon"), "WILLE_NVIDIA_SMI": "/nonexistent", **extra}
         return subprocess.run([sys.executable, "-I", str(SCRIPT), *args], env=env, text=True,
                               capture_output=True, timeout=30)
 
@@ -61,6 +62,39 @@ esac
         out = json.loads(self.run_script("status").stdout)
         self.assertEqual(out["profiles"], ["power-saver", "balanced", "performance"])
         self.assertEqual((out["active"], out["available"], out["degraded"]), ("balanced", True, ""))
+
+    def fake_hwmon(self) -> Path:
+        hwmon = self.root / "hwmon"
+        for name, files in {
+            "hwmon0": {"name": "nvme", "temp1_input": "41000"},
+            "hwmon1": {"name": "k10temp", "temp1_input": "52000", "temp1_label": "Tctl", "temp2_input": "70000",
+                       "temp2_label": "Tccd1"},
+            "hwmon2": {"name": "nct6798", "fan1_input": "0", "fan2_input": "1180", "fan3_input": "930"},
+        }.items():
+            (hwmon / name).mkdir(parents=True)
+            for file, text in files.items():
+                (hwmon / name / file).write_text(text + "\n")
+        return hwmon
+
+    def fake_smi(self, line: str) -> Path:
+        tool = self.root / "nvidia-smi"
+        tool.write_text(f"#!/bin/sh\necho '{line}'\n")
+        tool.chmod(0o755)
+        return tool
+
+    def test_sensors_are_read_without_any_privilege(self) -> None:
+        out = json.loads(self.run_script("status", WILLE_HWMON_DIR=str(self.fake_hwmon()),
+                                         WILLE_NVIDIA_SMI=str(self.fake_smi("48, 35, 112.40"))).stdout)
+        values = {s["key"]: s["value"] for s in out["sensors"]}
+        self.assertEqual(values, {"cpu-temp": "52 C", "gpu-temp": "48 C", "gpu-fan": "35 %", "gpu-power": "112 W",
+                                  "case-fan": "1180 RPM"})                     # the Tctl line, the fastest fan
+
+    def test_what_is_not_there_or_not_a_number_is_left_out(self) -> None:
+        out = json.loads(self.run_script("status", WILLE_NVIDIA_SMI=str(self.fake_smi("[N/A], [N/A], 20.5"))).stdout)
+        self.assertEqual([s["key"] for s in out["sensors"]], ["gpu-power"])
+        out = json.loads(self.run_script("status", WILLE_NVIDIA_SMI=str(self.fake_smi("<script>, x, y"))).stdout)
+        self.assertEqual(out["sensors"], [])
+        self.assertEqual(json.loads(self.run_script("status", path="/nonexistent").stdout)["sensors"], [])
 
     def test_set_switches_and_reports_the_new_state(self) -> None:
         done = self.run_script("set", "performance")
