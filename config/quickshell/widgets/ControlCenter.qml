@@ -425,224 +425,65 @@ Scope {
         var d3 = root.details[key]
         return d3 ? d3.on : false
     }
-    // ── Power profile (power-profiles-daemon, through scripts/power_ctl.py) ──
-    property var powerStatus: ({ available: false, active: "", profiles: [], degraded: "" })
-    property bool powerFailed: false
-    readonly property bool powerBusy: powerProc.running
+    // ── Power profile (services/PowerService.qml); the names stay on root ──
+    property alias powerStatus: powerService.status
+    property alias powerFailed: powerService.failed
+    readonly property bool powerBusy: powerService.busy
+    function powerLabel(name) { return powerService.label(name) }
+    function powerBadge(name) { return powerService.badge(name) }
+    function powerRequest(args) { powerService.request(args) }
+    PowerService { id: powerService }
 
-    function powerLabel(name) {
-        return ({ "power-saver": "Power saver", "balanced": "Balanced", "performance": "Performance" })[name] || name
-    }
-    function powerBadge(name) {
-        var badges = []
-        if (name === powerStatus.active) badges.push("ACTIVE")
-        if (name === "performance" && powerStatus.degraded) badges.push("LIMITED")
-        return badges.join(" · ")
-    }
-    function powerRequest(args) {
-        if (powerBusy) return
-        powerProc.command = ["python3", "-S", Qt.resolvedUrl("../scripts/power_ctl.py").toString().replace("file://", "")].concat(args)
-        powerProc.running = true
-    }
-    Process {
-        id: powerProc
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var result = JSON.parse(this.text)
-                    if (!result.ok) throw new Error(result.error || "Power profile unavailable.")
-                    root.powerStatus = result
-                    root.powerFailed = false
-                } catch (error) {
-                    root.powerFailed = true
-                }
-            }
-        }
-        onExited: exitCode => { if (exitCode !== 0) root.powerFailed = true }
-    }
-
-    // ── Volume of each application (scripts/audio_ctl.py) ──
-    property var audioApps: []
-    readonly property bool audioAppBusy: audioAppProc.running
+    // ── Volume of each application (services/AudioAppsService.qml) ──
     readonly property string audioScriptPath: xdgConfigHome + "/quickshell/scripts/audio_ctl.py"
-    property bool audioAppListing: true
-    function audioAppsRefresh() { audioAppRequest(["apps"]) }
-    function audioAppRequest(args) {
-        if (audioAppBusy) return
-        audioAppListing = args[0] === "apps"
-        audioAppProc.command = ["python3", "-S", audioScriptPath].concat(args)
-        audioAppProc.running = true
-    }
-    function audioAppStep(index) {
-        if (/^[0-9]+$/.test(index)) audioAppRequest(["step", index])
-    }
-    Process {
-        id: audioAppProc
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (root.audioAppListing) {
-                    try {
-                        var result = JSON.parse(this.text)
-                        if (Array.isArray(result.apps)) root.audioApps = result.apps
-                    } catch (error) { }
-                } else {
-                    audioAppAgain.restart()
-                }
-            }
-        }
-    }
-    Timer { id: audioAppAgain; interval: 200; onTriggered: root.audioAppsRefresh() }
-    // While the volume sub-menu is in view, the list of applications follows what plays.
-    Timer {
-        interval: 3000; repeat: true; triggeredOnStart: true
-        running: root.open && root.slot === "bottom" && root.sub === "volume"
-        onTriggered: root.audioAppsRefresh()
+    property alias audioApps: audioAppsService.apps
+    property alias audioAppListing: audioAppsService.listing
+    readonly property bool audioAppBusy: audioAppsService.busy
+    function audioAppsRefresh() { audioAppsService.refresh() }
+    function audioAppRequest(args) { audioAppsService.request(args) }
+    function audioAppStep(index) { audioAppsService.step(index) }
+    AudioAppsService {
+        id: audioAppsService
+        scriptPath: root.audioScriptPath
+        // While the volume sub-menu is in view, the list of applications follows what plays.
+        watching: root.open && root.slot === "bottom" && root.sub === "volume"
     }
 
-    // ── Removable drives (scripts/drives_ctl.py) ──
-    property var drivesList: []
-    property bool drivesLoaded: false
-    property bool drivesListing: true
-    property string drivesNote: ""
-    readonly property bool drivesBusy: drivesProc.running
+    // ── Removable drives (services/DrivesService.qml) ──
     readonly property string drivesScriptPath: xdgConfigHome + "/quickshell/scripts/drives_ctl.py"
-    function drivesRequest(args, doneText) {
-        if (drivesBusy) return
-        drivesListing = args[0] === "list"
-        drivesProc.doneText = doneText || ""
-        drivesProc.command = ["python3", "-S", drivesScriptPath].concat(args)
-        drivesProc.running = true
-    }
-    function drivesAct(actionKey) {
-        if (actionKey === "refresh") { drivesNote = ""; drivesRequest(["list"]); return }
-        if (actionKey.indexOf("drive:") !== 0) return
-        var name = actionKey.substring(6)
-        if (!/^[A-Za-z0-9_.-]+$/.test(name)) return
-        var found = drivesList.filter(function(d) { return d.name === name })[0]
-        if (!found) return
-        drivesNote = ""
-        drivesRequest([found.mounted ? "eject" : "mount", name], found.mounted ? "EJECTED \u00b7 SAFE TO UNPLUG" : "MOUNTED")
-    }
-    Process {
-        id: drivesProc
-        property string doneText: ""
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (!root.drivesListing) return
-                try {
-                    var result = JSON.parse(this.text)
-                    if (Array.isArray(result.drives)) { root.drivesList = result.drives; root.drivesLoaded = true }
-                } catch (error) { }
-            }
-        }
-        onExited: exitCode => {
-            if (root.drivesListing) return
-            root.drivesNote = exitCode === 0 ? doneText : "FAILED \u00b7 STILL IN USE?"
-            drivesAgain.restart()
-        }
-    }
-    Timer { id: drivesAgain; interval: 300; onTriggered: root.drivesRequest(["list"]) }
-    Timer {
-        interval: 4000; repeat: true
-        running: root.open && root.slot === "left" && root.sub === "drives"
-        onTriggered: root.drivesRequest(["list"])
+    property alias drivesList: drivesService.list
+    property alias drivesLoaded: drivesService.loaded
+    property alias drivesListing: drivesService.listing
+    property alias drivesNote: drivesService.note
+    readonly property bool drivesBusy: drivesService.busy
+    function drivesRequest(args, doneText) { drivesService.request(args, doneText) }
+    function drivesAct(actionKey) { drivesService.act(actionKey) }
+    DrivesService {
+        id: drivesService
+        scriptPath: root.drivesScriptPath
+        watching: root.open && root.slot === "left" && root.sub === "drives"
     }
 
-    // ── Network diagnostic (scripts/netdiag.py) ──
-    property var netResult: null
-    property string netSpeed: ""
-    property string netVerdict: ""
-    readonly property bool netBusy: netProc.running
+    // ── Network diagnostic (services/NetDiagService.qml) ──
     readonly property string netScriptPath: xdgConfigHome + "/quickshell/scripts/netdiag.py"
-    property string netMode: "run"
-    function netMs(part) {
-        if (!part || part.ms === null || part.ms === undefined) return "NO ANSWER"
-        return Math.round(part.ms) + " MS" + (part.lost > 0 ? " · " + part.lost + "/3 LOST" : "")
-    }
-    function netAct(actionKey) {
-        if (netBusy) return
-        if (actionKey !== "run" && actionKey !== "speed") return
-        netMode = actionKey
-        if (actionKey === "speed") netSpeed = "Measuring…"
-        netProc.command = ["python3", "-S", netScriptPath, actionKey]
-        netProc.running = true
-    }
-    Process {
-        id: netProc
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var result = null
-                try { result = JSON.parse(this.text) } catch (error) { }
-                if (root.netMode === "speed") {
-                    root.netSpeed = result && result.ok ? result.mbit + " MBIT/S" : "FAILED"
-                } else if (result && result.verdict !== undefined) {
-                    root.netResult = result
-                    root.netVerdict = result.verdict
-                }
-            }
-        }
-    }
+    property alias netResult: netService.result
+    property alias netSpeed: netService.speed
+    property alias netVerdict: netService.verdict
+    property alias netMode: netService.mode
+    readonly property bool netBusy: netService.busy
+    function netMs(part) { return netService.ms(part) }
+    function netAct(actionKey) { netService.act(actionKey) }
+    NetDiagService { id: netService; scriptPath: root.netScriptPath }
 
-    // ── Screens (scripts/monitors_ctl.py) ──
-    // A change is applied at once and undone by the helper itself after 15 s unless it is kept.
-    property var screensStatus: ({ monitors: [], pending: false })
-    property bool screensLoaded: false
-    property int screensLeft: 0
-    readonly property bool screensBusy: screensProc.running
+    // ── Screens (services/ScreensService.qml) ──
     readonly property string screensScriptPath: xdgConfigHome + "/quickshell/scripts/monitors_ctl.py"
-
-    function screensRequest(args) {
-        if (screensBusy) return
-        screensProc.isList = args[0] === "list"
-        screensProc.command = ["python3", "-S", screensScriptPath].concat(args)
-        screensProc.running = true
-    }
-    function screensAct(actionKey) {
-        if (screensBusy) return
-        if (actionKey === "refresh") { screensRequest(["list"]); return }
-        if (actionKey === "keep") { screensLeft = 0; screensRequest(["keep"]); return }
-        if (actionKey === "revert") { screensLeft = 0; screensRequest(["revert"]); return }
-        var parts = actionKey.split(":")
-        if (parts.length < 2) return
-        var field = parts[0]
-        var name = parts.slice(1).join(":")
-        if (field !== "mode" && field !== "scale" && field !== "position") return
-        screensLeft = 15
-        screensRequest(["cycle", name, field])
-    }
-    Process {
-        id: screensProc
-        property bool isList: true
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (screensProc.isList) {
-                    var result
-                    try { result = JSON.parse(this.text) } catch (error) { result = null }
-                    if (result && Array.isArray(result.monitors)) {
-                        root.screensStatus = result
-                        if (!result.pending) root.screensLeft = 0
-                    }
-                    root.screensLoaded = true
-                } else {
-                    screensAgain.restart()
-                }
-            }
-        }
-    }
-    Timer { id: screensAgain; interval: 1500; onTriggered: root.screensRequest(["list"]) }
-    // The wait: the helper puts the screens back by itself when it ends.
-    Timer {
-        interval: 1000; repeat: true; running: root.screensLeft > 0
-        onTriggered: {
-            root.screensLeft -= 1
-            if (root.screensLeft <= 0) screensAgain.restart()
-        }
-    }
+    property alias screensStatus: screensService.status
+    property alias screensLoaded: screensService.loaded
+    property alias screensLeft: screensService.left
+    readonly property bool screensBusy: screensService.busy
+    function screensRequest(args) { screensService.request(args) }
+    function screensAct(actionKey) { screensService.act(actionKey) }
+    ScreensService { id: screensService; scriptPath: root.screensScriptPath }
 
     // ── Phone link (KDE Connect, through scripts/phone_ctl.py) ──
     // The phones come from `phone_ctl.py status`; the actions act on the chosen one. KDE's own
@@ -740,93 +581,20 @@ Scope {
         }
     }
 
-    // ── Desktop GPU preference (applied by UWSM at the next login) ──
-    property var gpuStatus: ({ gpus: [], saved: "auto", session: "auto", active: null, supported: false })
-    property string gpuSelection: "auto"
-    property string gpuMessage: ""
-    property bool gpuFailed: false
-    readonly property bool gpuBusy: gpuProc.running
-    readonly property string gpuActiveId: !gpuFailed && gpuStatus.active
-        && gpuStatus.gpus.some(function(gpu) { return gpu.id === gpuStatus.active }) ? gpuStatus.active : ""
-    readonly property bool gpuCanSave: !gpuBusy && !gpuFailed
-        && gpuSelection !== gpuStatus.saved
-        && ((gpuStatus.supported && gpuStatus.gpus.length > 1)
-            || (gpuSelection === "auto" && gpuStatus.saved !== "auto"))
-
-    function gpuLabel(id) {
-        if (id === "auto") return "Automatic"
-        for (var i = 0; i < gpuStatus.gpus.length; ++i)
-            if (gpuStatus.gpus[i].id === id) return gpuStatus.gpus[i].name
-        return "Unavailable GPU " + id
-    }
-
-    function gpuActiveLabel() {
-        return gpuActiveId ? gpuLabel(gpuActiveId) : "UNKNOWN"
-    }
-
-    function gpuBadge(id) {
-        if (gpuFailed) return ""
-        var badges = []
-        if (id === gpuActiveId) badges.push("ACTIVE")
-        if (gpuStatus.pending && id === gpuStatus.saved) badges.push("NEXT LOGIN")
-        return badges.join(" / ")
-    }
-
-    function gpuSelectionDetails() {
-        if (gpuSelection === "auto") return "Let Hyprland choose its primary renderer."
-        var gpu = gpuStatus.gpus.find(function(item) { return item.id === gpuSelection })
-        if (!gpu) return "This GPU is unavailable; login will fall back to automatic selection."
-        return gpu.name + "\n" + gpu.id + " / " + gpu.driver
-            + (gpu.outputs.length ? "\nDisplays: " + gpu.outputs.join(", ") : "")
-    }
-
-    function gpuRequest(request) {
-        if (gpuBusy || (request === "save" && !gpuCanSave)) return
-        gpuMessage = ""
-        gpuFailed = false
-        gpuProc.command = ["python3", Qt.resolvedUrl("../scripts/gpu_ctl.py").toString().replace("file://", ""), request]
-            .concat(request === "save" ? [gpuSelection] : [])
-        gpuProc.running = true
-        gpuTimeout.restart()
-    }
-
-    Process {
-        id: gpuProc
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                gpuTimeout.stop()
-                try {
-                    var result = JSON.parse(this.text)
-                    if (!result.ok) throw new Error(result.error || "GPU settings could not be read.")
-                    if (!Array.isArray(result.gpus) || typeof result.saved !== "string")
-                        throw new Error("Invalid GPU information returned.")
-                    root.gpuStatus = result
-                    root.gpuSelection = result.saved
-                    root.gpuMessage = result.message || ""
-                } catch (error) {
-                    root.gpuFailed = true
-                    root.gpuMessage = String(error.message || error)
-                }
-            }
-        }
-        onExited: exitCode => {
-            gpuTimeout.stop()
-            if (exitCode !== 0 && !root.gpuFailed) {
-                root.gpuFailed = true
-                root.gpuMessage = "GPU helper failed. No change was confirmed; refresh to check the saved choice."
-            }
-        }
-    }
-    Timer {
-        id: gpuTimeout
-        interval: 12000
-        onTriggered: {
-            gpuProc.running = false
-            root.gpuFailed = true
-            root.gpuMessage = "GPU helper timed out. Refresh to check the saved choice."
-        }
-    }
+    // ── Desktop GPU preference (services/GpuService.qml) ──
+    property alias gpuStatus: gpuService.status
+    property alias gpuSelection: gpuService.selection
+    property alias gpuMessage: gpuService.message
+    property alias gpuFailed: gpuService.failed
+    readonly property bool gpuBusy: gpuService.busy
+    readonly property string gpuActiveId: gpuService.activeId
+    readonly property bool gpuCanSave: gpuService.canSave
+    function gpuLabel(id) { return gpuService.label(id) }
+    function gpuActiveLabel() { return gpuService.activeLabel() }
+    function gpuBadge(id) { return gpuService.badge(id) }
+    function gpuSelectionDetails() { return gpuService.selectionDetails() }
+    function gpuRequest(request) { gpuService.request(request) }
+    GpuService { id: gpuService }
 
     // ── System data: Wi-Fi ──
     // Public names stay on root so the presentation and keyboard flow are unchanged.

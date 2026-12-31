@@ -131,7 +131,8 @@ esac
 class WiringTests(unittest.TestCase):
     def test_the_control_center_uses_it_and_the_package_is_listed(self) -> None:
         center = (REPO_ROOT / "config/quickshell/widgets/ControlCenter.qml").read_text()
-        self.assertIn("power_ctl.py", center)
+        self.assertIn("power_ctl.py", (REPO_ROOT / "config/quickshell/services/PowerService.qml").read_text())
+        self.assertIn("PowerService { id: powerService }", center)
         self.assertIn('"bottom.power"', center)
         view = (REPO_ROOT / "config/quickshell/components/controlcenter/ControlCenterView.qml").read_text()
         self.assertIn("onPowerStatusChanged", view)

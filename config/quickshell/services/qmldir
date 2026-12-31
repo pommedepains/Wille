@@ -1,3 +1,9 @@
 module Services
 ShellIpc 1.0 ShellIpc.qml
 WifiService 1.0 WifiService.qml
+PowerService 1.0 PowerService.qml
+AudioAppsService 1.0 AudioAppsService.qml
+DrivesService 1.0 DrivesService.qml
+NetDiagService 1.0 NetDiagService.qml
+ScreensService 1.0 ScreensService.qml
+GpuService 1.0 GpuService.qml
