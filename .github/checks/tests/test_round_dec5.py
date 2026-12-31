@@ -118,6 +118,27 @@ class DoctorTests(unittest.TestCase):
         self.assertIn("set the keyboard back to fr", done.stdout)
         self.assertEqual(done.stdout.count("[MANUAL]"), 1)
 
+    def test_system_findings_are_by_hand_except_the_cache_and_the_mirrors_when_their_tool_is_there(self) -> None:
+        self.health.write_text(
+            "boot=x\nadvisory\tNVIDIA MODESET OFF\nadvisory\tNO SWAP WITH 4 GB OF MEMORY\n"
+            "advisory\t20 ORPHAN PACKAGES\nadvisory\tDISK ALMOST FULL: 95% USED, 4 GB FREE\n"
+            "advisory\tMIRROR LIST 400 DAYS OLD\n")
+        if shutil.which("paccache") or shutil.which("reflector"):
+            self.skipTest("this computer has paccache or reflector, so the by-hand case cannot be shown")
+        env = dict(self.env, PATH=f"{self.bin}:/usr/bin:/bin")
+        by_hand = subprocess.run(["bash", str(DOCTOR), "--fix", "--yes"], env=env, text=True, capture_output=True, timeout=30)
+        self.assertEqual(by_hand.stdout.count("[MANUAL]"), 5 - by_hand.stdout.count("[FIX]"))
+        self.assertNotIn("paccache", self.calls())
+        self.assertNotIn("reflector", self.calls())
+        stub(self.bin, "paccache", 'exit 0')
+        stub(self.bin, "reflector", 'exit 0')
+        done = subprocess.run(["bash", str(DOCTOR), "--fix", "--yes"], env=env, text=True, capture_output=True, timeout=30)
+        self.assertIn("2 repaired", done.stdout)
+        self.assertIn("3 by hand", done.stdout)
+        self.assertIn("paccache -r", self.calls())
+        self.assertIn("reflector --latest 20 --protocol https --sort rate --save /etc/pacman.d/mirrorlist", self.calls())
+        self.assertNotIn("pacman -Rns", self.calls())          # orphans are never removed for you
+
     def test_it_is_a_wille_command_with_completion(self) -> None:
         text = (QS / "wille.sh").read_text()
         self.assertIn('doctor)   shift; "$here/wille-doctor.sh" "$@" ;;', text)

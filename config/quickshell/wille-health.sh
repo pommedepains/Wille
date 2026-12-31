@@ -20,7 +20,10 @@
 # WILLE_COMMANDS_FILE (the list of programs Wille calls, deployed by the installer),
 # WILLE_QS_LOG_FILE (a Quickshell log to read instead of asking `qs log`), WILLE_JOURNALCTL (the
 # journal reader), WILLE_SDDM_THEMES_DIR, WILLE_SDDM_CONF_DIR and WILLE_SDDM_REF_DIR (the login
-# theme), WILLE_BOOTLOOP_WINDOW and WILLE_BOOTLOOP_LIMIT (seconds and count).
+# theme), WILLE_BOOTLOOP_WINDOW and WILLE_BOOTLOOP_LIMIT (seconds and count), WILLE_SYS_DIR and
+# WILLE_PROC_DIR (instead of /sys and /proc), WILLE_DF and WILLE_PACMAN (the programs that read the
+# disk and the package database), WILLE_DISK_MAX_PCT and WILLE_DISK_MIN_GB, WILLE_ORPHAN_LIMIT,
+# WILLE_MIRRORLIST and WILLE_MIRROR_DAYS.
 set -u
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 0
@@ -267,6 +270,71 @@ check_sddm_theme() {
     [[ -r "$conf" ]] || advisory "SDDM THEME NOT SELECTED (wille sddm)"
 }
 
+# The NVIDIA driver without kernel mode setting: Wayland compositors need it, and without it the
+# session starts with a black screen or a frozen one. Drivers from 560 turn it on by themselves.
+check_nvidia_modeset() {
+    local sys="${WILLE_SYS_DIR:-/sys}" modeset=""
+    [[ -d "$sys/module/nvidia" ]] || return 0
+    checks=$((checks + 1))
+    [[ -r "$sys/module/nvidia_drm/parameters/modeset" ]] && IFS= read -r modeset <"$sys/module/nvidia_drm/parameters/modeset"
+    [[ "$modeset" == Y ]] || advisory "NVIDIA MODESET OFF"
+}
+
+# The root filesystem nearly full: a failed update halfway, a desktop that cannot write its state.
+check_disk_space() {
+    local reader="${WILLE_DF:-df}" max="${WILLE_DISK_MAX_PCT:-90}" min_gb="${WILLE_DISK_MIN_GB:-5}"
+    local line pct free_kb
+    command -v "$reader" >/dev/null 2>&1 || return 0
+    line=$("$reader" -Pk / 2>/dev/null | awk 'NR==2 {print $4, $5}') || return 0
+    free_kb=${line%% *}
+    pct=${line##* }
+    pct=${pct%\%}
+    [[ "$free_kb" =~ ^[0-9]+$ && "$pct" =~ ^[0-9]+$ ]] || return 0
+    checks=$((checks + 1))
+    if (( pct >= max || free_kb < min_gb * 1048576 )); then
+        advisory "DISK ALMOST FULL: ${pct}% USED, $((free_kb / 1048576)) GB FREE"
+    fi
+}
+
+# Little memory and no swap: the kernel kills programs instead of slowing down. Or swap nearly full.
+check_swap() {
+    local proc="${WILLE_PROC_DIR:-/proc}" key value _ mem_kb="" swap_kb="" free_kb=""
+    [[ -r "$proc/meminfo" ]] || return 0
+    while read -r key value _; do
+        case "$key" in
+            MemTotal:) mem_kb=$value ;;
+            SwapTotal:) swap_kb=$value ;;
+            SwapFree:) free_kb=$value ;;
+        esac
+    done <"$proc/meminfo"
+    [[ "$mem_kb" =~ ^[0-9]+$ && "$swap_kb" =~ ^[0-9]+$ && "$free_kb" =~ ^[0-9]+$ ]] || return 0
+    checks=$((checks + 1))
+    if (( swap_kb == 0 )); then
+        (( mem_kb < 8 * 1048576 )) && advisory "NO SWAP WITH $(( (mem_kb + 524288) / 1048576 )) GB OF MEMORY"
+    elif (( (swap_kb - free_kb) * 100 / swap_kb >= 90 )); then
+        advisory "SWAP ALMOST FULL: $(( (swap_kb - free_kb) * 100 / swap_kb ))% USED"
+    fi
+    return 0
+}
+
+# Packages installed as dependencies that nothing needs any more. Not a fault, but they pile up.
+check_orphans() {
+    local reader="${WILLE_PACMAN:-pacman}" limit="${WILLE_ORPHAN_LIMIT:-15}" n
+    command -v "$reader" >/dev/null 2>&1 || return 0
+    checks=$((checks + 1))
+    n=$("$reader" -Qdtq 2>/dev/null | grep -c .) || n=0
+    (( n < limit )) || advisory "${n} ORPHAN PACKAGES"
+}
+
+# A mirror list nobody refreshed for months: slow downloads, or mirrors that no longer exist.
+check_mirrors() {
+    local list="${WILLE_MIRRORLIST:-/etc/pacman.d/mirrorlist}" days="${WILLE_MIRROR_DAYS:-180}" age
+    [[ -r "$list" ]] || return 0
+    checks=$((checks + 1))
+    age=$(( ( $(date +%s) - $(stat -c %Y -- "$list" 2>/dev/null || echo "$(date +%s)") ) / 86400 ))
+    (( age < days )) || advisory "MIRROR LIST ${age} DAYS OLD"
+}
+
 record() {
     local boot_id="" item
     [[ -r "$boot_id_file" ]] && IFS= read -r boot_id <"$boot_id_file"
@@ -303,6 +371,11 @@ run() {
     check_boot_loop
     check_safe_mode
     check_sddm_theme
+    check_nvidia_modeset
+    check_disk_space
+    check_swap
+    check_orphans
+    check_mirrors
     record
 
     local log="$script_dir/wille-log.sh" item summary=""

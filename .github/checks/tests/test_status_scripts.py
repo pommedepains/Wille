@@ -54,7 +54,7 @@ class AlertScriptTests(unittest.TestCase):
         (bat / "capacity").write_text(f"{capacity}\n", encoding="utf-8")
         (bat / "status").write_text(f"{status}\n", encoding="utf-8")
 
-    def run_alert(self, updates_cmd: str = "") -> dict:
+    def run_alert(self, updates_cmd: str = "", **extra: str) -> dict:
         env = os.environ.copy()
         env.update(
             WILLE_ALERT_UPDATES_FILE=str(self.root / "updates"),
@@ -66,10 +66,54 @@ class AlertScriptTests(unittest.TestCase):
             WILLE_ALERT_TPM_DEVICE=str(self.root / "tpmrm0"),
             WILLE_HEALTH_FILE=str(self.root / "health"),
             WILLE_BOOT_ID_FILE=str(self.root / "boot_id"),
+            WILLE_LOG_FILE=str(self.root / "state/logbook.log"),
+            **extra,
         )
         result = subprocess.run(["bash", str(ALERT)], env=env, text=True, capture_output=True, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
+
+    def log(self, *words: str, at: int) -> None:
+        env = dict(os.environ, WILLE_LOG_FILE=str(self.root / "state/logbook.log"), WILLE_LOG_NOW=str(at))
+        subprocess.run(["bash", str(REPO_ROOT / "config/quickshell/wille-log.sh"), *words], env=env, check=True)
+
+    def test_a_recent_flash_in_the_logbook_shows_until_it_is_read(self) -> None:
+        now = 1_800_000_000
+        self.log("FLASH", "LOCK", "3 wrong passwords in a row, locked out for 30 s", at=now - 600)
+        out = self.run_alert(WILLE_ALERT_NOW=str(now))
+        self.assertEqual(out["class"], "alert")
+        self.assertEqual(out["text"], "FLASH // 1")
+        self.assertIn("FLASH: LOGBOOK LOCK 3 wrong passwords in a row", out["tooltip"])
+        self.log("--seen", at=now - 60)                                        # read in the logbook
+        self.assertEqual(self.run_alert(WILLE_ALERT_NOW=str(now))["class"], "nominal")
+        self.log("FLASH", "LOCK", "again", at=now - 30)                        # a newer one shows again
+        self.assertEqual(self.run_alert(WILLE_ALERT_NOW=str(now))["class"], "alert")
+
+    def test_an_old_flash_and_the_health_checks_own_flash_do_not_show(self) -> None:
+        now = 1_800_000_000
+        self.log("FLASH", "LOCK", "old", at=now - 13 * 3600)
+        self.assertEqual(self.run_alert(WILLE_ALERT_NOW=str(now))["class"], "nominal")
+        self.log("FLASH", "HEALTH", "ALERT WAYBAR NOT RUNNING", at=now - 60)   # shown from the health record instead
+        self.assertEqual(self.run_alert(WILLE_ALERT_NOW=str(now))["class"], "nominal")
+        self.log("PRIORITY", "LOCK", "only a priority", at=now - 60)
+        self.assertEqual(self.run_alert(WILLE_ALERT_NOW=str(now))["class"], "nominal")
+
+    def run_click(self, now: int) -> str:
+        calls = self.root / "clicks"
+        calls.unlink(missing_ok=True)
+        env = dict(os.environ, WILLE_LOG_FILE=str(self.root / "state/logbook.log"), WILLE_ALERT_NOW=str(now),
+                   WILLE_ALERT_LOG=str(self.fake("fake-log", f'echo "log $*" >> "{calls}"\n')),
+                   WILLE_ALERT_CTRL=str(self.fake("fake-ctrl", f'echo "ctrl" >> "{calls}"\n')))
+        subprocess.run(["bash", str(ALERT), "--click"], env=env, check=True)
+        return calls.read_text(encoding="utf-8").strip()
+
+    def test_a_click_opens_the_logbook_for_an_unread_flash_and_the_control_center_otherwise(self) -> None:
+        now = 1_800_000_000
+        self.assertEqual(self.run_click(now), "ctrl")
+        self.log("FLASH", "SAFE", "the desktop shell was not started", at=now - 5)
+        self.assertEqual(self.run_click(now), "log --view")
+        self.log("--seen", at=now - 1)
+        self.assertEqual(self.run_click(now), "ctrl")
 
     def test_nominal_state_prints_empty_text_so_waybar_hides_the_module(self) -> None:
         out = self.run_alert()

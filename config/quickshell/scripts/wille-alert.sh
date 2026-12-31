@@ -9,9 +9,14 @@
 # FLASH for an alert (orange).
 # Output is one Waybar JSON object. The inputs can be redirected for tests:
 #   WILLE_ALERT_POWER_DIR, WILLE_ALERT_SYSTEMCTL, WILLE_ALERT_DF, WILLE_ALERT_IGNORE_FILE,
-#   WILLE_ALERT_TPM_DEVICE,
+#   WILLE_ALERT_TPM_DEVICE, WILLE_ALERT_FLASH_HOURS, WILLE_ALERT_NOW, WILLE_LOG_FILE,
+#   WILLE_ALERT_LOG (the logbook script) and WILLE_ALERT_CTRL (what a click does when the logbook
+#   has nothing new),
 #   WILLE_HEALTH_FILE, WILLE_BOOT_ID_FILE, WILLE_ALERT_UPDATES_FILE,
 #   WILLE_ALERT_UPDATES_CMD (the command that counts them; empty turns the refresh off)
+#
+#   wille-alert.sh --click   what a click on the pill does: open the logbook when it has a FLASH
+#                            nobody read yet (that marks it read), the control center otherwise
 set -u
 
 power_dir=${WILLE_ALERT_POWER_DIR:-/sys/class/power_supply}
@@ -20,6 +25,34 @@ df_bin=${WILLE_ALERT_DF:-df}
 
 alerts=()
 advisories=()
+
+# A FLASH written to the logbook lately and not read yet (wille-log.sh keeps `last-flash` and
+# `flash-seen` beside the logbook). The health check's own alerts are shown from its record.
+log_file=${WILLE_LOG_FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/wille/logbook.log}
+now=${WILLE_ALERT_NOW:-$(date +%s)}
+unread_flash() {
+    local dir flash_at flash_text seen_at=0 hours=${WILLE_ALERT_FLASH_HOURS:-12}
+    dir=$(dirname -- "$log_file")
+    [[ -r $dir/last-flash ]] || return 1
+    IFS=$'\t' read -r flash_at flash_text <"$dir/last-flash"
+    [[ ${flash_at:-} =~ ^[0-9]+$ && -n ${flash_text:-} ]] || return 1
+    [[ -r $dir/flash-seen ]] && read -r seen_at <"$dir/flash-seen"
+    [[ ${seen_at:-} =~ ^[0-9]+$ ]] || seen_at=0
+    (( flash_at > seen_at && now - flash_at <= hours * 3600 )) || return 1
+    printf '%s' "${flash_text:0:80}"
+}
+
+if [[ ${1:-} == --click ]]; then
+    here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+    if unread_flash >/dev/null; then
+        exec "${WILLE_ALERT_LOG:-$here/../wille-log.sh}" --view
+    fi
+    exec ${WILLE_ALERT_CTRL:-qs ipc call ctrl toggle}
+fi
+
+if flash_text=$(unread_flash); then
+    alerts+=("LOGBOOK ${flash_text}")
+fi
 
 # Failed units, system and user. Two things are not worth a FLASH:
 #  - a unit named in ~/.config/wille/ignored-units (one name or pattern per line, # for notes),

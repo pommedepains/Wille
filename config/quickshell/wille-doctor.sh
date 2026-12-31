@@ -94,6 +94,23 @@ fix_for() {
             fi ;;
         "UNCLEAN SHUTDOWN "*)           fix_text="unmount that partition and run fsck.fat -a on it: not done for you, a mounted disk must not be checked. If you did it already, this line is the boot log and goes away at the next boot" ;;
         "BOOT IN FSTAB BUT NOT MOUNTED") fix_text="mount /boot (asks for your password)"; fix_cmd=(sudo mount /boot) ;;
+        "NVIDIA MODESET OFF")           fix_text="add nvidia_drm.modeset=1 to the kernel command line (nvidia, nvidia_modeset, nvidia_uvm and nvidia_drm to the initramfs modules too), rebuild the initramfs and restart: it is the bootloader, so not done for you" ;;
+        "DISK ALMOST FULL"*)
+            if command -v paccache >/dev/null 2>&1; then
+                fix_text="drop old package versions from the cache, keeping the last three (asks for your password)"
+                fix_cmd=(sudo paccache -r)
+            else
+                fix_text="free space by hand: sudo pacman -Sc, wille snapshots (old ones can be deleted), du -xh / --max-depth=2 | sort -h | tail"
+            fi ;;
+        "NO SWAP WITH "*|"SWAP ALMOST FULL"*) fix_text="add a swap file or enable zram (pacman -S zram-generator): not done for you, it depends on your disk layout" ;;
+        *" ORPHAN PACKAGES")            fix_text="read the list with pacman -Qdtq, then remove what you do not want with sudo pacman -Rns \$(pacman -Qdtq): not done for you, one of them may be something you use" ;;
+        "MIRROR LIST "*)
+            if command -v reflector >/dev/null 2>&1; then
+                fix_text="rank the fastest https mirrors again and save them (asks for your password, needs the network)"
+                fix_cmd=(sudo reflector --latest 20 --protocol https --sort rate --save /etc/pacman.d/mirrorlist)
+            else
+                fix_text="install reflector (sudo pacman -S reflector) and run it, or edit /etc/pacman.d/mirrorlist by hand"
+            fi ;;
         "LOCK ASSETS MISSING"|"LOCK PAM SERVICE MISSING") fix_text="install Wille again (wille upgrade): files of the lock are missing" ;;
         *)                              fix_text="no safe repair: see wille report" ;;
     esac

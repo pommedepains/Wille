@@ -6,8 +6,13 @@
 #   wille-log.sh --follow                    print the last events and keep following
 #   wille-log.sh --view                      open the logbook in a terminal window
 #   wille-log.sh --path                      print the logbook file name
+#   wille-log.sh --seen                      mark the last FLASH as read (the bar pill goes away)
 #
 # 011935BOCT26 ROUTINE  LOCK      session locked
+#
+# A FLASH line (apart from the health check's, which the bar shows from its own record) is also
+# remembered in `last-flash` beside the logbook, and the bar pill (scripts/wille-alert.sh) shows
+# it for 12 hours or until it is read: --view and --seen mark it read.
 #
 # The level is optional and defaults to ROUTINE. Writing never fails the caller:
 # whatever goes wrong, the exit status is 0. The file stays small: past 512 KiB
@@ -67,6 +72,14 @@ append() {
         mv -f -- "$log_file" "$log_file.1" 2>/dev/null || true
     fi
     printf '%s\n' "$line" >>"$log_file" 2>/dev/null || true
+    if [[ "$level" == FLASH && "$source" != HEALTH ]]; then
+        printf '%s\t%s %s\n' "${WILLE_LOG_NOW:-$(date +%s)}" "$source" "$message" >"$(dirname -- "$log_file")/last-flash" 2>/dev/null || true
+    fi
+}
+
+mark_seen() {
+    mkdir -p -- "$(dirname -- "$log_file")" 2>/dev/null || return 0
+    printf '%s\n' "${WILLE_LOG_NOW:-$(date +%s)}" >"$(dirname -- "$log_file")/flash-seen" 2>/dev/null || true
 }
 
 case "${1:-}" in
@@ -80,7 +93,12 @@ case "${1:-}" in
         mkdir -p -- "$(dirname -- "$log_file")" 2>/dev/null; touch -- "$log_file" 2>/dev/null
         exec tail -n 50 -F -- "$log_file"
         ;;
+    --seen)
+        mark_seen
+        exit 0
+        ;;
     --view)
+        mark_seen
         self=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/$(basename -- "${BASH_SOURCE[0]}")
         command -v kitty >/dev/null 2>&1 || { "$self" --show 200; exit 0; }
         exec kitty --title "WILLE // LOGBOOK" "$self" --follow
@@ -90,7 +108,7 @@ case "${1:-}" in
         exit 0
         ;;
     "")
-        printf 'usage: wille-log.sh [LEVEL] SOURCE message... | --show [N] | --follow | --view | --path\n' >&2
+        printf 'usage: wille-log.sh [LEVEL] SOURCE message... | --show [N] | --follow | --view | --seen | --path\n' >&2
         exit 0
         ;;
     *)

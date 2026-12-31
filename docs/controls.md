@@ -299,7 +299,7 @@ a missing required program is an alert, missing optional ones are one advisory n
 them and their packages, for example `tesseract` for text capture), and that no feature is
 in degraded mode.
 
-Two boot findings help when a machine has been forced off or cannot be used:
+Boot and system findings:
 
 | Finding | What it means | What to do |
 |---|---|---|
@@ -307,6 +307,11 @@ Two boot findings help when a machine has been forced off or cannot be used:
 | `UNCLEAN SHUTDOWN nvme0n1p1 NEEDS FSCK (LOGGED AT BOOT, MAYBE DONE SINCE)` | Same line in this boot's kernel log, but the partition is root's to read, so the dirty flag could not be checked. | If you already ran `fsck.fat -a`, nothing more to do: the line goes away at the next boot. When the partition is readable, the check reads the dirty flag itself and stays silent once it is clean. |
 | `BOOT IN FSTAB BUT NOT MOUNTED` | `/boot` is written in `/etc/fstab` but nothing is mounted there, so a kernel or UKI update would land on the root filesystem. | `wille doctor` offers `sudo mount /boot`. Do it before any `pacman -Syu`. |
 | `5 BOOTS IN THE LAST 60 MIN` | Four or more boots in an hour: something stops the desktop from being used and the machine is being forced off again and again. | Run `wille report`, then read its `PREVIOUS BOOT` section. |
+| `NVIDIA MODESET OFF` | The NVIDIA driver is loaded without kernel mode setting, which Wayland needs (a black or frozen session). Drivers from 560 on turn it on by themselves. | Add `nvidia_drm.modeset=1` to the kernel command line, put `nvidia nvidia_modeset nvidia_uvm nvidia_drm` in the initramfs modules, rebuild it and restart. Not done for you: it is the bootloader. |
+| `DISK ALMOST FULL: 95% USED, 4 GB FREE` | The root filesystem is 90% full or has under 5 GB left (`WILLE_DISK_MAX_PCT`, `WILLE_DISK_MIN_GB`). | `wille doctor` offers `sudo paccache -r` (old package versions, the last three kept). Then `wille snapshots` and `du -xh / --max-depth=2 \| sort -h \| tail`. |
+| `NO SWAP WITH 4 GB OF MEMORY` / `SWAP ALMOST FULL: 95% USED` | Under 8 GB of memory and no swap at all, or swap at least 90% used. A computer with plenty of memory and no swap is left alone. | Add a swap file, or enable zram (`zram-generator`). Not done for you: it depends on your disk layout. |
+| `20 ORPHAN PACKAGES` | 15 or more packages installed as dependencies that nothing needs any more (`WILLE_ORPHAN_LIMIT`). | Read `pacman -Qdtq`, then `sudo pacman -Rns $(pacman -Qdtq)` for what you do not use. Never done for you. |
+| `MIRROR LIST 400 DAYS OLD` | `/etc/pacman.d/mirrorlist` was not changed for 180 days (`WILLE_MIRROR_DAYS`): slow downloads or mirrors that are gone. | `wille doctor` offers `sudo reflector --latest 20 --protocol https --sort rate --save /etc/pacman.d/mirrorlist` when reflector is installed. |
 
 `wille report` has a `PREVIOUS BOOT` section: how many boots are on record, whether a
 desktop session ever started in the boot before this one (a user with no journal entries
@@ -333,6 +338,12 @@ usable TPM (no `/dev/tpmrm0`), where failing is all they can do; and any unit yo
     # fails on this laptop, and does not matter
     systemd-pcrlogin@*.service
     foo.service
+
+A FLASH written to the logbook lately also shows in the same pill, as `LOGBOOK SOURCE message`: a safe
+mode start, a lock-screen lockout, anything that logged at FLASH level (the health check's own alerts
+are already counted from its record). It stays for 12 hours (`WILLE_ALERT_FLASH_HOURS`) or until it
+is read. A click on the pill opens the logbook when there is such a line, which marks it read
+(`wille-log.sh --seen` does the same without opening it); otherwise a click opens the Control Center.
 
 ## Logbook
 

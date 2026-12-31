@@ -63,6 +63,11 @@ esac
             "XDG_CONFIG_HOME": str(self.root / "config"), "XDG_STATE_HOME": str(self.root / "state"),
             "WILLE_PAM_DIR": str(self.pam), "WILLE_HEALTH_GRACE": "0", "WILLE_BOOT_ID_FILE": str(self.root / "boot_id"),
             "WILLE_JOURNALCTL": str(self.bin / "journalctl"),
+            # The checks that read this computer's disk, memory, packages and mirrors are off
+            # unless a test turns one on.
+            "WILLE_SYS_DIR": str(self.root / "no-sys"), "WILLE_PROC_DIR": str(self.root / "no-proc"),
+            "WILLE_DF": str(self.root / "no-df"), "WILLE_PACMAN": str(self.root / "no-pacman"),
+            "WILLE_MIRRORLIST": str(self.root / "no-mirrorlist"),
         }
         env.update(env_extra)
         return subprocess.run(["bash", str(self.scripts / "wille-health.sh"), *(args or ("--run",))],
@@ -298,6 +303,87 @@ esac
         self.assertEqual(self.findings(), ["advisory\tBOOT IN FSTAB BUT NOT MOUNTED"])
         mounts.write_text("/dev/mapper/vg-root / btrfs rw 0 0\n/dev/nvme0n1p1 /boot vfat rw 0 0\n", encoding="utf-8")
         self.run_health(WILLE_FSTAB=str(fstab), WILLE_MOUNTS_FILE=str(mounts))
+        self.assertEqual(self.findings(), [])
+
+    def test_nvidia_without_modeset_is_one_advisory(self) -> None:
+        sys_dir = self.root / "sys"
+        (sys_dir / "module/nvidia").mkdir(parents=True)
+        self.run_health(WILLE_SYS_DIR=str(sys_dir))
+        self.assertEqual(self.findings(), ["advisory\tNVIDIA MODESET OFF"])      # nvidia_drm is not even loaded
+        (sys_dir / "module/nvidia_drm/parameters").mkdir(parents=True)
+        (sys_dir / "module/nvidia_drm/parameters/modeset").write_text("N\n", encoding="utf-8")
+        self.run_health(WILLE_SYS_DIR=str(sys_dir))
+        self.assertEqual(self.findings(), ["advisory\tNVIDIA MODESET OFF"])
+        (sys_dir / "module/nvidia_drm/parameters/modeset").write_text("Y\n", encoding="utf-8")
+        self.run_health(WILLE_SYS_DIR=str(sys_dir))
+        self.assertEqual(self.findings(), [])
+
+    def test_a_computer_without_the_nvidia_driver_is_not_asked_about_it(self) -> None:
+        sys_dir = self.root / "sys"
+        (sys_dir / "module/amdgpu").mkdir(parents=True)
+        self.run_health(WILLE_SYS_DIR=str(sys_dir))
+        self.assertEqual(self.findings(), [])
+
+    def fake_df(self, used_pct: int, free_gb: int) -> str:
+        self.write(self.bin / "df", f"#!/bin/sh\necho 'Filesystem 1024-blocks Used Available Capacity Mounted on'\n"
+                                    f"echo '/dev/mapper/vg-root 500000000 1 {free_gb * 1048576} {used_pct}% /'\n")
+        return str(self.bin / "df")
+
+    def test_a_nearly_full_disk_is_one_advisory_with_the_numbers(self) -> None:
+        self.run_health(WILLE_DF=self.fake_df(95, 12))
+        self.assertEqual(self.findings(), ["advisory\tDISK ALMOST FULL: 95% USED, 12 GB FREE"])
+        self.run_health(WILLE_DF=self.fake_df(60, 3))                        # little room left, whatever the percentage
+        self.assertEqual(self.findings(), ["advisory\tDISK ALMOST FULL: 60% USED, 3 GB FREE"])
+        self.run_health(WILLE_DF=self.fake_df(60, 200))
+        self.assertEqual(self.findings(), [])
+
+    def test_an_unreadable_df_says_nothing(self) -> None:
+        self.write(self.bin / "df", "#!/bin/sh\necho nonsense\n")
+        self.run_health(WILLE_DF=str(self.bin / "df"))
+        self.assertEqual(self.findings(), [])
+
+    def meminfo(self, total_gb: int, swap_gb: int, swap_free_gb: int) -> str:
+        proc = self.root / "proc"
+        proc.mkdir(exist_ok=True)
+        (proc / "meminfo").write_text(
+            f"MemTotal: {total_gb * 1048576} kB\nMemFree: 1 kB\nSwapTotal: {swap_gb * 1048576} kB\nSwapFree: {swap_free_gb * 1048576} kB\n",
+            encoding="utf-8")
+        return str(proc)
+
+    def test_swap_is_asked_for_only_when_memory_is_short_or_swap_is_nearly_full(self) -> None:
+        self.run_health(WILLE_PROC_DIR=self.meminfo(4, 0, 0))
+        self.assertEqual(self.findings(), ["advisory\tNO SWAP WITH 4 GB OF MEMORY"])
+        self.run_health(WILLE_PROC_DIR=self.meminfo(32, 0, 0))               # plenty of memory: no swap is a choice
+        self.assertEqual(self.findings(), [])
+        self.run_health(WILLE_PROC_DIR=self.meminfo(16, 10, 0))
+        self.assertEqual(self.findings(), ["advisory\tSWAP ALMOST FULL: 100% USED"])
+        self.run_health(WILLE_PROC_DIR=self.meminfo(16, 10, 8))
+        self.assertEqual(self.findings(), [])
+
+    def fake_pacman(self, orphans: int) -> str:
+        names = "\\n".join(f"orphan{i}" for i in range(orphans))
+        self.write(self.bin / "pacman", f"#!/bin/sh\n[ \"$1\" = -Qdtq ] && printf '{names}\\n'\nexit 0\n")
+        return str(self.bin / "pacman")
+
+    def test_many_orphan_packages_are_one_advisory_with_the_count(self) -> None:
+        self.run_health(WILLE_PACMAN=self.fake_pacman(20))
+        self.assertEqual(self.findings(), ["advisory\t20 ORPHAN PACKAGES"])
+        self.run_health(WILLE_PACMAN=self.fake_pacman(3))
+        self.assertEqual(self.findings(), [])
+        self.run_health(WILLE_PACMAN=self.fake_pacman(0))
+        self.assertEqual(self.findings(), [])
+
+    def test_an_old_mirror_list_is_one_advisory(self) -> None:
+        import os
+        import time
+        mirrors = self.root / "mirrorlist"
+        mirrors.write_text("Server = https://example.invalid/$repo/os/$arch\n", encoding="utf-8")
+        old = time.time() - 400 * 86400
+        os.utime(mirrors, (old, old))
+        self.run_health(WILLE_MIRRORLIST=str(mirrors))
+        self.assertEqual(self.findings(), ["advisory\tMIRROR LIST 400 DAYS OLD"])
+        os.utime(mirrors, None)
+        self.run_health(WILLE_MIRRORLIST=str(mirrors))
         self.assertEqual(self.findings(), [])
 
     def test_a_noauto_boot_is_left_alone(self) -> None:
