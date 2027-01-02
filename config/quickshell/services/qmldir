@@ -7,3 +7,4 @@ DrivesService 1.0 DrivesService.qml
 NetDiagService 1.0 NetDiagService.qml
 ScreensService 1.0 ScreensService.qml
 GpuService 1.0 GpuService.qml
+PhoneService 1.0 PhoneService.qml

@@ -485,99 +485,29 @@ Scope {
     function screensAct(actionKey) { screensService.act(actionKey) }
     ScreensService { id: screensService; scriptPath: root.screensScriptPath }
 
-    // ── Phone link (KDE Connect, through scripts/phone_ctl.py) ──
-    // The phones come from `phone_ctl.py status`; the actions act on the chosen one. KDE's own
-    // windows are never opened.
-    property var phoneStatus: ({ available: true, devices: [] })
-    property bool phoneLoaded: false
-    property string phoneSelectedId: ""
-    property string phoneNote: ""          // what the last action did, shown as the status
-    property string phoneFileFor: ""       // the phone that waits for the file yazi is picking
-    readonly property bool phoneBusy: phoneProc.running
-    readonly property var phoneDevices: phoneStatus.devices || []
-    readonly property int phoneLinkedCount: phoneDevices.filter(function(d) { return d.paired && d.reachable }).length
+    // ── Phone link (services/PhoneService.qml) ──
+    property alias phoneStatus: phoneService.status
+    property alias phoneLoaded: phoneService.loaded
+    property alias phoneSelectedId: phoneService.selectedId
+    property alias phoneNote: phoneService.note
+    property alias phoneFileFor: phoneService.fileFor
+    readonly property bool phoneBusy: phoneService.busy
+    readonly property var phoneDevices: phoneService.devices
+    readonly property int phoneLinkedCount: phoneService.linkedCount
     readonly property string phoneScriptPath: xdgConfigHome + "/quickshell/scripts/phone_ctl.py"
-
-    function phoneCurrent() {
-        for (var i = 0; i < phoneDevices.length; i++)
-            if (phoneDevices[i].id === phoneSelectedId) return phoneDevices[i]
-        return phoneDevices.length ? phoneDevices[0] : null
-    }
-    function phoneCurrentId() { var d = phoneCurrent(); return d ? d.id : "" }
-    function phoneState(d) {
-        if (d.paired && d.reachable) return "LINKED" + (d.battery >= 0 ? " \u00b7 " + d.battery + "%" + (d.charging ? " +" : "") : "")
-        if (d.paired) return "AWAY"
-        return d.reachable ? "NEW" : "\u2014"
-    }
-    function phoneRequest(args, doneText) {
-        if (phoneBusy) return
-        phoneProc.doneText = doneText || ""
-        phoneProc.isStatus = args[0] === "status"
-        phoneProc.command = ["python3", "-S", phoneScriptPath].concat(args)
-        phoneProc.running = true
-    }
-    // The action chosen in the list.
-    function phoneAct(actionKey) {
-        var cur = phoneCurrent()
-        if (actionKey.indexOf("phone:") === 0) { phoneSelectedId = actionKey.substring(6); phoneNote = ""; return }
-        if (actionKey === "refresh") { phoneNote = ""; phoneRequest(["status"]); return }
-        if (!cur) return
-        var name = cur.name.toUpperCase()
-        if (actionKey === "ping")           phoneRequest(["ping", cur.id], "PING SENT TO " + name)
-        else if (actionKey === "ring")      phoneRequest(["ring", cur.id], name + " IS RINGING")
-        else if (actionKey === "clipboard") phoneRequest(["clipboard", cur.id], "CLIPBOARD SENT TO " + name)
-        else if (actionKey === "pair")      phoneRequest(["pair", cur.id], "PAIRING ASKED \u00b7 ACCEPT ON " + name)
-        else if (actionKey === "unpair")    phoneRequest(["unpair", cur.id], name + " UNPAIRED")
-        else if (actionKey === "file") {
-            // yazi opens in a terminal; the chosen file goes to the phone (see yaziReadProc).
-            phoneFileFor = cur.id
+    function phoneCurrent() { return phoneService.current() }
+    function phoneCurrentId() { return phoneService.currentId() }
+    function phoneState(d) { return phoneService.state(d) }
+    function phoneRequest(args, doneText) { phoneService.request(args, doneText) }
+    function phoneAct(actionKey) { phoneService.act(actionKey) }
+    PhoneService {
+        id: phoneService
+        scriptPath: root.phoneScriptPath
+        watching: root.open && root.slot === "left" && root.sub === "phone"
+        // yazi opens in a terminal; the chosen file goes to the phone (see yaziReadProc).
+        onFileWanted: {
             yaziProc.running = true
-            close()    // so that the yazi window can take the focus
-        }
-    }
-    Process {
-        id: phoneProc
-        property bool isStatus: true
-        property string doneText: ""
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var result
-                try { result = JSON.parse(this.text) } catch (error) { result = { ok: false, error: "no answer from the helper" } }
-                if (phoneProc.isStatus) {
-                    root.phoneLoaded = true
-                    root.phoneStatus = { available: result.available !== false, devices: result.devices || [] }
-                } else if (result.ok) {
-                    root.phoneNote = phoneProc.doneText
-                    phoneAgain.restart()
-                } else {
-                    root.phoneNote = String(result.error || "FAILED").toUpperCase()
-                }
-            }
-        }
-    }
-    Timer { id: phoneAgain; interval: 400; onTriggered: root.phoneRequest(["status"]) }
-    // The battery and the link change while the sub-menu is shown.
-    Timer {
-        interval: 6000; repeat: true
-        running: root.open && root.slot === "left" && root.sub === "phone"
-        onTriggered: root.phoneRequest(["status"])
-    }
-    // A file picked for the phone is sent by the helper; a notification says how it went.
-    Process {
-        id: phoneShare
-        property string file: ""
-        property string phoneName: ""
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var ok = false
-                try { ok = JSON.parse(this.text).ok === true } catch (error) { ok = false }
-                var shortName = phoneShare.file.split("/").pop()
-                Quickshell.execDetached(["notify-send", "-a", "Wille", "Phone link",
-                    ok ? shortName + " sent to " + phoneShare.phoneName : "Could not send " + shortName + " to " + phoneShare.phoneName])
-                root.phoneNote = ok ? shortName.toUpperCase() + " SENT" : "SEND FAILED"
-            }
+            root.close()    // so that the yazi window can take the focus
         }
     }
 
@@ -990,12 +920,7 @@ Scope {
                     // The file was picked for a phone.
                     yaziCheckTimer.running = false
                     yaziCheckTimer.count = 0
-                    var target = root.phoneDevices.filter(function(d) { return d.id === root.phoneFileFor })[0]
-                    phoneShare.file = path
-                    phoneShare.phoneName = target ? target.name : "the phone"
-                    phoneShare.command = ["python3", "-S", root.phoneScriptPath, "share", root.phoneFileFor, path]
-                    phoneShare.running = true
-                    root.phoneFileFor = ""
+                    phoneService.share(path)
                     if (!root.open) root.reopenAt("left", "phone")
                 }
             }

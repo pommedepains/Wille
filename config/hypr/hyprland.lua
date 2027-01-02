@@ -245,6 +245,9 @@ hl.config({
         sensitivity = 0,
         touchpad = {
             natural_scroll = true,
+            -- A laptop works at once: a tap is a click, and the pad sleeps while you type.
+            tap_to_click = true,
+            disable_while_typing = true,
         },
     },
     general = {
@@ -403,6 +406,8 @@ hl.on("hyprland.start", function()
     hl.exec_cmd(quickshell_script("wave-check.sh"))
     -- One health check, 30 seconds in, when everything has had time to come up.
     hl.exec_cmd("sleep 30; " .. quickshell_script("wille-health.sh") .. " --run")
+    -- Once, after the first health check: what is left to set up (network, time zone), in one notification.
+    hl.exec_cmd("sleep 45; " .. quickshell_script("scripts/wille-firstrun.sh") .. " --run")
     once("awww-daemon", "awww-daemon")
 
     if options.boot_wallpaper then

@@ -1,0 +1,84 @@
+name: Install
+
+# Runs install.sh --yes on a bare Arch Linux, as a normal user, and checks what it leaves behind.
+# The other checks simulate pacman; this one asks the real repositories, so a package that was
+# renamed or dropped is found here and not on somebody's computer.
+# No desktop session, no systemd and no GPU are available in the container, so the parts that
+# need them (services, SDDM, Hyprland's own verification) must only warn.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "install.sh"
+      - "packages/**"
+      - ".github/workflows/install.yml"
+  pull_request:
+    paths:
+      - "install.sh"
+      - "packages/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fresh-install:
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    timeout-minutes: 40
+
+    steps:
+      - name: A normal user with sudo, as on a real computer
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git sudo curl
+          useradd -m -G wheel tester
+          echo 'tester ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/tester
+          chmod 440 /etc/sudoers.d/tester
+
+      - name: Check out repository
+        uses: actions/checkout@v6.0.2
+
+      - name: Give the checkout to the user
+        run: |
+          cp -a "$GITHUB_WORKSPACE" /home/tester/Wille
+          chown -R tester:tester /home/tester/Wille
+
+      - name: Install, asking nothing
+        run: su tester -c 'cd ~/Wille && XDG_RUNTIME_DIR=/tmp/runtime-tester && mkdir -p -m 700 $XDG_RUNTIME_DIR && export XDG_RUNTIME_DIR && bash ./install.sh --yes 2>&1' | tee /tmp/install.log
+
+      - name: What the install left behind
+        run: |
+          su tester -c '
+            set -e
+            test -f ~/.config/quickshell/shell.qml
+            test -f ~/.config/hypr/hyprland.lua
+            test -x ~/.config/quickshell/wille.sh
+            test -s ~/.local/state/wille/last-install
+            command -v qs Hyprland waybar kitty firefox
+            ~/.config/quickshell/wille.sh version
+          '
+          ! grep -q "Could not install" /tmp/install.log
+
+      - name: Running it again changes nothing that is yours
+        run: |
+          su tester -c '
+            set -e
+            echo "-- keep me" >> ~/.config/hypr/user.lua
+            cd ~/Wille && XDG_RUNTIME_DIR=/tmp/runtime-tester bash ./install.sh --yes >/tmp/second.log 2>&1
+            grep -q "keep me" ~/.config/hypr/user.lua
+          ' || { tail -40 /tmp/second.log; exit 1; }
+
+      - name: The rollback puts the old files back
+        run: su tester -c 'cd ~/Wille && XDG_RUNTIME_DIR=/tmp/runtime-tester bash ./install.sh --rollback --yes'
+
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: install-log
+          path: /tmp/*.log
+          if-no-files-found: ignore

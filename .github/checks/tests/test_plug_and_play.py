@@ -191,6 +191,117 @@ class PlugAndPlayTests(unittest.TestCase):
         self.assertIn("already installed", done.stdout)
         self.assertEqual(self.logged(), "")
 
+    # ── settings from another computer ──
+    def settings_search(self, *names: str) -> str:
+        directory = self.root / "search"
+        directory.mkdir(exist_ok=True)
+        for name in names:
+            (directory / name).write_bytes(b"x")
+        return str(directory)
+
+    def test_the_newest_settings_archive_is_offered_on_a_computer_without_settings(self) -> None:
+        search = self.settings_search("wille-settings-20260101.tar.gz", "wille-settings-20260601.tar.gz", "other.tar.gz")
+        os.utime(Path(search) / "wille-settings-20260101.tar.gz", (1, 1))
+        helper = self.root / "config/quickshell/wille-settings.sh"
+        helper.parent.mkdir(parents=True)
+        helper.write_text(f'#!/bin/sh\necho "$@" >> "{self.calls}"\n', encoding="utf-8")
+        helper.chmod(0o755)
+        done = self.run_installer("SETTINGS_FRESH=true\noffer_settings_import", stdin="y\n", WILLE_SETTINGS_SEARCH=search)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.logged().strip(), f"--import {search}/wille-settings-20260601.tar.gz")
+        self.assertIn("were restored", done.stdout)
+
+    def test_nothing_is_offered_when_settings_exist_or_there_is_no_archive_or_it_is_declined(self) -> None:
+        helper = self.root / "config/quickshell/wille-settings.sh"
+        helper.parent.mkdir(parents=True)
+        helper.write_text(f'#!/bin/sh\necho "$@" >> "{self.calls}"\n', encoding="utf-8")
+        helper.chmod(0o755)
+        search = self.settings_search("wille-settings-20260601.tar.gz")
+        self.run_installer("SETTINGS_FRESH=true\noffer_settings_import", stdin="n\n", WILLE_SETTINGS_SEARCH=search)
+        self.run_installer("SETTINGS_FRESH=true\noffer_settings_import", stdin="y\n", WILLE_SETTINGS_SEARCH=str(self.root / "empty"))
+        self.run_installer("offer_settings_import", stdin="y\n", WILLE_SETTINGS_SEARCH=search)   # the settings were there before
+        self.assertEqual(self.logged(), "")
+
+    def test_printing_and_discovery_are_enabled_only_when_their_packages_are_there(self) -> None:
+        log = self.root / "systemctl.log"
+        self.stub("systemctl", f'echo "$*" >> "{log}"')
+        self.stub("pacman", 'case "$2" in cups) exit 0;; *) exit 1;; esac')
+        done = self.run_installer("ENABLE_SERVICES=true\nenable_services")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        enabled = log.read_text(encoding="utf-8")
+        self.assertIn("enable --now cups.socket", enabled)
+        self.assertNotIn("avahi", enabled)
+
+    def test_the_applications_list_brings_printing_and_scanning(self) -> None:
+        names = [line.split("|")[0].strip() for line in (REPO_ROOT / "packages/apps.txt").read_text().splitlines()
+                 if line.strip() and not line.startswith("#")]
+        for wanted in ("cups", "avahi", "sane-airscan", "simple-scan", "firefox", "loupe", "papers"):
+            self.assertIn(wanted, names)
+
+    # ── what a bare Arch lacks ──
+    def test_a_running_pacman_stops_the_install_and_a_stale_lock_only_warns(self) -> None:
+        lock = self.root / "db.lck"
+        lock.write_text("", encoding="utf-8")
+        self.stub("pgrep", "exit 0")
+        done = self.run_installer("preflight_system", WILLE_PACMAN_LOCK=str(lock))
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("Another pacman is running", done.stderr)
+        self.stub("pgrep", "exit 1")
+        done = self.run_installer("preflight_system", WILLE_PACMAN_LOCK=str(lock))
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("stale pacman lock", done.stdout)
+
+    def test_too_little_room_stops_the_install_before_it_starts(self) -> None:
+        self.stub("df", "echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'\necho '/dev/x 1 1 2097152 90% /'")
+        done = self.run_installer("preflight_system", WILLE_DF=str(self.bin / "df"))
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("Only 2 GB are free", done.stderr)
+        self.stub("df", "echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'\necho '/dev/x 1 1 20971520 10% /'")
+        done = self.run_installer("preflight_system", WILLE_DF=str(self.bin / "df"))
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_an_unsynchronised_clock_is_a_warning(self) -> None:
+        self.stub("timedatectl", "echo no")
+        done = self.run_installer("preflight_system", WILLE_TIMEDATECTL=str(self.bin / "timedatectl"))
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("set-ntp true", done.stdout)
+
+    def test_networkmanager_is_not_switched_on_over_another_network_manager(self) -> None:
+        log = self.root / "systemctl.log"
+        self.stub("systemctl", f'''echo "$*" >> "{log}"
+            case "$*" in
+                "is-enabled --quiet systemd-networkd.service") exit 0;;
+                "is-enabled --quiet "*) exit 1;;
+            esac''')
+        done = self.run_installer("ENABLE_SERVICES=true\nenable_services")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("systemd-networkd.service already manages the network", done.stdout)
+        self.assertNotIn("enable --now NetworkManager", log.read_text(encoding="utf-8"))
+        self.stub("systemctl", f'echo "$*" >> "{log}"\ncase "$*" in "is-enabled"*) exit 1;; esac')
+        self.run_installer("ENABLE_SERVICES=true\nenable_services")
+        self.assertIn("enable --now NetworkManager", log.read_text(encoding="utf-8"))
+
+    def test_the_login_screen_gets_a_safe_mode_entry_that_points_at_the_installed_script(self) -> None:
+        sessions = self.root / "sessions"
+        sessions.mkdir()
+        done = self.run_installer('INSTALL_SDDM_THEME=true\ninstall_safe_session\necho "rec=$REC_SAFE_SESSION"',
+                                  WILLE_SESSIONS_DIR=str(sessions))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        entry = (sessions / "wille-safe.desktop").read_text(encoding="utf-8")
+        self.assertIn("Name=Wille (safe mode)", entry)
+        self.assertIn(f"Exec={self.root}/config/quickshell/scripts/wille-safe.sh --session", entry)
+        self.assertIn(f"rec={sessions}/wille-safe.desktop", done.stdout)
+
+    def test_no_entry_without_the_login_screen_or_with_a_risky_path(self) -> None:
+        sessions = self.root / "sessions"
+        sessions.mkdir()
+        self.run_installer('INSTALL_SDDM_THEME=false\ninstall_safe_session', WILLE_SESSIONS_DIR=str(sessions))
+        self.assertFalse((sessions / "wille-safe.desktop").exists())
+        done = self.run_installer('INSTALL_SDDM_THEME=true\ninstall_safe_session',
+                                  WILLE_SESSIONS_DIR=str(sessions), XDG_CONFIG_HOME=str(self.root / "a b"))
+        self.assertFalse((sessions / "wille-safe.desktop").exists())
+        self.assertIn("skipped", done.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

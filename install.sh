@@ -55,6 +55,9 @@ ASSUME_YES=false
 DRY_RUN=false               # --dry-run: say what would happen, change nothing
 SNAPSHOT_TOOL=""            # snapper or timeshift, when one is set up (offered)
 TAKE_SNAPSHOT=false
+SETTINGS_FRESH=false       # this run created wille.conf: a new computer, or a first install
+REC_SAFE_SESSION=""           # the login-screen entry "Wille (safe mode)" written by the installer
+REC_NVIDIA_CONF=""           # the modprobe file the installer wrote for the NVIDIA driver (for --rollback)
 NEEDS_REBOOT=false         # a driver was installed: the computer must restart before the desktop
 
 while (( $# > 0 )); do
@@ -197,7 +200,41 @@ preflight() {
     if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
         warn "You are running this from inside Hyprland. You will need to log out / restart your session at the end."
     fi
+    preflight_system
     ok "All checks passed."
+}
+
+# What a bare Arch install often lacks, found before anything is changed rather than half way:
+# another pacman running, too little room, a clock that is wrong (HTTPS then fails), or another
+# network manager that NetworkManager would fight with.
+preflight_system() {
+    local lock="${WILLE_PACMAN_LOCK:-/var/lib/pacman/db.lck}" reader="${WILLE_DF:-df}" free_kb
+    local min_gb="${WILLE_MIN_FREE_GB:-5}" clock="${WILLE_TIMEDATECTL:-timedatectl}"
+    if [[ -e "$lock" ]] && pgrep -x pacman >/dev/null 2>&1; then
+        fatal "Another pacman is running. Wait for it to finish, then run this again."
+    elif [[ -e "$lock" ]]; then
+        warn "A stale pacman lock ($lock) is there and no pacman is running; remove it with: sudo rm $lock"
+    fi
+    if command -v "$reader" >/dev/null 2>&1; then
+        free_kb=$("$reader" -Pk / 2>/dev/null | awk 'NR==2 {print $4}')
+        if [[ "$free_kb" =~ ^[0-9]+$ ]] && (( free_kb < min_gb * 1048576 )); then
+            fatal "Only $((free_kb / 1048576)) GB are free on /; the install needs about ${min_gb} GB. Free some room first (sudo pacman -Sc)."
+        fi
+    fi
+    if command -v "$clock" >/dev/null 2>&1 && [[ "$("$clock" show -p NTPSynchronized --value 2>/dev/null)" == no ]]; then
+        warn "The clock is not synchronised; downloads can fail with certificate errors. Fix it with: sudo timedatectl set-ntp true"
+    fi
+    return 0
+}
+
+# True when another program already manages the network: NetworkManager would take the
+# connection away from it in the middle of the install.
+other_network_manager() {
+    local unit
+    for unit in systemd-networkd.service dhcpcd.service iwd.service connman.service wpa_supplicant.service netctl.service; do
+        systemctl is-enabled --quiet "$unit" 2>/dev/null && { printf '%s' "$unit"; return 0; }
+    done
+    return 1
 }
 
 # ─── Snapshot ───────────────────────────────────────────────────────
@@ -489,9 +526,9 @@ install_nvidia_driver() {
     esac
     log "Installing the NVIDIA driver: ${packages[*]}"
     ( install_repo_packages "${packages[@]}" ) || { warn "The NVIDIA driver could not be installed."; return 0; }
+    local conf="${WILLE_MODPROBE_DIR:-/etc/modprobe.d}/wille-nvidia.conf"
     printf '# Written by the Wille installer: Wayland needs kernel mode setting.\noptions nvidia_drm modeset=1 fbdev=1\n' \
-        | sudo tee "${WILLE_MODPROBE_DIR:-/etc/modprobe.d}/wille-nvidia.conf" >/dev/null \
-        && NEEDS_REBOOT=true
+        | sudo tee "$conf" >/dev/null && { NEEDS_REBOOT=true; REC_NVIDIA_CONF="$conf"; }
     ok "The NVIDIA driver is installed; it loads at the next restart."
 }
 
@@ -1238,6 +1275,7 @@ EOF
     if [[ -f "$wille_conf" ]]; then
         ok "Kept your settings file $wille_conf."
     elif XDG_CONFIG_HOME="$CONFIG_HOME" bash "$CONFIG_HOME/quickshell/wille-settings.sh" --init; then
+        SETTINGS_FRESH=true
         ok "Created $wille_conf; your settings stay there from one update to the next."
     else
         warn "Could not create $wille_conf; the settings menu will create it on first use."
@@ -1487,9 +1525,22 @@ setup_user_dirs() {
 enable_services() {
     $ENABLE_SERVICES || { warn "Skipping service activation."; return; }
     log "Enabling system services…"
-    sudo systemctl enable --now NetworkManager.service 2>/dev/null || warn "NetworkManager: skipped."
+    local other
+    if ! systemctl is-enabled --quiet NetworkManager.service 2>/dev/null && other=$(other_network_manager); then
+        warn "NetworkManager is not turned on: $other already manages the network here, and two managers cut the connection. The Wi-Fi panel needs NetworkManager: switch when you are ready (sudo systemctl disable --now $other; sudo systemctl enable --now NetworkManager)."
+    else
+        sudo systemctl enable --now NetworkManager.service 2>/dev/null || warn "NetworkManager: skipped."
+    fi
     sudo systemctl enable --now bluetooth.service 2>/dev/null || warn "Bluetooth: skipped."
     sudo systemctl enable --now power-profiles-daemon.service 2>/dev/null || warn "Power profiles: skipped (no daemon: the Control Center says so)."
+    # Printing and scanning: on demand for CUPS (the socket starts it when a program prints), and
+    # Avahi so that network printers and scanners are found without typing an address.
+    if pacman -Q cups >/dev/null 2>&1; then
+        sudo systemctl enable --now cups.socket 2>/dev/null || warn "Printing: cups.socket skipped."
+    fi
+    if pacman -Q avahi >/dev/null 2>&1; then
+        sudo systemctl enable --now avahi-daemon.service 2>/dev/null || warn "Printer discovery: avahi skipped."
+    fi
     log "Enabling user audio services…"
     systemctl --user enable --now pipewire pipewire-pulse wireplumber 2>/dev/null || warn "pipewire: skipped (this is fine if you'll start it from the session)."
 }
@@ -1600,6 +1651,32 @@ finalize() {
     echo "  ${C_BOLD}Docs & support:${C_RESET}"
     echo "    https://github.com/pommedepains/Wille#readme"
     echo
+}
+
+# ─── Settings from another computer ─────────────────────────────────
+# An archive made by `wille settings --export` (wille-settings-DATE.tar.gz) in the home directory
+# or in Downloads is offered once, on a computer that has no settings of its own yet.
+newest_settings_archive() {
+    local dir file newest=""
+    for dir in ${WILLE_SETTINGS_SEARCH:-"$HOME" "$HOME/Downloads"}; do
+        for file in "$dir"/wille-settings-*.tar.gz; do
+            [[ -f "$file" ]] || continue
+            [[ -z "$newest" || "$file" -nt "$newest" ]] && newest="$file"
+        done
+    done
+    [[ -n "$newest" ]] && printf '%s' "$newest"
+    return 0
+}
+
+offer_settings_import() {
+    local archive helper="$CONFIG_HOME/quickshell/wille-settings.sh"
+    $SETTINGS_FRESH || return 0
+    [[ -x "$helper" ]] || return 0
+    archive=$(newest_settings_archive)
+    [[ -n "$archive" ]] || return 0
+    ask_yn "Your settings from another computer were found ($archive). Restore them?" y || return 0
+    "$helper" --import "$archive" >/dev/null && ok "Your settings were restored from $archive." \
+        || warn "The settings could not be restored from $archive (the desktop starts on its defaults)."
 }
 
 # ─── Migration from the former "Tsugumori" name ─────────────────────
@@ -1740,6 +1817,22 @@ deploy_sddm_theme() {
 # is, so the first-start question is skipped and the password typed at SDDM on
 # the very first login is on the right layout. Anything else is left to the
 # question. Only the X11/SDDM layout is touched, and only when SDDM was chosen.
+# A second entry on the login screen: Hyprland without the desktop shell, for the day the shell
+# does not start. It only turns safe mode on (scripts/wille-safe.sh --session).
+install_safe_session() {
+    ${INSTALL_SDDM_THEME:-false} || return 0
+    local dir="${WILLE_SESSIONS_DIR:-/usr/share/wayland-sessions}" script="$CONFIG_HOME/quickshell/scripts/wille-safe.sh"
+    if [[ "$script" == *[[:space:]\"\'\\\$]* ]]; then
+        warn "The login-screen entry for safe mode is skipped: $script has a space or a special character."
+        return 0
+    fi
+    [[ -d "$dir" ]] || return 0
+    printf '[Desktop Entry]\nName=Wille (safe mode)\nComment=Hyprland without the desktop shell panels, for when the desktop does not start\nExec=%s --session\nType=Application\n' "$script" \
+        | sudo tee "$dir/wille-safe.desktop" >/dev/null \
+        && { REC_SAFE_SESSION="$dir/wille-safe.desktop"; ok "The login screen also offers Wille (safe mode)."; } \
+        || warn "Could not write the safe-mode entry of the login screen."
+}
+
 seed_keyboard_layout() {
     local helper="$CONFIG_HOME/quickshell/wille-keyboard.sh" layout
     [[ -x "$helper" ]] || return 0
@@ -1881,6 +1974,8 @@ write_install_record() {
         [[ -n "$REC_SDDM_WAS_ENABLED" ]] && printf 'sddm_was_enabled=%s\n' "$REC_SDDM_WAS_ENABLED"
         for item in "${REC_DISABLED_DMS[@]}"; do printf 'disabled_dm=%s\n' "$item"; done
         for item in "${REC_PROFILES[@]}"; do printf 'profile=%s\n' "$item"; done
+        [[ -n "$REC_NVIDIA_CONF" ]] && printf 'nvidia_modprobe=%s\n' "$REC_NVIDIA_CONF"
+        [[ -n "$REC_SAFE_SESSION" ]] && printf 'safe_session=%s\n' "$REC_SAFE_SESSION"
     } >"$STATE_DIR/last-install" || warn "Could not write the install record; --rollback will not be available."
     write_backup_manifest
 }
@@ -1919,6 +2014,7 @@ rollback_install() {
     [[ -n "$prev_target" ]] && echo "    - boot target back to ${prev_target}"
     for dm in $(record_values disabled_dm); do echo "    - turn the $dm login manager back on"; done
     [[ "$(record_value sddm_was_enabled)" == no ]] && echo "    - turn SDDM off again"
+    [[ -n "$(record_value nvidia_modprobe)" ]] && echo "    - put aside the NVIDIA setting the installer wrote ($(record_value nvidia_modprobe))"
     echo "    Current files are moved aside (*.wille-rolled-back-$stamp), never deleted."
     echo "    Packages are not uninstalled."
     echo
@@ -1973,6 +2069,17 @@ rollback_install() {
     if [[ "$(record_value sddm_was_enabled)" == no ]]; then
         sudo systemctl disable sddm.service >/dev/null 2>&1 && ok "SDDM turned off again." \
             || warn "Could not disable SDDM; run: sudo systemctl disable sddm.service"
+    fi
+    local safe_entry nvidia_conf
+    safe_entry=$(record_value safe_session)
+    if [[ -n "$safe_entry" && -f "$safe_entry" ]]; then
+        sudo rm -f -- "$safe_entry" && ok "Removed the safe-mode entry of the login screen." || warn "Could not remove $safe_entry."
+    fi
+    nvidia_conf=$(record_value nvidia_modprobe)
+    if [[ -n "$nvidia_conf" && -f "$nvidia_conf" ]]; then
+        sudo mv -- "$nvidia_conf" "$nvidia_conf.wille-rolled-back-$stamp" \
+            && ok "Put aside $nvidia_conf; the NVIDIA packages stay (sudo pacman -Rns nvidia-open nvidia-utils removes them)." \
+            || warn "Could not move $nvidia_conf aside."
     fi
     for dm in $(record_values disabled_dm); do
         sudo systemctl enable --force "$dm.service" >/dev/null 2>&1 && ok "Login manager $dm is on again." \
@@ -2086,9 +2193,11 @@ main() {
     install_lock_background
     warn_legacy_pam
     deploy_sddm_theme
+    install_safe_session
     enforce_sddm_login
     seed_keyboard_layout
     seed_default_apps
+    offer_settings_import
     deploy_commands_list
     deploy_shell_config
     install_blesh

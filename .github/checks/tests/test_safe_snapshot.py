@@ -90,6 +90,21 @@ class SafeModeTests(unittest.TestCase):
         self.assertFalse((self.state / "safe-mode").exists())
         self.assertEqual(self.started(), 3)
 
+    def test_the_login_screen_entry_turns_safe_mode_on_and_starts_hyprland_without_the_shell(self) -> None:
+        marker = script(self.root / "hyprland.sh", f'#!/bin/sh\necho session >> {self.ran}\n')
+        env = dict(self.env, WILLE_SESSION_CMD=str(marker))
+        done = run([self.tree / "scripts/wille-safe.sh", "--session"], env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.ran.read_text().split(), ["session"])
+        self.assertTrue((self.state / "safe-mode").exists())
+        self.assertIn("chosen at the login screen", (self.state / "safe-mode").read_text())
+        # then the session start leaves the shell out, even with the automatic entry turned off
+        self.setting.write_text("off\n")
+        self.ran.unlink()
+        self.start()
+        self.assertEqual(self.started(), 0)
+        self.assertIn("safe mode: ON", run([self.tree / "scripts/wille-safe.sh", "--status"], self.env).stdout)
+
     def test_restarting_the_shell_by_hand_leaves_safe_mode(self) -> None:
         for _ in range(3):
             self.start()

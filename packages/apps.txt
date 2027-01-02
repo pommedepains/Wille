@@ -8,3 +8,10 @@ loupe | picture viewer |
 papers | PDF reader |
 file-roller | archives (zip, tar, 7z) |
 gvfs | trash, network folders and phones in the file manager |
+cups | printing | 
+cups-filters | printing filters (PDF, pictures) |
+avahi | finds network printers and scanners |
+system-config-printer | printer settings |
+sane | scanning |
+sane-airscan | scanners that need no driver |
+simple-scan | scanning program |

@@ -463,6 +463,34 @@ terminal.
 - **By hand.** `wille safe on` stops the shell and turns it on; `wille safe status` says where it is.
 - **Turn the automatic entry off.** Settings, DESKTOP, Safe mode: OFF (`safe-mode = off` in
   `wille.conf`). Starting sessions is then never counted.
+- **From the login screen.** The installer adds a second session, **Wille (safe mode)**, next to
+  the normal one: choose it at the SDDM session menu when the desktop does not start at all. It
+  turns safe mode on and starts Hyprland without the shell, and stays on (even with the automatic
+  entry off) until you leave it as above. `wille-safe.sh --session` is what it runs; the entry is
+  `/usr/share/wayland-sessions/wille-safe.desktop`, and `install.sh --rollback` removes it.
+
+## First start, and a computer that is ready at once
+
+The installer asks one question (recommended choices) and works out the rest. See the README for
+what it installs; what is specific to the first day:
+
+- **First start.** Once, 45 seconds after the first login, `scripts/wille-firstrun.sh` says in
+  one notification (and in the logbook) what is left to do: no network yet, a clock still on UTC, what
+  the health check found. If nothing is left, it only writes that to the logbook. `wille-firstrun.sh
+  --again` makes it speak again.
+- **Settings from another computer.** A `wille-settings-DATE.tar.gz` in your home folder or in
+  Downloads (made by `wille settings --export`) is offered once, when the installer has just
+  created an empty settings file.
+- **Before it starts.** The installer stops if another pacman is running or if less than 5 GB is
+  free on `/`, and warns about an unsynchronised clock. It does not switch NetworkManager on over
+  systemd-networkd, dhcpcd, iwd, connman or wpa_supplicant, because two managers cut the connection.
+- **Printing and scanning.** CUPS (on demand, through its socket), Avahi for network printers, SANE
+  with driverless scanning and a scanning program come with the everyday applications.
+- **Laptops.** A tap is a click and the pad sleeps while you type (`tap_to_click`,
+  `disable_while_typing`); the battery is in the bar and an empty one raises the FLASH pill; closing the lid is
+  handled by systemd-logind, and the lock follows from the idle settings.
+- **Undoing it.** `install.sh --rollback` also puts aside the NVIDIA setting the installer wrote
+  (`/etc/modprobe.d/wille-nvidia.conf`), and removes the safe-mode session. Packages stay.
 
 ## Login theme
 

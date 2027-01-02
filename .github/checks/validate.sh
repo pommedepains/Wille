@@ -368,6 +368,22 @@ if [[ -x /usr/lib/qt6/bin/qmltestrunner ]]; then
     QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
         /usr/lib/qt6/bin/qmltestrunner -import .github/checks/qmltests/player/stubs \
             -input .github/checks/qmltests/components -o -,txt
+    # Components built on QtQuick.Controls: skipped where that module is not installed.
+    controls_log=$(mktemp)
+    controls_status=0
+    QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+        /usr/lib/qt6/bin/qmltestrunner -import .github/checks/qmltests/player/stubs \
+            -input .github/checks/qmltests/components-controls -o -,txt >"$controls_log" 2>&1 || controls_status=$?
+    cat "$controls_log"
+    if (( controls_status != 0 )); then
+        if rg -q 'qtquicktemplates2plugin" not found|module "QtQuick.(Controls|Templates)" is not installed' "$controls_log"; then
+            printf 'QML tests (components-controls): skipped, QtQuick.Controls is not installed here\n' >&2
+        else
+            rm -f -- "$controls_log"
+            exit "$controls_status"
+        fi
+    fi
+    rm -f -- "$controls_log"
     QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
         /usr/lib/qt6/bin/qmltestrunner -import .github/checks/qmltests/lazy/stubs \
             -input .github/checks/qmltests/lazy -o -,txt

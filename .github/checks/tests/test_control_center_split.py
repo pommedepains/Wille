@@ -16,6 +16,7 @@ SERVICES = {
     "netService": "NetDiagService",
     "screensService": "ScreensService",
     "gpuService": "GpuService",
+    "phoneService": "PhoneService",
 }
 
 
@@ -56,8 +57,11 @@ class ControlCenterSplitTests(unittest.TestCase):
                 self.assertIn(name, own, f"{component}: service.{name}")
 
     def test_no_process_of_the_moved_backends_is_left_in_the_center(self) -> None:
-        for helper in ("power_ctl.py", "audio_ctl.py", "drives_ctl.py", "netdiag.py", "monitors_ctl.py", "gpu_ctl.py"):
-            self.assertEqual(CENTER.count(helper), 0 if helper in ("power_ctl.py", "gpu_ctl.py") else 1, helper)
+        for helper in ("power_ctl.py", "audio_ctl.py", "drives_ctl.py", "netdiag.py", "monitors_ctl.py", "gpu_ctl.py", "phone_ctl.py"):
+            # Only a script path may be left (the others are spelled in the service), never a command.
+            self.assertNotIn(f'"{helper}"', CENTER, helper)
+            self.assertNotRegex(CENTER, rf'"python3",[^\n]*{re.escape(helper)}', helper)
+            self.assertLessEqual(CENTER.count(helper), 2, helper)
 
 
 if __name__ == "__main__":

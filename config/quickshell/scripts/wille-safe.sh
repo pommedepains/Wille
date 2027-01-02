@@ -8,6 +8,8 @@
 #   wille-safe.sh --on                   turn it on and stop the shell
 #   wille-safe.sh --off                  turn it off and start the whole shell
 #   wille-safe.sh --clear                forget it (restart.sh does this before it starts the shell)
+#   wille-safe.sh --session              the "Wille (safe mode)" entry of the login screen: turn safe
+#                                        mode on, then start Hyprland without the desktop shell
 #
 # Three sessions started within fifteen minutes mean the desktop was not usable and the machine
 # was forced off or logged out again and again. The third one starts without the desktop shell,
@@ -16,7 +18,8 @@
 # it: SUPER + R, or `wille safe off`. The setting safe-mode = off disables the automatic entry.
 #
 # Environment (tests): WILLE_STATE_DIR, WILLE_SETTINGS_SH, WILLE_HYPRCTL, WILLE_RESTART_SH,
-# WILLE_STOP_SH, WILLE_SAFE_WINDOW (seconds), WILLE_SAFE_LIMIT, WILLE_SAFE_NOTIFY_DELAY.
+# WILLE_STOP_SH, WILLE_SAFE_WINDOW (seconds), WILLE_SAFE_LIMIT, WILLE_SAFE_NOTIFY_DELAY,
+# WILLE_SESSION_CMD (what --session starts).
 set -u
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
@@ -54,7 +57,8 @@ announce() {
 # Record this start; true when the shell should not be started.
 decide() {
     local now cutoff count=0 t kept=()
-    if [[ "$(setting safe-mode)" == off ]]; then
+    # Chosen at the login screen, safe mode stays even when the automatic entry is turned off.
+    if [[ "$(setting safe-mode)" == off && "$(cut -d' ' -f1 "$flag" 2>/dev/null)" != manual ]]; then
         rm -f -- "$flag" "$starts"
         return 1
     fi
@@ -103,5 +107,15 @@ case "${1:-}" in
         "${WILLE_RESTART_SH:-$quickshell_dir/restart.sh}"
         ;;
     --clear) clear_all ;;
-    *) echo "usage: wille-safe.sh [--start-shell CMD... | --active | --status | --on | --off | --clear]" >&2; exit 2 ;;
+    --session)
+        turn_on manual "chosen at the login screen" || exit 1
+        logbook PRIORITY "SAFE MODE chosen at the login screen"
+        if [[ -n "${WILLE_SESSION_CMD:-}" ]]; then
+            # shellcheck disable=SC2086
+            exec $WILLE_SESSION_CMD
+        fi
+        command -v start-hyprland >/dev/null 2>&1 && exec start-hyprland
+        exec Hyprland
+        ;;
+    *) echo "usage: wille-safe.sh [--start-shell CMD... | --active | --status | --on | --off | --clear | --session]" >&2; exit 2 ;;
 esac

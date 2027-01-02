@@ -1055,6 +1055,20 @@ exit 0
         self.assertFalse((state / "last-install").exists())
         self.assertEqual(len(list(state.glob("last-install.rolled-back-*"))), 1)
 
+    def test_rollback_puts_the_nvidia_setting_aside_and_keeps_the_packages(self) -> None:
+        env = self.rollback_env()
+        self.fake_systemctl(default="graphical.target", enabled=())
+        conf = self.root / "modprobe" / "wille-nvidia.conf"
+        setup = self.ROLLBACK_SETUP.replace("write_install_record",
+            f'mkdir -p "{conf.parent}"; echo "options nvidia_drm modeset=1" > "{conf}"; REC_NVIDIA_CONF="{conf}"\n        write_install_record')
+        result = self.run_installer_shell(setup + "\nASSUME_YES=true\nrollback_install\n", extra_env=env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(conf.exists())
+        aside = list(conf.parent.glob("wille-nvidia.conf.wille-rolled-back-*"))
+        self.assertEqual(len(aside), 1)
+        self.assertIn("modeset=1", aside[0].read_text(encoding="utf-8"))
+        self.assertIn("NVIDIA packages stay", result.stdout)
+
     def test_declining_the_rollback_changes_nothing(self) -> None:
         env = self.rollback_env()
         log = self.fake_systemctl(default="graphical.target", enabled=())
