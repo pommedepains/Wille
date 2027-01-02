@@ -312,6 +312,9 @@ Boot and system findings:
 | `NO SWAP WITH 4 GB OF MEMORY` / `SWAP ALMOST FULL: 95% USED` | Under 8 GB of memory and no swap at all, or swap at least 90% used. A computer with plenty of memory and no swap is left alone. | Add a swap file, or enable zram (`zram-generator`). Not done for you: it depends on your disk layout. |
 | `20 ORPHAN PACKAGES` | 15 or more packages installed as dependencies that nothing needs any more (`WILLE_ORPHAN_LIMIT`). | Read `pacman -Qdtq`, then `sudo pacman -Rns $(pacman -Qdtq)` for what you do not use. Never done for you. |
 | `MIRROR LIST 400 DAYS OLD` | `/etc/pacman.d/mirrorlist` was not changed for 180 days (`WILLE_MIRROR_DAYS`): slow downloads or mirrors that are gone. | `wille doctor` offers `sudo reflector --latest 20 --protocol https --sort rate --save /etc/pacman.d/mirrorlist` when reflector is installed. |
+| `CLOCK NOT SET BY THE NETWORK` | Network time (NTP) is off: a clock that drifts breaks HTTPS, updates and logins. | `wille doctor` offers `sudo timedatectl set-ntp true`. |
+| `NO CPU MICROCODE (intel-ucode)` | The processor's microcode package (`intel-ucode` or `amd-ucode`) is not installed; a virtual machine is left alone. | `wille doctor` installs it. With GRUB, run `grub-mkconfig -o /boot/grub/grub.cfg` afterwards. |
+| `NVIDIA CARD WITHOUT ITS DRIVER` | An NVIDIA card is present but the `nvidia` module is not loaded (nouveau or nothing). | `sudo pacman -S nvidia-open nvidia-utils` for a GTX 16 series, RTX or newer, then restart. Never done for you: a wrong driver leaves a black screen. |
 
 `wille report` has a `PREVIOUS BOOT` section: how many boots are on record, whether a
 desktop session ever started in the boot before this one (a user with no journal entries

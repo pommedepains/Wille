@@ -1,0 +1,10 @@
+# Everyday applications: a desktop with no browser, no picture viewer and no PDF reader is not
+# ready to use. The installer offers these (on by default); none of them is needed by Wille.
+# Format:  package | what it is | kind
+# kind "browser": skipped when a web browser is already installed (firefox, chromium, vivaldi,
+# brave, google-chrome, librewolf, zen-browser, qutebrowser, epiphany) or set as the default.
+firefox | web browser | browser
+loupe | picture viewer |
+papers | PDF reader |
+file-roller | archives (zip, tar, 7z) |
+gvfs | trash, network folders and phones in the file manager |

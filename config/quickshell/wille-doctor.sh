@@ -111,6 +111,14 @@ fix_for() {
             else
                 fix_text="install reflector (sudo pacman -S reflector) and run it, or edit /etc/pacman.d/mirrorlist by hand"
             fi ;;
+        "CLOCK NOT SET BY THE NETWORK")
+            fix_text="turn on network time (asks for your password)"
+            fix_cmd=(sudo timedatectl set-ntp true) ;;
+        "NO CPU MICROCODE ("*)
+            package=${item#*(}; package=${package%)}
+            fix_text="install ${package} (asks for your password). With GRUB, then run grub-mkconfig -o /boot/grub/grub.cfg; systemd-boot with mkinitcpio needs nothing more"
+            fix_cmd=(sudo pacman -S --needed --noconfirm "$package") ;;
+        "NVIDIA CARD WITHOUT ITS DRIVER")  fix_text="GeForce GTX 16 series, RTX and newer: sudo pacman -S nvidia-open nvidia-utils (another kernel than linux: nvidia-open-dkms and its headers), then restart. Older cards need the AUR. Not done for you: a wrong driver leaves a black screen" ;;
         "LOCK ASSETS MISSING"|"LOCK PAM SERVICE MISSING") fix_text="install Wille again (wille upgrade): files of the lock are missing" ;;
         *)                              fix_text="no safe repair: see wille report" ;;
     esac

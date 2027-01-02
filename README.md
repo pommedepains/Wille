@@ -36,6 +36,16 @@ To see the available installer options without changing your system:
 bash <(curl -fsSL https://raw.githubusercontent.com/pommedepains/Wille/main/install.sh) --help
 ```
 
+The installer asks **one question**: install with the recommended choices (answer `y`, or pass
+`--yes` to be asked nothing), or choose item by item. It detects a virtual machine by itself, and
+besides the desktop it installs what a computer needs to be used the same day: the everyday
+applications of [`packages/apps.txt`](packages/apps.txt) (a web browser only if none is installed,
+a picture viewer, a PDF reader, archives), with files and links set to open in them unless you
+already chose otherwise, and the graphics drivers of your computer (Mesa for AMD and Intel). The
+NVIDIA driver is the one thing never installed by default, because a driver that does not fit the
+card leaves a black screen: `wille doctor` tells you, and the installer offers it when you choose
+item by item.
+
 Wille uses official Arch packages. IBM Plex Mono and Share Tech Mono ship
 with their licenses, so the installer does not need an AUR helper.
 

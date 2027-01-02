@@ -55,6 +55,7 @@ ASSUME_YES=false
 DRY_RUN=false               # --dry-run: say what would happen, change nothing
 SNAPSHOT_TOOL=""            # snapper or timeshift, when one is set up (offered)
 TAKE_SNAPSHOT=false
+NEEDS_REBOOT=false         # a driver was installed: the computer must restart before the desktop
 
 while (( $# > 0 )); do
     arg="$1"; shift
@@ -76,8 +77,11 @@ Usage: install.sh [options]
   --latest   Install latest versions of all packages (default).
   --pinned   Install exact versions tested by the maintainer.
              Requires packages/pinned-pacman.txt.
+  --yes, -y  Ask nothing: every question gets its recommended answer (the NVIDIA driver is
+             never installed this way). Without it the first question offers the same.
   --vm       VirtualBox / weak GPU: configure Quickshell + Kitty to use software OpenGL
-             (llvmpipe), optional boot wallpaper. Or set env WILLE_VM=1.
+             (llvmpipe), optional boot wallpaper. Or set env WILLE_VM=1. A virtual
+             machine is detected by itself, so this is rarely needed.
 
   --dry-run  Show what an installation would install, replace and change,
              then stop. Nothing is installed, copied or asked of sudo.
@@ -133,9 +137,17 @@ warn()  { printf "%s[!]%s %s\n" "$C_YELLOW" "$C_RESET" "$*"; }
 err()   { printf "%s[✗]%s %s\n" "$C_RED"    "$C_RESET" "$*" >&2; }
 fatal() { err "$*"; exit 1; }
 
+# Answered by itself with its default when --yes was given, or when "recommended choices" was
+# accepted at the first question.
+TAKE_DEFAULTS=false
 ask_yn() {
     local prompt="$1" default="${2:-n}" reply hint="[y/N]"
     [[ "$default" == "y" ]] && hint="[Y/n]"
+    if $ASSUME_YES || $TAKE_DEFAULTS; then
+        printf '%s[?]%s %s %s %s\n' "$C_YELLOW" "$C_RESET" "$prompt" "$hint" "$default"
+        [[ "$default" == "y" ]]
+        return
+    fi
     while true; do
         read -rp "$(printf '%s[?]%s %s %s ' "$C_YELLOW" "$C_RESET" "$prompt" "$hint")" reply
         reply="${reply:-$default}"
@@ -278,6 +290,14 @@ dry_run_report() {
     echo
     printf '%sSystem%s  what you can accept or decline when you install\n' "$C_BOLD" "$C_RESET"
     echo "  - services: NetworkManager, pipewire"
+    if [[ -r "$CLONE_DIR/packages/apps.txt" ]]; then
+        local apps_wanted
+        apps_wanted=$(grep -vE '^\s*(#|$)' "$CLONE_DIR/packages/apps.txt" | cut -d'|' -f1 | tr -d ' ' | tr '\n' ' ')
+        echo "  - everyday applications: ${apps_wanted% } (a browser only if none is installed)"
+    fi
+    if command -v lspci >/dev/null 2>&1; then
+        echo "  - graphics drivers for: $(gpu_vendors | tr '\n' ' ')(NVIDIA only if you ask for it)"
+    fi
     echo "  - SDDM as the only login screen, starting Hyprland (sudo)"
     # No sudo here, so which firewall is active cannot be asked: say it is looked at when installing.
     if command -v ufw >/dev/null 2>&1 || command -v firewall-cmd >/dev/null 2>&1; then
@@ -296,7 +316,13 @@ dry_run_report() {
 # ─── User prompts ───────────────────────────────────────────────────
 collect_choices() {
     echo
-    log "I'll ask a few questions before starting."
+    if ! $ASSUME_YES; then
+        log "One question: the recommended choices install everything with sensible answers."
+        if ask_yn "Install with the recommended choices (you can change anything later)? Answer n to choose item by item." y; then
+            TAKE_DEFAULTS=true
+        fi
+    fi
+    $ASSUME_YES || $TAKE_DEFAULTS || log "I'll ask a few questions before starting."
     echo
     BACKUP_OLD=true;          ask_yn "Backup existing configs to $BACKUP_DIR?" y || BACKUP_OLD=false
     if SNAPSHOT_TOOL=$(detect_snapshot_tool); then
@@ -308,6 +334,8 @@ collect_choices() {
     INSTALL_WALLPAPERS=true;  ask_yn "Install default wallpapers to ~/Pictures/wallpapers?" y || INSTALL_WALLPAPERS=false
     INSTALL_BASHRC=true;      ask_yn "Install Wille .bashrc (welcome banner + Wille prompt)?" y || INSTALL_BASHRC=false
     INSTALL_NAUTILUS=true;    ask_yn "Install Nautilus and its matching file-dialog theme (builds a small GTK module)?" y || INSTALL_NAUTILUS=false
+    INSTALL_APPS=true;        ask_yn "Install the everyday applications (web browser, picture viewer, PDF reader, archives: packages/apps.txt)?" y || INSTALL_APPS=false
+    INSTALL_GPU=true;         ask_yn "Install the graphics drivers this computer needs (Mesa for AMD and Intel; NVIDIA is asked separately)?" y || INSTALL_GPU=false
     ENABLE_SERVICES=true;     ask_yn "Enable system services (NetworkManager, pipewire)?" y || ENABLE_SERVICES=false
     if ! $PINNED_MODE; then
         UPGRADE_SYSTEM=true
@@ -322,6 +350,9 @@ collect_choices() {
 
     if $VM_GL_TWEAKS; then
         log "VirtualBox / software-GL mode enabled (--vm or WILLE_VM=1)."
+    elif virtual_machine; then
+        VM_GL_TWEAKS=true
+        log "This is a virtual machine ($(systemd-detect-virt 2>/dev/null)): software OpenGL is applied for Quickshell and Kitty."
     elif ask_yn "VirtualBox or limited GPU? Apply software OpenGL for Quickshell + Kitty (fixes many VM crashes)" n; then
         VM_GL_TWEAKS=true
     fi
@@ -330,6 +361,138 @@ collect_choices() {
         ask_yn "Apply the first bundled wallpaper automatically at each Hyprland login (awww)?" y && BOOT_WALLPAPER_VM=true || true
     fi
     echo
+}
+
+# True inside a virtual machine (systemd-detect-virt --vm), so nobody has to say so.
+virtual_machine() {
+    command -v systemd-detect-virt >/dev/null 2>&1 && systemd-detect-virt --vm --quiet 2>/dev/null
+}
+
+# ─── Everyday applications ──────────────────────────────────────────
+# A web browser is on the machine when a known one is installed or one is the default.
+browser_present() {
+    local name
+    for name in ${WILLE_BROWSER_NAMES:-firefox chromium vivaldi-stable vivaldi google-chrome-stable brave librewolf zen-browser qutebrowser epiphany}; do
+        command -v "$name" >/dev/null 2>&1 && return 0
+    done
+    [[ -n "$(xdg-settings get default-web-browser 2>/dev/null)" ]]
+}
+
+install_apps() {
+    ${INSTALL_APPS:-false} || return 0
+    local list="$CLONE_DIR/packages/apps.txt" package _ kind wanted=()
+    [[ -r "$list" ]] || { warn "No packages/apps.txt; skipping the everyday applications."; return 0; }
+    while IFS='|' read -r package _ kind; do
+        package=${package//[[:space:]]/}; kind=${kind//[[:space:]]/}
+        [[ -z "$package" || "$package" == \#* ]] && continue
+        if [[ "$kind" == browser ]] && browser_present; then
+            ok "A web browser is already there; not adding $package."
+            continue
+        fi
+        wanted+=("$package")
+    done < <(grep -vE '^\s*(#|$)' "$list")
+    (( ${#wanted[@]} > 0 )) || return 0
+    log "Installing the everyday applications: ${wanted[*]}"
+    $PINNED_MODE && warn "Everyday applications use current Arch versions, not the pinned desktop manifest."
+    # Nothing here is needed by Wille: a failure only costs that application.
+    ( install_repo_packages "${wanted[@]}" ) || warn "Some everyday applications could not be installed; the desktop works without them."
+}
+
+# Opens files with the applications that are installed, for every type that has no choice yet.
+# Never changes a choice the user already made.
+seed_default_apps() {
+    ${INSTALL_APPS:-false} || return 0
+    command -v xdg-mime >/dev/null 2>&1 || return 0
+    local apps_dir="${WILLE_APPS_DIR:-/usr/share/applications}" entry type current seeded=0
+    # desktop file : mime types it should open
+    local -a table=(
+        "org.gnome.Loupe.desktop:image/png image/jpeg image/gif image/webp image/svg+xml image/bmp image/tiff"
+        "org.gnome.Papers.desktop:application/pdf"
+        "org.gnome.FileRoller.desktop:application/zip application/x-tar application/x-compressed-tar application/x-7z-compressed application/vnd.rar"
+        "org.gnome.Nautilus.desktop:inode/directory"
+        "mpv.desktop:video/mp4 video/x-matroska video/webm audio/mpeg audio/flac audio/ogg"
+    )
+    for entry in "${table[@]}"; do
+        local desktop=${entry%%:*}
+        [[ -f "$apps_dir/$desktop" ]] || continue
+        for type in ${entry#*:}; do
+            current=$(xdg-mime query default "$type" 2>/dev/null)
+            [[ -z "$current" ]] || continue
+            xdg-mime default "$desktop" "$type" 2>/dev/null && seeded=$((seeded + 1))
+        done
+    done
+    if [[ -z "$(xdg-settings get default-web-browser 2>/dev/null)" ]]; then
+        for entry in firefox.desktop chromium.desktop vivaldi-stable.desktop; do
+            [[ -f "$apps_dir/$entry" ]] || continue
+            xdg-settings set default-web-browser "$entry" 2>/dev/null && seeded=$((seeded + 1))
+            break
+        done
+    fi
+    (( seeded == 0 )) || ok "Files and links now open with the installed applications ($seeded types set; your own choices were kept)."
+    return 0
+}
+
+# ─── Graphics drivers ───────────────────────────────────────────────
+# Packages that exist in the repositories right now (some Mesa parts were merged over the years).
+existing_packages() {
+    local package
+    for package in "$@"; do
+        pacman -Si "$package" >/dev/null 2>&1 && printf '%s\n' "$package"
+    done
+    return 0
+}
+
+# Which makers of graphics chips this computer has: amd, intel, nvidia (one per line).
+gpu_vendors() {
+    command -v lspci >/dev/null 2>&1 || return 0
+    lspci -nn 2>/dev/null | grep -Ei 'vga compatible|3d controller|display controller' | grep -oE '\[(10de|1002|8086):' \
+        | tr -d '[]:' | sed 's/10de/nvidia/; s/1002/amd/; s/8086/intel/' | sort -u
+}
+
+install_gpu_drivers() {
+    ${INSTALL_GPU:-false} || return 0
+    $VM_GL_TWEAKS && return 0
+    local vendor vendors wanted=()
+    # Read the list first: a question asked inside a loop fed by a pipe would read its answer from the pipe.
+    mapfile -t vendors < <(gpu_vendors)
+    for vendor in "${vendors[@]}"; do
+        case "$vendor" in
+            amd)   mapfile -t -O "${#wanted[@]}" wanted < <(existing_packages mesa vulkan-radeon libva-mesa-driver mesa-vdpau) ;;
+            intel) mapfile -t -O "${#wanted[@]}" wanted < <(existing_packages mesa vulkan-intel intel-media-driver) ;;
+            nvidia) install_nvidia_driver ;;
+        esac
+    done
+    (( ${#wanted[@]} > 0 )) || return 0
+    log "Graphics drivers for this computer: ${wanted[*]}"
+    ( install_repo_packages "${wanted[@]}" ) || warn "The graphics drivers could not be installed; the desktop starts on what is already there."
+}
+
+# NVIDIA is the one driver that can leave a black screen when it does not fit the card, so it is
+# never installed by itself: --yes and the recommended choices leave it out, and wille doctor says so.
+install_nvidia_driver() {
+    if [[ -d "${WILLE_SYS_DIR:-/sys}/module/nvidia" ]] || pacman -Qq nvidia nvidia-open nvidia-dkms nvidia-open-dkms nvidia-lts nvidia-open-lts >/dev/null 2>&1; then
+        ok "The NVIDIA driver is already installed."
+        return 0
+    fi
+    if $ASSUME_YES || $TAKE_DEFAULTS; then
+        warn "An NVIDIA card was found without its driver. Not installed by default: run the installer again and answer n to the first question to choose it (wille doctor says this too)."
+        return 0
+    fi
+    ask_yn "An NVIDIA card was found without the NVIDIA driver. Install nvidia-open (GeForce GTX 16 series, RTX and newer only; older cards need the AUR)?" n || return 0
+    local kernel pkgbase packages=(nvidia-utils libva-nvidia-driver)
+    kernel=$(uname -r)
+    pkgbase=$(cat "/usr/lib/modules/$kernel/pkgbase" 2>/dev/null)
+    case "$pkgbase" in
+        linux)     packages=(nvidia-open "${packages[@]}") ;;
+        "")        warn "The running kernel is not known to pacman; not installing the NVIDIA driver."; return 0 ;;
+        *)         packages=(nvidia-open-dkms "$pkgbase-headers" "${packages[@]}") ;;
+    esac
+    log "Installing the NVIDIA driver: ${packages[*]}"
+    ( install_repo_packages "${packages[@]}" ) || { warn "The NVIDIA driver could not be installed."; return 0; }
+    printf '# Written by the Wille installer: Wayland needs kernel mode setting.\noptions nvidia_drm modeset=1 fbdev=1\n' \
+        | sudo tee "${WILLE_MODPROBE_DIR:-/etc/modprobe.d}/wille-nvidia.conf" >/dev/null \
+        && NEEDS_REBOOT=true
+    ok "The NVIDIA driver is installed; it loads at the next restart."
 }
 
 # ─── Hyprland user-config migration check ──────────────────────────
@@ -1399,7 +1562,11 @@ finalize() {
     ok "${C_BOLD}Installation complete!${C_RESET}"
     echo
     echo "  ${C_BOLD}Next steps:${C_RESET}"
-    echo "    1. Reboot or log out, then log back into Hyprland."
+    if $NEEDS_REBOOT; then
+        echo "    1. Restart the computer (a graphics driver was installed), then log in."
+    else
+        echo "    1. Reboot or log out, then log back into Hyprland."
+    fi
     if $VM_GL_TWEAKS; then
         echo "    - VirtualBox/software-GL: from TTY login, prefer: exec start-hyprland"
         echo "      (bare Hyprland prints a warning; start-hyprland sets session properly)."
@@ -1901,6 +2068,8 @@ main() {
     clone_repo
     install_packages
     verify_dependencies
+    install_apps
+    install_gpu_drivers
     validate_font_assets
     validate_wallpaper_runtime
     write_wille_options "$CLONE_DIR/config/hypr/wille_options.lua"
@@ -1919,6 +2088,7 @@ main() {
     deploy_sddm_theme
     enforce_sddm_login
     seed_keyboard_layout
+    seed_default_apps
     deploy_commands_list
     deploy_shell_config
     install_blesh

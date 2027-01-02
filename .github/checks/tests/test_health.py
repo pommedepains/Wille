@@ -68,6 +68,7 @@ esac
             "WILLE_SYS_DIR": str(self.root / "no-sys"), "WILLE_PROC_DIR": str(self.root / "no-proc"),
             "WILLE_DF": str(self.root / "no-df"), "WILLE_PACMAN": str(self.root / "no-pacman"),
             "WILLE_MIRRORLIST": str(self.root / "no-mirrorlist"),
+            "WILLE_TIMEDATECTL": str(self.root / "no-timedatectl"), "WILLE_LSPCI": str(self.root / "no-lspci"),
         }
         env.update(env_extra)
         return subprocess.run(["bash", str(self.scripts / "wille-health.sh"), *(args or ("--run",))],
@@ -384,6 +385,47 @@ esac
         self.assertEqual(self.findings(), ["advisory\tMIRROR LIST 400 DAYS OLD"])
         os.utime(mirrors, None)
         self.run_health(WILLE_MIRRORLIST=str(mirrors))
+        self.assertEqual(self.findings(), [])
+
+    def test_a_clock_that_the_network_does_not_set_is_one_advisory(self) -> None:
+        self.write(self.bin / "timedatectl", "#!/bin/sh\necho no\n")
+        self.run_health(WILLE_TIMEDATECTL=str(self.bin / "timedatectl"))
+        self.assertEqual(self.findings(), ["advisory\tCLOCK NOT SET BY THE NETWORK"])
+        self.write(self.bin / "timedatectl", "#!/bin/sh\necho yes\n")
+        self.run_health(WILLE_TIMEDATECTL=str(self.bin / "timedatectl"))
+        self.assertEqual(self.findings(), [])
+        self.write(self.bin / "timedatectl", "#!/bin/sh\nexit 1\n")            # no systemd here: say nothing
+        self.run_health(WILLE_TIMEDATECTL=str(self.bin / "timedatectl"))
+        self.assertEqual(self.findings(), [])
+
+    def cpu(self, vendor: str, flags: str = "fpu vme") -> str:
+        proc = self.root / "cpu-proc"
+        proc.mkdir(exist_ok=True)
+        (proc / "cpuinfo").write_text(f"processor : 0\nvendor_id : {vendor}\nflags : {flags}\n", encoding="utf-8")
+        return str(proc)
+
+    def fake_pacman_q(self, installed: str) -> str:
+        self.write(self.bin / "pacman", f'#!/bin/sh\n[ "$1" = -Q ] && [ "$2" = {installed} ] && exit 0\nexit 1\n')
+        return str(self.bin / "pacman")
+
+    def test_a_processor_without_its_microcode_package_is_one_advisory(self) -> None:
+        self.run_health(WILLE_PROC_DIR=self.cpu("GenuineIntel"), WILLE_PACMAN=self.fake_pacman_q("amd-ucode"))
+        self.assertEqual(self.findings(), ["advisory\tNO CPU MICROCODE (intel-ucode)"])
+        self.run_health(WILLE_PROC_DIR=self.cpu("AuthenticAMD"), WILLE_PACMAN=self.fake_pacman_q("amd-ucode"))
+        self.assertEqual(self.findings(), [])
+        self.run_health(WILLE_PROC_DIR=self.cpu("AuthenticAMD", "fpu hypervisor"), WILLE_PACMAN=self.fake_pacman_q("nothing"))
+        self.assertEqual(self.findings(), [])                              # a virtual machine: the host does it
+
+    def test_an_nvidia_card_without_the_nvidia_module_is_one_advisory(self) -> None:
+        self.write(self.bin / "lspci", "#!/bin/sh\necho '01:00.0 VGA compatible controller [0300]: NVIDIA Corporation [10de:2560] (rev a1)'\n")
+        sys_dir = self.root / "sys"
+        (sys_dir / "module/nouveau").mkdir(parents=True)
+        self.run_health(WILLE_LSPCI=str(self.bin / "lspci"), WILLE_SYS_DIR=str(sys_dir))
+        self.assertEqual(self.findings(), ["advisory\tNVIDIA CARD WITHOUT ITS DRIVER"])
+        (sys_dir / "module/nvidia").mkdir()
+        (sys_dir / "module/nvidia_drm/parameters").mkdir(parents=True)
+        (sys_dir / "module/nvidia_drm/parameters/modeset").write_text("Y\n", encoding="utf-8")
+        self.run_health(WILLE_LSPCI=str(self.bin / "lspci"), WILLE_SYS_DIR=str(sys_dir))
         self.assertEqual(self.findings(), [])
 
     def test_a_noauto_boot_is_left_alone(self) -> None:

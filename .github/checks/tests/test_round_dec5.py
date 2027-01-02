@@ -139,6 +139,19 @@ class DoctorTests(unittest.TestCase):
         self.assertIn("reflector --latest 20 --protocol https --sort rate --save /etc/pacman.d/mirrorlist", self.calls())
         self.assertNotIn("pacman -Rns", self.calls())          # orphans are never removed for you
 
+    def test_clock_and_microcode_are_repaired_with_their_own_command_and_the_nvidia_driver_is_not(self) -> None:
+        self.health.write_text(
+            "boot=x\nadvisory\tCLOCK NOT SET BY THE NETWORK\nadvisory\tNO CPU MICROCODE (amd-ucode)\n"
+            "advisory\tNVIDIA CARD WITHOUT ITS DRIVER\n")
+        stub(self.bin, "timedatectl", 'exit 0')
+        env = dict(self.env, PATH=f"{self.bin}:/usr/bin:/bin")
+        done = subprocess.run(["bash", str(DOCTOR), "--fix", "--yes"], env=env, text=True, capture_output=True, timeout=30)
+        self.assertIn("2 repaired", done.stdout)
+        self.assertIn("1 by hand", done.stdout)
+        self.assertIn("timedatectl set-ntp true", self.calls())
+        self.assertIn("pacman -S --needed --noconfirm amd-ucode", self.calls())
+        self.assertNotIn("nvidia-open", self.calls())
+
     def test_it_is_a_wille_command_with_completion(self) -> None:
         text = (QS / "wille.sh").read_text()
         self.assertIn('doctor)   shift; "$here/wille-doctor.sh" "$@" ;;', text)

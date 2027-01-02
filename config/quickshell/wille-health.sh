@@ -23,7 +23,8 @@
 # theme), WILLE_BOOTLOOP_WINDOW and WILLE_BOOTLOOP_LIMIT (seconds and count), WILLE_SYS_DIR and
 # WILLE_PROC_DIR (instead of /sys and /proc), WILLE_DF and WILLE_PACMAN (the programs that read the
 # disk and the package database), WILLE_DISK_MAX_PCT and WILLE_DISK_MIN_GB, WILLE_ORPHAN_LIMIT,
-# WILLE_MIRRORLIST and WILLE_MIRROR_DAYS.
+# WILLE_MIRRORLIST and WILLE_MIRROR_DAYS, WILLE_TIMEDATECTL and WILLE_LSPCI (the programs that
+# read the clock setting and the graphics cards).
 set -u
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 0
@@ -335,6 +336,41 @@ check_mirrors() {
     (( age < days )) || advisory "MIRROR LIST ${age} DAYS OLD"
 }
 
+# A clock that nobody keeps right: a few minutes of drift and HTTPS, updates and logins fail.
+check_clock() {
+    local reader="${WILLE_TIMEDATECTL:-timedatectl}" ntp
+    command -v "$reader" >/dev/null 2>&1 || return 0
+    ntp=$("$reader" show -p NTP --value 2>/dev/null) || return 0
+    [[ "$ntp" == yes || "$ntp" == no ]] || return 0
+    checks=$((checks + 1))
+    [[ "$ntp" == yes ]] || advisory "CLOCK NOT SET BY THE NETWORK"
+}
+
+# The processor's microcode fixes: without the package, the security fixes of the maker never load.
+check_microcode() {
+    local proc="${WILLE_PROC_DIR:-/proc}" reader="${WILLE_PACMAN:-pacman}" vendor package
+    [[ -r "$proc/cpuinfo" ]] || return 0
+    command -v "$reader" >/dev/null 2>&1 || return 0
+    grep -qw hypervisor "$proc/cpuinfo" && return 0          # a virtual machine gets it from its host
+    vendor=$(sed -n 's/^vendor_id[[:space:]]*:[[:space:]]*//p' "$proc/cpuinfo" | head -n 1)
+    case "$vendor" in
+        GenuineIntel) package=intel-ucode ;;
+        AuthenticAMD) package=amd-ucode ;;
+        *) return 0 ;;
+    esac
+    checks=$((checks + 1))
+    "$reader" -Q "$package" >/dev/null 2>&1 || advisory "NO CPU MICROCODE (${package})"
+}
+
+# An NVIDIA card running on the open driver (nouveau) or on nothing: slow, and a black screen in games.
+check_nvidia_driver() {
+    local sys="${WILLE_SYS_DIR:-/sys}" reader="${WILLE_LSPCI:-lspci}"
+    command -v "$reader" >/dev/null 2>&1 || return 0
+    "$reader" -nn 2>/dev/null | grep -Ei 'vga compatible|3d controller' | grep -q '\[10de:' || return 0
+    checks=$((checks + 1))
+    [[ -d "$sys/module/nvidia" ]] || advisory "NVIDIA CARD WITHOUT ITS DRIVER"
+}
+
 record() {
     local boot_id="" item
     [[ -r "$boot_id_file" ]] && IFS= read -r boot_id <"$boot_id_file"
@@ -376,6 +412,9 @@ run() {
     check_swap
     check_orphans
     check_mirrors
+    check_clock
+    check_microcode
+    check_nvidia_driver
     record
 
     local log="$script_dir/wille-log.sh" item summary=""
